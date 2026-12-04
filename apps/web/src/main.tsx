@@ -18,6 +18,7 @@ import {
 } from "@tanstack/react-query";
 import {
   BatteryCharging,
+  Plug,
   LayoutList,
   Car,
   FileText,
@@ -52,6 +53,7 @@ import {
 } from "lucide-react";
 import { ForecastBacktest, ForecastCard, type Forecast } from "./forecast";
 import { RealWorldCheck, SendToTekion, TekionConnector } from "./Integrations";
+import { HeroPack } from "./HeroBattery";
 import { VinCheck } from "./vin";
 import { Assistant, VoiceButton } from "./Assistant";
 import { CircularityCard, CircularityPage, type PackPlan } from "./Circularity";
@@ -81,7 +83,6 @@ import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./style.css";
 import {
-  LogoMark,
   GreenServer,
   PaperNote,
   CarbonFlag,
@@ -1071,7 +1072,7 @@ function App() {
     <div className="ws">
       <aside className="ws-side">
         <Link className="ws-brand" to="/work-queue">
-          <VoltVaultLogo size={28} />
+          <VoltVaultLogo size={30} tile />
           <span>VoltVault</span>
         </Link>
         <nav className="ws-nav" aria-label="Main navigation">
@@ -3042,27 +3043,26 @@ function Sources() {
         Know where the evidence comes from, and where its limits are.
       </PageBanner>
       <div className="settings-grid">
-        <section className="card">
-          <h2>Demo environment</h2>
-          <Badge tone="amber">{q.data?.mode || "Loading"} data mode</Badge>
+        <section className="card real-data-card" aria-labelledby="real-data-title">
+          <h2 id="real-data-title">Real data behind the numbers</h2>
+          <Badge tone="teal">Published, real-world sources</Badge>
           <p>
-            {q.data?.vehicle_count ?? "…"} synthetic vehicles. Assessment clock:{" "}
-            {q.data?.as_of ? date(q.data.as_of) : "…"}. Dealer timezone:
-            America/Chicago. Currency: USD.
+            The forecast, pricing and sustainability figures are built on, and
+            checked against, published data from real EVs.
           </p>
-          <p>
-            Public-data adapters use explicit fixture/live configuration.
-            Optional local Tesseract OCR proposes fields for review; manual
-            capture always works.
-          </p>
-          <h3>Source registry</h3>
-          {q.data?.sources.map((s: any) => (
-            <p key={s.title}>
-              <a href={s.url}>{s.title} ↗</a>
-              <small>{s.status}</small>
-            </p>
-          ))}
+          <ul className="dataset-list">
+            {q.data?.datasets?.map((d: any) => (
+              <li key={d.title}>
+                <a href={d.url} target="_blank" rel="noreferrer" title={d.source}>
+                  {d.title} ↗
+                </a>
+                <span>{d.scale}</span>
+                <small>Used for: {d.use}</small>
+              </li>
+            ))}
+          </ul>
         </section>
+        <RealWorldCheck api={api} />
         {q.data?.policy && (
           <PolicyEditor
             key={q.data.policy.version}
@@ -3070,9 +3070,31 @@ function Sources() {
             api={api}
           />
         )}
-        <RealWorldCheck api={api} />
         {q.data?.policy && <TekionConnector api={api} />}
         <ForecastBacktest api={api} />
+        <section className="card">
+          <h2>Demo dealership</h2>
+          <Badge tone="amber">Synthetic inventory</Badge>
+          <p>
+            Northline Motors and its {q.data?.vehicle_count ?? "…"} vehicles are
+            synthetic, so no real customer or VIN data is exposed. The models
+            and checks above run on the real datasets. Assessment clock:{" "}
+            {q.data?.as_of ? date(q.data.as_of) : "…"}. Dealer timezone:
+            America/Chicago. Currency: USD.
+          </p>
+          <p>
+            Public-data adapters run in {q.data?.mode || "…"} mode. Optional
+            local Tesseract OCR proposes fields for review; manual capture
+            always works.
+          </p>
+          <h3>Live services</h3>
+          {q.data?.sources.map((s: any) => (
+            <p key={s.title}>
+              <a href={s.url} target="_blank" rel="noreferrer">{s.title} ↗</a>
+              <small>{s.status}</small>
+            </p>
+          ))}
+        </section>
       </div>
     </div>
   );
@@ -3328,19 +3350,53 @@ function SDGWheel({ size = 80 }: { size?: number }) {
     </svg>
   );
 }
-function VoltVaultLogo({ size = 32 }: { size?: number }) {
+/** "Charged orbit": a tilted cell with energy orbiting it. `tile` puts it on ink for light
+ * backgrounds; `animated` makes the charge breathe and the spark orbit (off for reduced motion). */
+function VoltVaultLogo({ size = 32, tile = false, animated = false }: { size?: number; tile?: boolean; animated?: boolean }) {
+  const g = "vv" + React.useId().replace(/:/g, "");
+  const motion =
+    animated && !(typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  const orbit = "M44 24A20 7.2 0 1 1 4 24A20 7.2 0 1 1 44 24";
+  const mark = (
+    <>
+      <ellipse cx="24" cy="24" rx="20" ry="7.2" transform="rotate(-22 24 24)" stroke="#36E3CF" strokeWidth="2.2" opacity=".45" />
+      <g transform="rotate(18 24 24)">
+        <rect x="21.2" y="6.6" width="5.6" height="3.6" rx="1.3" fill={`url(#${g})`} />
+        <rect x="17.6" y="9.6" width="12.8" height="29" rx="4.6" fill={`url(#${g})`} />
+        <rect x="20.8" y="22" width="6.4" height="13" rx="2" fill="#0c1512" opacity=".28">
+          {motion && <animate attributeName="y" values="33;14;33" dur="3s" repeatCount="indefinite" />}
+          {motion && <animate attributeName="height" values="2;21;2" dur="3s" repeatCount="indefinite" />}
+        </rect>
+      </g>
+      <g transform="rotate(-22 24 24)">
+        <path d="M4 24A20 7.2 0 0 0 44 24" stroke="#36E3CF" strokeWidth="2.2" strokeLinecap="round" />
+        {motion ? (
+          <circle r="2.7" fill="#E2FF4F">
+            <animateMotion dur="2.6s" repeatCount="indefinite" path={orbit} />
+          </circle>
+        ) : (
+          <circle cx="40" cy="28.5" r="2.7" fill="#E2FF4F" />
+        )}
+      </g>
+    </>
+  );
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-label="VoltVault logo">
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" role="img" aria-label="VoltVault logo">
       <defs>
-        <linearGradient id="vv-bg" x1="0" y1="0" x2="48" y2="48">
-          <stop stopColor="#0d9488" />
-          <stop offset="1" stopColor="#16a34a" />
+        <linearGradient id={g} x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#E2FF4F" />
+          <stop offset=".55" stopColor="#8CF27E" />
+          <stop offset="1" stopColor="#36E3CF" />
         </linearGradient>
       </defs>
-      <rect width="48" height="48" rx="12" fill="url(#vv-bg)" />
-      <path d="M14 14 L24 34 L34 14" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M20 14 L24 22 L28 14" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" fill="none" opacity="0.5" />
-      <path d="M22 28 l2-4h2l-1.5 2.5h2l-4 5.5 .8-2.5h-2z" fill="#FCC30B" />
+      {tile ? (
+        <>
+          <rect width="48" height="48" rx="11" fill="#10201B" />
+          <g transform="translate(4 4) scale(.833)">{mark}</g>
+        </>
+      ) : (
+        mark
+      )}
     </svg>
   );
 }
@@ -3354,12 +3410,12 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
     { num: "04", icon: QrCode, title: "Report", desc: "Hand the buyer verifiable proof" },
   ];
   const THEME = [
-    { icon: GreenServer, title: "EV Readiness Advisor", desc: "Score a dealership's readiness for EV sales and service", ours: false },
-    { icon: CarbonFlag, title: "Carbon Footprint Tracker", desc: "Track and visualize emissions from dealership operations", ours: false },
+    { icon: GreenServer, title: "EV Readiness Advisor for Dealers", desc: "Score a dealership's readiness for EV sales and service and recommend an investment roadmap", ours: false },
+    { icon: CarbonFlag, title: "Carbon Footprint Tracker for Dealer Operations", desc: "Track and visualize emissions from dealership operations, with reduction recommendations", ours: false },
     { icon: PartsIcon, title: "Circular Parts Marketplace", desc: "Match recyclable or reconditioned parts across a dealer network", ours: false },
-    { icon: PaperNote, title: "Paperless Deal Jacket", desc: "Quantify paper savings from e-contracting adoption", ours: false },
-    { icon: BatteryFlash, title: "EV Trade-In Battery Estimator", desc: "Estimate battery health and remaining life for fair trade-in pricing", ours: true },
-    { icon: RouteIcon, title: "Green Delivery Optimizer", desc: "Optimize routing for loaner and delivery vehicles", ours: false },
+    { icon: PaperNote, title: "Paperless Deal Jacket Impact Tracker", desc: "Quantify paper and ink savings from e-contracting adoption", ours: false },
+    { icon: BatteryFlash, title: "EV Trade-In Battery Health Estimator", desc: "Estimate a trade-in EV's battery health and remaining life from diagnostic and service history data, for fairer trade-in valuation and resale pricing", ours: true },
+    { icon: RouteIcon, title: "Green Delivery Route Optimizer", desc: "Optimize routing for loaner, shuttle and delivery vehicles, favoring EVs", ours: false },
   ];
   const SDGS = [
     { n: 7, title: "Affordable & Clean Energy", color: "#FCC30B", desc: "Supporting EV adoption through transparent battery health data" },
@@ -3373,7 +3429,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
       <header className="lp-nav">
         <div className="lp-nav-inner">
           <Link className="lp-brand" to="/">
-            <VoltVaultLogo size={30} /> <span>VoltVault</span>
+            <VoltVaultLogo size={34} animated /> <span className="vv-word"><b>Volt</b>Vault</span>
           </Link>
           <nav className="lp-nav-links">
             <a href="#problem">Problem</a>
@@ -3400,10 +3456,12 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
       <section className="lp-hero">
         <div className="lp-hero-split">
           <div className="lp-hero-content">
-            <span className="kicker">Built for the Tekion Tek-Qubit hackathon</span>
+            <span className="lp-hero-pill">
+              <i aria-hidden="true" /> Built for the Tekion Tek-Qubit hackathon
+            </span>
             <h1 className="lp-h1">
               Know your EV battery.<br />
-              Trust the proof.
+              <span className="lp-h1-proof">Trust the proof.</span>
             </h1>
             <p className="lp-hero-sub">
               Battery health, remaining life and a fair trade-in price. Every number sourced.
@@ -3416,10 +3474,22 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
                 See the AI
               </button>
             </div>
+            <ul className="lp-hero-proof" aria-label="Proof points">
+              <li>
+                <ShieldCheck size={16} aria-hidden="true" />
+                <span><strong>81%</strong> on 2,742 real EVs</span>
+              </li>
+              <li>
+                <Plug size={16} aria-hidden="true" />
+                <span><strong>Tekion</strong> DMS connected</span>
+              </li>
+              <li>
+                <Check size={16} aria-hidden="true" />
+                <span><strong>93</strong> tests passing</span>
+              </li>
+            </ul>
           </div>
-          <div className="lp-hero-img">
-            <img src="/img/ev-charging.png" alt="Electric vehicle charging at a green station" />
-          </div>
+          <HeroPack />
         </div>
       </section>
 
@@ -3454,7 +3524,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
               <strong>$7,000+</strong>
               <span>65 kWh pack at $108/kWh · BNEF</span>
             </a>
-            <a href="https://ivl.se/appresource/5.3caf9fbe174fee4974b8e17/12.19b39e311838a550c3c3031d/accept" target="_blank" rel="noopener noreferrer">
+            <a href="https://core.ac.uk/works/11117360" target="_blank" rel="noopener noreferrer">
               <Factory size={20} aria-hidden="true" />
               <strong>61–106 kg</strong>
               <span>CO₂e to make each kWh · IVL</span>
@@ -3509,7 +3579,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
             <span className="kicker" style={{ color: "rgba(255,255,255,0.6)" }}>Theme 4: sustainability</span>
             <h2 className="lp-h2" style={{ color: "#fff" }}>Green tech for automotive retail</h2>
             <p style={{ color: "rgba(255,255,255,0.65)", fontSize: 16, lineHeight: 1.6, marginTop: 8 }}>
-              Six problem statements. VoltVault is the live prototype for <strong style={{ color: "#fff" }}>EV Trade-In Battery Estimator</strong>.
+              Six problem statements. VoltVault is the live prototype for <strong style={{ color: "#fff" }}>EV Trade-In Battery Health Estimator</strong>.
             </p>
             <img src="/img/ev-wireframe.png" alt="Digital wireframe of an electric vehicle" className="lp-theme-img" />
           </div>
@@ -3646,7 +3716,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
               tag: "Circular economy",
               title: "A second life for retired EV batteries",
               desc: "Packs retire at 70–80%, then serve storage.",
-              url: "https://nrel.gov/docs/fy23osti/82683.pdf",
+              url: "https://www.nrel.gov/transportation/battery-second-use-analysis.html",
             },
           ].map((article) => (
             <a key={article.title} href={article.url} target="_blank" rel="noopener noreferrer" className="lp-news-card">
@@ -3674,9 +3744,9 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
       <footer className="lp-footer">
         <div className="lp-footer-inner">
           <div className="lp-footer-brand">
-            <LogoMark size={20} /> <span>VoltVault</span>
+            <VoltVaultLogo size={24} /> <span className="vv-word"><b>Volt</b>Vault</span>
           </div>
-          <p>Independent Tek-Qubit hackathon concept, not affiliated with or endorsed by Tekion. Northline Motors and all inventory are synthetic.</p>
+          <p>Independent Tek-Qubit hackathon concept, not affiliated with or endorsed by Tekion. Forecasts are built on and checked against real EV battery data (Geotab fleet study; 2,742 used-EV tests on Zenodo). The Northline Motors demo inventory is synthetic.</p>
         </div>
       </footer>
     </div>
@@ -3711,8 +3781,8 @@ function Login({
     <div className="login-page">
       <div className="login-left">
         <div className="login-left-content">
-          <VoltVaultLogo size={44} />
-          <h1 className="login-headline">VoltVault</h1>
+          <VoltVaultLogo size={56} animated />
+          <h1 className="login-headline vv-word"><b>Volt</b>Vault</h1>
           <p className="login-lead">EV battery evidence workspace</p>
           <HeroBattery />
           <Link className="btn outline" to="/" style={{ alignSelf: "flex-start", marginTop: 16 }}>

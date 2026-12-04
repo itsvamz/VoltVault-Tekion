@@ -4,7 +4,7 @@ The PRD PDF in the repository root describes the build at commit `2ab252f`. This
 
 ## Name and positioning
 
-The product is now **VoltVault**. It answers Theme 4's **EV Trade-In Battery Estimator** problem statement ("estimate battery health and remaining life for fair trade-in pricing"). Positioning is unchanged: an independent Tek-Qubit hackathon concept with no Tekion endorsement and no Tekion wordmark. Tekion integration is through DMS report exports, with an APC connector that activates only with partner credentials.
+The product is now **VoltVault**. It answers Theme 4's **EV Trade-In Battery Health Estimator** problem statement ("a tool that estimates a trade-in EV's battery health and remaining life from available diagnostic and service history data, to support fairer trade-in valuation and resale pricing"). Positioning is unchanged: an independent Tek-Qubit hackathon concept with no Tekion endorsement and no Tekion wordmark. Tekion integration is through DMS report exports, with an APC connector that activates only with partner credentials.
 
 ## Changed decisions
 

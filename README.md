@@ -1,6 +1,6 @@
-# VoltVault · EV trade-in battery estimator
+# VoltVault · EV trade-in battery health estimator
 
-Built for Tekion's Tek-Qubit hackathon, Theme 4 (Sustainability), problem statement **EV Trade-In Battery Estimator**: *estimate battery health and remaining life for fair trade-in pricing.* An independent concept: no Tekion endorsement or certification. It connects to a Tekion DMS through report exports today, and to Tekion's Automotive Partner Cloud once a dealer has partner credentials (APC requires approval; see `docs/integration-boundaries.md`).
+Built for Tekion's Tek-Qubit hackathon, Theme 4 (Sustainability – Green Tech for Automotive Retail), problem statement **EV Trade-In Battery Health Estimator**: *a tool that estimates a trade-in EV's battery health and remaining life from available diagnostic and service history data, to support fairer trade-in valuation and resale pricing.* An independent concept: no Tekion endorsement or certification. It connects to a Tekion DMS through report exports today, and to Tekion's Automotive Partner Cloud once a dealer has partner credentials (APC requires approval; see `docs/integration-boundaries.md`).
 
 The working loop: service capture → pack-aware evidence history → health range and forecast → battery-aware offer → dealer-issued buyer report → next-life plan for the pack. All 26 vehicles are synthetic.
 

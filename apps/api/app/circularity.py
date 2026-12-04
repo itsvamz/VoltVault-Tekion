@@ -48,12 +48,12 @@ EMBODIED = (61.0, 106.0)
 
 SOURCES = [
     {
-        "label": "Battery manufacturing emissions: 61-106 kg CO2e/kWh (IVL Swedish Environmental Research Institute, 2019)",
-        "url": "https://ivl.se/appresource/5.3caf9fbe174fee4974b8e17/12.19b39e311838a550c3c3031d/accept",
+        "label": "Battery manufacturing emissions: 61-106 kg CO2e/kWh (IVL Swedish Environmental Research Institute, report C 444, 2019)",
+        "url": "https://core.ac.uk/works/11117360",
     },
     {
-        "label": "EV packs are generally retired from vehicle use at 70-80% capacity and can serve stationary storage (NREL)",
-        "url": "https://nrel.gov/docs/fy23osti/82683.pdf",
+        "label": "EV packs reach second use at about 70% capacity and can serve stationary storage (NREL Battery Second Use analysis)",
+        "url": "https://www.nrel.gov/transportation/battery-second-use-analysis.html",
     },
     {
         "label": "Fleet prior: Geotab EV battery health study, 2.3%/yr average loss",

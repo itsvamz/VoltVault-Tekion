@@ -820,9 +820,55 @@ def pdf(token: str, request: Request, s=Depends(db)):
     )
 
 
+def _datasets():
+    """Published real-world data the models are built on or checked against."""
+    from . import circularity
+    from .forecast import PRIOR
+    from .pricing import PACK_COST_SOURCE
+
+    return [
+        {
+            "title": "Used-EV battery health tests (Czechia, Slovakia, Poland)",
+            "scale": "2,742 used EVs; car-reported health and an independent Aviloo test on the same day",
+            "use": "Checks the forecast on real cars it was never fitted on",
+            "source": realworld.SOURCE["label"],
+            "url": realworld.SOURCE["url"],
+        },
+        {
+            "title": "Geotab EV battery health study (2026)",
+            "scale": "22,700+ EVs across 21 models",
+            "use": "Fleet ageing rate the forecast starts from (2.3% a year)",
+            "source": PRIOR["source"],
+            "url": PRIOR["url"],
+        },
+        {
+            "title": "BloombergNEF battery price survey (2025)",
+            "scale": "Global average pack price, $108/kWh",
+            "use": "Values each point of battery health by pack size",
+            "source": PACK_COST_SOURCE["label"],
+            "url": PACK_COST_SOURCE["url"],
+        },
+        {
+            "title": "IVL battery production footprint (2019)",
+            "scale": "61-106 kg CO2e per kWh of capacity",
+            "use": "Sizes the manufacturing emissions kept in use",
+            "source": circularity.SOURCES[0]["label"],
+            "url": circularity.SOURCES[0]["url"],
+        },
+        {
+            "title": "NREL battery second-use analysis",
+            "scale": "Packs reach second use at about 70% capacity",
+            "use": "Sets the second-life window in the circularity planner",
+            "source": circularity.SOURCES[1]["label"],
+            "url": circularity.SOURCES[1]["url"],
+        },
+    ]
+
+
 @app.get("/api/sources")
 def sources(a=Depends(actor), s=Depends(db)):
     return {
+        "datasets": _datasets(),
         "mode": os.getenv("DATA_MODE", "fixture"),
         "as_of": str(today()),
         "vehicle_count": len(all_records(s, "vehicle", a["dealer"])),
