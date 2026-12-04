@@ -8,7 +8,7 @@ test("policy versions, appraisal inputs, warranty and evidence review", async ({
   await expect(
     page.getByRole("button", { name: "Save new policy version" }),
   ).toBeVisible();
-  await page.getByLabel("USD per percentage point").fill("130");
+  await page.getByLabel(/Flat USD per point/).fill("130");
   await page.getByRole("button", { name: "Save new policy version" }).click();
   await expect(page.locator(".policy-version")).toContainText("dealer-");
   await page.goto("/vehicles/1");

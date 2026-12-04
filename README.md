@@ -1,6 +1,44 @@
-# Battery Timeline · Tek-Qubit concept
+# VoltVault · EV trade-in battery estimator
 
-A working local dealership application: service capture → pack-aware evidence Timeline → appraised offer → dealer-issued buyer report. Independent hackathon concept; no Tekion endorsement, certification, or private-system integration.
+Built for Tekion's Tek-Qubit hackathon, Theme 4 (Sustainability), problem statement **EV Trade-In Battery Estimator**: *estimate battery health and remaining life for fair trade-in pricing.* An independent concept: no Tekion endorsement or certification. It connects to a Tekion DMS through report exports today, and to Tekion's Automotive Partner Cloud once a dealer has partner credentials (APC requires approval; see `docs/integration-boundaries.md`).
+
+The working loop: service capture → pack-aware evidence history → health range and forecast → battery-aware offer → dealer-issued buyer report → next-life plan for the pack. All 26 vehicles are synthetic.
+
+## How the brief is answered
+
+| The brief asks for | VoltVault | Where |
+|---|---|---|
+| Battery health | An 80% range from confirmed readings, never a single guessed number. Charge level is rejected as health. | `domain.py` |
+| Remaining life | A Bayesian forecast (fleet prior from Geotab's 22,700-EV study, updated by each pack's readings) of when the pack reaches 80% and 70%. | `forecast.py` |
+| Fair trade-in pricing | The starting market value already assumes a typical battery for the car's age, so the adjustment prices only the difference: this pack's forecast health in 3 years minus a typical pack's, times the value of one point of capacity (pack kWh × $/kWh, BNEF 2025 average $108/kWh by default). Thin evidence widens the offer range; the cap and reserve are dealer settings. | `pricing.py` |
+| Sustainability | The circularity planner gives each pack's probability of retail, retail with disclosure, or a second-life route, says which battery is worth testing next, and forecasts second-life supply (MWh) and embodied manufacturing CO₂e kept in use. | `circularity.py` |
+
+## Is the forecast accurate?
+
+**On real cars.** `GET /api/validation/real-world` (Sources page) runs the forecast on 2,742 used battery-electric cars tested at resale in Czechia, Slovakia and Poland. Each car has its own BMS health reading and an independent Aviloo test from the same day. Given the car's reading as an "OEM dashboard" input, the 80% range contained the independent result for **81%** of cars, with a **2.0-point** average error. The same data shows 1.3 points of loss a year (95% CI 1.2–1.4), slower than the prior's 2.3, so the prior is cautious for this European sample. The cars are anonymised (no make or model), so this is a calibration check, not a per-model claim.
+
+Data: Zuvala, Bucsuhazy, Kadula & Dedek (2026), *State of Health of used EVs in Czechia, Slovakia and Poland: Aviloo test and BMS values*, Zenodo, [doi:10.5281/zenodo.22643868](https://doi.org/10.5281/zenodo.22643868), CC BY 4.0. The processed subset (age, odometer, both health values) is in `apps/api/app/data/used_ev_soh_cz_sk_pl.csv`.
+
+**On the demo fleet.** `GET /api/forecast/backtest` (shown on the Sources page) hides each pack's latest reading, refits on earlier readings only, and checks whether the hidden reading falls inside the 80% range. On the synthetic demo fleet: 85% coverage (target 80%), 1.5-point average error, and the misses are the seeded "conflicting reading" cases the evidence engine flags. This is a method check, not field validation.
+
+## Market-calibrated pricing
+
+The default value of a health point is a policy (pack kWh × $/kWh). Once a dealer imports at least 30 closed EV deals with a recorded battery health, `calibration.py` fits sale price on age, mileage, model and battery health by least squares and reads off the value of one health point with an 80% range. Appraisals switch to that market rate only when the range excludes zero; otherwise the policy rate stays and the Sources page says why. A manager can return to the policy rate at any time. Endpoints: `GET /api/pricing/calibration`, `POST /api/integrations/tekion/deals`, `POST /api/pricing/calibration/clear`.
+
+## Tekion connection
+
+`adapters/tekion.py`, next to the local DMS adapter, works in two modes:
+
+- **DMS exports (works today).** On the Sources page a manager imports an inventory report (new VINs become vehicles with an open inspection; known VINs get the new mileage and ACV) and a closed-deals report (feeds market calibration). Column names are matched loosely ("Stock #", "Stock Number"). Synthetic samples: `apps/web/public/samples/`.
+- **Tekion APC (after partner approval).** "Send to Tekion" on the appraisal desk builds a versioned `voltvault.battery-appraisal.v1` payload (health range, 3-year forecast, adjustment, value per point, policy version). Without credentials it is kept in an outbox. With `TEKION_APC_BASE_URL`, `TEKION_APC_CLIENT_ID`, `TEKION_APC_CLIENT_SECRET`, `TEKION_APC_DEALER_ID`, `TEKION_APC_TOKEN_PATH` and `TEKION_APC_APPRAISAL_PATH` set, it is also posted to APC. Paths come from Tekion's partner documentation; none are guessed.
+
+## Models used (all optional; numbers never come from an LLM)
+
+- In-house, pure Python: Bayesian degradation forecast, value-of-information test queue, circularity planner, forecast-based pricing.
+- Open-source: Qwen3-VL via Ollama for diagnostic-screen reading and the grounded assistant (`AI_BASE_URL`, `AI_VISION_MODEL`, optional `AI_CHAT_MODEL`); Tesseract.js OCR and ZXing VIN scanning in the browser; Whisper (tiny.en) voice input and MiniLM help search in the browser via transformers.js.
+- Public data: NHTSA vPIC (VIN decode), NHTSA recalls, EPA fuel economy records; the open used-EV battery test dataset above for validation.
+
+Without an AI endpoint the app still runs end to end: capture, assessment, forecast, pricing, circularity and reports are deterministic.
 
 ## Remaining usable life
 

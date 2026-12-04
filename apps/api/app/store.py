@@ -106,6 +106,7 @@ def put(s, kind, id, data, dealer="demo"):
         ),
         {"k": kind, "i": id, "d": dealer, "p": json.dumps(data)},
     )
+    s.info.pop(("records", kind, dealer), None)
 
 
 def get(s, kind, id, dealer="demo"):
@@ -117,13 +118,19 @@ def get(s, kind, id, dealer="demo"):
 
 
 def all_records(s, kind, dealer="demo"):
-    return [
-        json.loads(r)
-        for r in s.execute(
-            text("SELECT payload FROM records WHERE kind=:k AND dealer=:d"),
-            {"k": kind, "d": dealer},
-        ).scalars()
-    ]
+    """Every record of a kind. The raw rows are cached on the request's session, so list
+    views that assess each vehicle read each table once, not once per vehicle; put()
+    clears the cached kind, and every call parses fresh copies callers may mutate."""
+    key = ("records", kind, dealer)
+    rows = s.info.get(key)
+    if rows is None:
+        rows = s.info[key] = list(
+            s.execute(
+                text("SELECT payload FROM records WHERE kind=:k AND dealer=:d"),
+                {"k": kind, "d": dealer},
+            ).scalars()
+        )
+    return [json.loads(r) for r in rows]
 
 
 def consume_public_request(client_key, window):

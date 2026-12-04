@@ -124,6 +124,8 @@ test("sales sees summaries and published reports without private offer data", as
     page.getByRole("heading", { name: "Battery reports" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
+  // Sign-out finishes on the landing page; opening /login earlier races the logout.
+  await page.waitForURL((url) => url.pathname === "/");
   await page.goto("/login");
   await expect(
     page.getByRole("button", { name: /Sales associate/ }),

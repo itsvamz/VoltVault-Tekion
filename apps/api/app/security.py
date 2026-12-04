@@ -16,6 +16,8 @@ SUMMARY_FIELDS = {
     "epa_match",
     "assessment",
     "life",
+    "forecast",
+    "circularity",
     "warranty",
     "packs",
     "evidence_state",

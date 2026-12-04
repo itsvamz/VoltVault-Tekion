@@ -1,6 +1,8 @@
 # Integration boundaries
 
-`apps/api/app/adapters/local_dms.py` simulates vehicle, visit, event and appraisal access using dealer-scoped records. `adapters/files.py` owns controlled image paths. No Tekion credentials, private schemas, endpoint URLs or compatibility are claimed. A future APC adapter requires approved documentation, credentials, tenant identity, field mapping, reconciliation and idempotency agreements.
+`apps/api/app/adapters/local_dms.py` simulates vehicle, visit, event and appraisal access using dealer-scoped records. `adapters/files.py` owns controlled image paths.
+
+`adapters/tekion.py` connects to a Tekion DMS in two ways. **Exports**: inventory and closed-deal reports, exported from the DMS as CSV, are imported by a manager with loose column matching; rows missing a VIN, year, make, model, odometer or value are reported, not guessed. **APC**: battery appraisals are built as a versioned `voltvault.battery-appraisal.v1` payload and kept in a dealer-scoped outbox; they are also posted to Tekion's Automotive Partner Cloud (OAuth client credentials, then the appraisal path) only when all six `TEKION_APC_*` settings are present. No Tekion endpoint paths, private schemas or compatibility are claimed: paths, field mapping, tenant identity, reconciliation and idempotency come from Tekion's partner documentation after approval.
 
 ## Public reads
 

@@ -6,6 +6,7 @@ export type Policy = {
   version: string;
   reference_health: number;
   dollars_per_point: number;
+  pack_cost_per_kwh?: number | null;
   cap: number;
   reserve: number;
   label: string;
@@ -180,7 +181,7 @@ export function PolicyEditor({ policy, api }: { policy: Policy; api: Call }) {
   const save = useSave(api);
   return (
     <section className="card">
-      <div className="eyebrow">DEALER ASSUMPTIONS</div>
+      <div className="eyebrow">Dealer assumptions</div>
       <h2>Appraisal policy</h2>
       <p className="policy-version">Active version: {policy.version}</p>
       <div className="warning">
@@ -196,6 +197,7 @@ export function PolicyEditor({ policy, api }: { policy: Policy; api: Call }) {
               previous_version: policy.version,
               reference_health: f.reference_health,
               dollars_per_point: f.dollars_per_point,
+              pack_cost_per_kwh: f.pack_cost_per_kwh || null,
               cap: f.cap,
               reserve: f.reserve,
             },
@@ -206,7 +208,8 @@ export function PolicyEditor({ policy, api }: { policy: Policy; api: Call }) {
         {(
           [
             ["reference_health", "Reference health (%)", 100],
-            ["dollars_per_point", "USD per percentage point", 10000],
+            ["pack_cost_per_kwh", "Pack cost (USD per kWh; 0 uses the flat rate)", 2000],
+            ["dollars_per_point", "Flat USD per point (pack size unknown)", 10000],
             ["cap", "Maximum adjustment (USD)", 50000],
             ["reserve", "Limited-evidence reserve (USD)", 50000],
           ] as const
@@ -219,7 +222,7 @@ export function PolicyEditor({ policy, api }: { policy: Policy; api: Call }) {
               min="0"
               max={max}
               step="0.01"
-              value={f[key]}
+              value={f[key] ?? 0}
               onChange={(e) => setF({ ...f, [key]: Number(e.target.value) })}
             />
           </label>

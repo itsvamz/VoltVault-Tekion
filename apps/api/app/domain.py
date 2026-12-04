@@ -12,9 +12,12 @@ ALLOWANCE = {
     "Manual transcription": 4,
 }
 POLICY = {
-    "version": "demo-v1",
+    "version": "demo-v2",
     "reference_health": 90,
+    # Fallback rate when a pack's size or age is unknown.
     "dollars_per_point": 125,
+    # One point of capacity is worth 1% of pack cost (BNEF 2025 average: $108/kWh).
+    "pack_cost_per_kwh": 108,
     "cap": 1500,
     "reserve": 0,
     "label": "Illustrative dealer assumptions; not market calibrated",
@@ -255,7 +258,11 @@ def remaining_life(assessment, reference_health=None):
     )
 
 
-def appraisal(assessment, base, included, policy=None):
+def appraisal(assessment, base, included, policy=None, pricing=None):
+    """Suggested offer. With `pricing` (see pricing.py) the battery adjustment compares this
+    pack's forecast health over the next owner's horizon with a typical pack of the same
+    vehicle age, priced by pack size. Without it, the flat policy rate applies to today's
+    evidence range."""
     policy = policy or POLICY
     if included == "unknown":
         return {
@@ -271,21 +278,16 @@ def appraisal(assessment, base, included, policy=None):
             "reserve": 0,
             "reason": "Obtain more evidence",
         }
+    if pricing:
+        points = [x - pricing["typical_at_horizon"] for x in pricing["health_at_horizon"]]
+        rate = pricing["per_point"]
+    else:
+        points = [x - policy["reference_health"] for x in assessment["interval"]]
+        rate = policy["dollars_per_point"]
     adj = (
         [0, 0]
         if included == "yes"
-        else [
-            round(
-                max(
-                    -policy["cap"],
-                    min(
-                        policy["cap"],
-                        (x - policy["reference_health"]) * policy["dollars_per_point"],
-                    ),
-                )
-            )
-            for x in assessment["interval"]
-        ]
+        else [round(max(-policy["cap"], min(policy["cap"], x * rate))) for x in points]
     )
     reserve = (
         0 if included == "yes" else policy["reserve"] if assessment["quality"] == "limited" else 0
@@ -294,7 +296,10 @@ def appraisal(assessment, base, included, policy=None):
         "interval": [max(0, round(base + x - reserve)) for x in adj],
         "adjustment": adj,
         "reserve": reserve,
+        "pricing": pricing if included != "yes" else None,
         "reason": "Battery already included; no additional adjustment or reserve"
         if included == "yes"
+        else "Battery price calibrated on this dealer's EV sales; cap and reserve from dealer policy"
+        if pricing and pricing.get("rate") == "market"
         else policy["label"],
     }

@@ -17,7 +17,7 @@ test("session expiry returns to sign-in and restores the manual capture", async 
   await page
     .getByRole("button", { name: "Confirm and add to Timeline" })
     .click();
-  await expect(page.getByRole("status")).toContainText("Your session expired");
+  await expect(page.getByRole("status")).toContainText("Session expired");
   await page.getByRole("button", { name: /Service technician/ }).click();
   await expect(page.getByLabel("Reading (%)")).toHaveValue("90.25");
   await expect(page.getByLabel("Odometer", { exact: true })).toHaveValue(

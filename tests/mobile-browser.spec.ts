@@ -79,7 +79,8 @@ test("touch capture, pack boundary and public report on a mobile browser", async
   await expect(
     page.getByText("Pack replacement", { exact: true }).first(),
   ).toBeVisible();
-  await expect(page.locator(".recharts-line-curve")).toHaveCount(2);
+  // One line per pack segment in the Timeline chart (the forecast chart is separate).
+  await expect(page.locator(".chart .recharts-line-curve")).toHaveCount(2);
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: `docs/detail-viewport-${browserName}.png` });
   await page.screenshot({

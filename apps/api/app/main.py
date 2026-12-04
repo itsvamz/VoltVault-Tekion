@@ -6,6 +6,7 @@ import hmac
 import base64
 import json
 import io
+import httpx
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import date, timedelta
 from typing import Literal
@@ -17,12 +18,16 @@ from PIL import Image
 import qrcode
 from .store import engine, migrate, seed, put, get, all_records, now, today
 from .domain import assess, appraisal, remaining_life, POLICY
+from .pricing import battery_pricing
+from .forecast import fit, forecast
 from .warranty import coverage, RULES, US_STATES
 from .store import seed_warranty_examples, seed_metadata
 from .store import serialize_write, consume_public_request
 from sqlalchemy.exc import OperationalError
 from .security import staff_summary
 from .adapters.local_dms import LocalDMSAdapter
+from .adapters import tekion
+from . import calibration, realworld
 from .adapters.files import images
 from .contracts import PublicReport, SourceRecord
 from sqlalchemy import text
@@ -70,7 +75,13 @@ def uid():
 
 def db(request: Request):
     with Session(engine) as s:
-        if request.method not in ("GET", "HEAD") and not request.url.path.endswith("/extract"):
+        path = request.url.path
+        if (
+            request.method not in ("GET", "HEAD")
+            and not path.endswith("/extract")
+            and not path.startswith("/api/extract/")
+            and path != "/api/chat"
+        ):
             serialize_write(s)
         yield s
         s.commit()
@@ -82,7 +93,11 @@ def fail(code, msg, status=422):
 
 # Sessions are signed rather than stored: serverless instances do not share a
 # filesystem, so a database-backed token would not survive the next request.
-_SESSION_SECRET = os.getenv("SESSION_SECRET", "voltvault-demo-session-key").encode()
+# The built-in key is public (it is in this repository), so it is only acceptable while
+# anyone may pick a demo role anyway. Outside demo mode, no secret means no sessions.
+_SESSION_SECRET = os.getenv("SESSION_SECRET", "").encode() or (
+    b"voltvault-demo-session-key" if os.getenv("DEMO_MODE", "true") == "true" else b""
+)
 
 
 def _b64(raw: bytes) -> bytes:
@@ -96,6 +111,8 @@ def _sign_session(payload: dict) -> str:
 
 
 def _verify_session(token: str):
+    if not _SESSION_SECRET:
+        return None
     try:
         body, sig = token.encode().split(b".", 1)
     except ValueError:
@@ -173,6 +190,12 @@ def current_policy(s, a):
     return get(s, "policy", config["version"], a["dealer"]) if config else POLICY
 
 
+def _pricing(s, v, a, h, policy):
+    events = [e for e in all_records(s, "event", a["dealer"]) if e["vehicle"] == v["id"]]
+    f = fit(v, readings(s, v["id"], a), h, events, today())
+    return battery_pricing(v, f, policy, today(), get(s, "calibration", "current", a["dealer"]))
+
+
 def detail(s, v, a):
     h = assessment(s, v, a)
     p = current_policy(s, a)
@@ -181,7 +204,7 @@ def detail(s, v, a):
         assessment=h,
         life=remaining_life(h, p["reference_health"] if a["role"] == "manager" else None),
         warranty=coverage(v, today()),
-        recommendation=appraisal(h, v["base"], v["included"], p),
+        recommendation=appraisal(h, v["base"], v["included"], p, _pricing(s, v, a, h, p)),
         policy=p,
         readings=readings(s, v["id"], a),
         evidence_state=evidence_state(s, v, a),
@@ -232,14 +255,58 @@ def vehicles(a=Depends(actor), s=Depends(db), offset: int = 0, limit: int = 50):
     }
 
 
+def _circularity_one(v, base, events):
+    from . import circularity
+
+    p = circularity.plan(v, base["readings"], base["assessment"], events, today())
+    p.pop("_fit", None)
+    return p
+
+
+@app.get("/api/forecast/backtest")
+def forecast_backtest(a=Depends(actor), s=Depends(db)):
+    """How often the forecast's 80% range contains a reading it was not shown."""
+    from .forecast import backtest
+
+    events = all_records(s, "event", a["dealer"])
+    cases = [
+        (v, readings(s, v["id"], a), [e for e in events if e["vehicle"] == v["id"]])
+        for v in sorted(all_records(s, "vehicle", a["dealer"]), key=lambda v: v["stock"])
+    ]
+    return backtest(cases, assess, today())
+
+
+@app.get("/api/circularity")
+def circularity_plan(a=Depends(actor), s=Depends(db)):
+    """Fleet-wide pack routing, measure-next queue and second-life pipeline."""
+    return _fleet_plan(a, s)
+
+
+def _fleet_plan(a, s):
+    from . import circularity
+
+    events = all_records(s, "event", a["dealer"])
+    items = []
+    for v in sorted(all_records(s, "vehicle", a["dealer"]), key=lambda v: v["stock"]):
+        base = detail(s, v, a)
+        mine = [e for e in events if e["vehicle"] == v["id"]]
+        items.append(circularity.plan(v, base["readings"], base["assessment"], mine, today()))
+    summary = circularity.fleet(items, today())
+    return dict(summary, items=items)
+
+
 @app.get("/api/vehicles/{id}")
 def one(id: str, a=Depends(actor), s=Depends(db)):
     v = vehicle(s, id, a)
+    base = detail(s, v, a)
+    events = [e for e in all_records(s, "event", a["dealer"]) if e["vehicle"] == id]
     result = dict(
-        detail(s, v, a),
+        base,
         packs=[p for p in all_records(s, "pack", a["dealer"]) if p["vehicle"] == id],
         readings=readings(s, id, a),
-        events=[e for e in all_records(s, "event", a["dealer"]) if e["vehicle"] == id],
+        events=events,
+        forecast=forecast(v, base["readings"], base["assessment"], events, today()),
+        circularity=_circularity_one(v, base, events),
         decisions=[
             dict(d, newer_evidence=d["revision"] != v["revision"])
             for d in all_records(s, "decision", a["dealer"])
@@ -481,7 +548,7 @@ class Decision(BaseModel):
     reason: str = Field(default="", max_length=2000)
     operation_id: str = Field(min_length=8, max_length=100)
     decision_revision: int = Field(default=0, ge=0)
-    policy_version: str = "demo-v1"
+    policy_version: str = "demo-v2"
 
 
 @app.post("/api/vehicles/{id}/appraisals")
@@ -512,7 +579,7 @@ def decide(id: str, b: Decision, a=Depends(actor), s=Depends(db)):
     if b.base != v["base"] or b.included != v["included"]:
         fail("inputs", "Save the starting appraisal inputs before accepting", 409)
     h = assessment(s, v, a)
-    rec = appraisal(h, b.base, b.included, policy)
+    rec = appraisal(h, b.base, b.included, policy, _pricing(s, v, a, h, policy))
     if not rec["interval"]:
         fail("evidence", rec["reason"])
     if (h["quality"] == "limited" or b.amount is not None) and len(b.reason.strip()) < 10:
@@ -807,10 +874,124 @@ def extract_attachment(id: str, a=Depends(actor), s=Depends(db)):
     return result
 
 
+# Stateless readers: the image or text travels with the request, so they work on
+# any serverless instance without shared file storage.
+@app.get("/api/ai/status")
+def ai_status(a=Depends(actor)):
+    from .adapters import vision_ai
+
+    from . import assistant
+
+    return {
+        "vision": vision_ai.configured(),
+        "model": vision_ai.model_name(),
+        "chat": assistant.configured(),
+        "chat_model": assistant.model_name(),
+    }
+
+
+class TextExtraction(BaseModel):
+    text: str = Field(max_length=10000)
+    confidence: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+
+
+@app.post("/api/extract/text")
+def extract_text(body: TextExtraction, a=Depends(actor)):
+    from .adapters.extraction import candidates
+
+    permit(a, ["manager", "technician"])
+    return dict(candidates(body.text, body.confidence), engine="Tesseract.js (in browser)")
+
+
+@app.post("/api/extract/ai")
+def extract_ai(file: UploadFile = File(...), a=Depends(actor)):
+    from .adapters import vision_ai
+    from .adapters.extraction import candidates
+
+    permit(a, ["manager", "technician"])
+    if not vision_ai.configured():
+        return {
+            "status": "unavailable",
+            "message": "AI reader is not configured. Use Read in browser or enter the reading manually.",
+        }
+    content = file.file.read(4 * 1024 * 1024 + 1)
+    if len(content) > 4 * 1024 * 1024:
+        fail("size", "Image must be under 4 MB")
+    try:
+        im = Image.open(io.BytesIO(content))
+        im.verify()
+        im = Image.open(io.BytesIO(content)).convert("RGB")
+        im.thumbnail((1600, 1600))
+        buffer = io.BytesIO()
+        im.save(buffer, format="JPEG", quality=90)
+    except Exception:
+        fail("image", "Upload a readable PNG, JPEG or WebP image")
+    try:
+        text = vision_ai.transcribe(buffer.getvalue())
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+        return {
+            "status": "failed",
+            "message": "The AI reader did not respond. Use Read in browser or enter the reading manually.",
+        }
+    return dict(candidates(text), engine=vision_ai.model_name())
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class ChatInput(BaseModel):
+    messages: list[ChatTurn] = Field(min_length=1, max_length=12)
+    vehicle: str | None = Field(default=None, max_length=64)
+    help: list[str] = Field(default=[], max_length=4)
+
+
+CHAT_PER_MINUTE = 20
+
+
+@app.post("/api/chat")
+def chat(body: ChatInput, request: Request, a=Depends(actor), s=Depends(db)):
+    import time
+
+    from . import assistant
+
+    if not assistant.configured():
+        return {"status": "unavailable"}
+    # Each call can hold a worker for the model's whole timeout, so cap it per client.
+    who = f"chat:{a['dealer']}:{a['role']}:{request.client.host if request.client else ''}"
+    key = hashlib.sha256(who.encode()).hexdigest()
+    if consume_public_request(key, int(time.time()) // 60) > CHAT_PER_MINUTE:
+        fail("rate_limit", "Too many questions in a minute. Try again shortly.", 429)
+    # The same role-filtered payload the vehicle screen gets, so chat never reveals more.
+    facts = (
+        assistant.vehicle_facts(one(body.vehicle, a, s))
+        if body.vehicle
+        else assistant.fleet_facts(_fleet_plan(a, s))
+    )
+    try:
+        text = assistant.reply(
+            [m.model_dump() for m in body.messages],
+            facts,
+            [h[:1500] for h in body.help],
+        )
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+        return {"status": "failed"}
+    return {
+        "status": "ok",
+        "reply": text,
+        "model": assistant.model_name(),
+        "grounded": bool(facts),
+        "scope": "vehicle" if body.vehicle else "fleet",
+    }
+
+
 class PolicyInput(BaseModel):
     previous_version: str
     reference_health: float = Field(ge=0, le=100, allow_inf_nan=False)
     dollars_per_point: float = Field(ge=0, le=10000, allow_inf_nan=False)
+    # Omit to price on the flat rate alone; set to price each point by pack size.
+    pack_cost_per_kwh: float | None = Field(default=None, ge=0, le=2000, allow_inf_nan=False)
     cap: float = Field(ge=0, le=50000, allow_inf_nan=False)
     reserve: float = Field(ge=0, le=50000, allow_inf_nan=False)
 
@@ -1105,3 +1286,127 @@ def service_visit(id: str, a=Depends(actor), s=Depends(db)):
         fail("not_found", "Service visit not found", 404)
     vehicle(s, visit["vehicle"], a)
     return visit
+
+
+# ---- Real-world validation, market calibration and the Tekion connector ----
+
+
+@app.get("/api/validation/real-world")
+def real_world_validation(a=Depends(actor)):
+    return realworld.validation()
+
+
+class ExportRows(BaseModel):
+    rows: list[dict[str, str | int | float | None]] = Field(max_length=5000)
+    filename: str | None = Field(default=None, max_length=200)
+
+
+def _calibration_state(s, a):
+    return get(s, "calibration", "current", a["dealer"]) or {"status": "none", "method": calibration.METHOD, "min_sales": calibration.MIN_SALES}
+
+
+@app.get("/api/pricing/calibration")
+def pricing_calibration(a=Depends(actor), s=Depends(db)):
+    return _calibration_state(s, a)
+
+
+@app.post("/api/pricing/calibration")
+def save_calibration(b: ExportRows, a=Depends(actor), s=Depends(db)):
+    """Fit the value of a battery-health point from closed EV deals (normalised rows)."""
+    permit(a, ["manager"])
+    return _save_calibration(s, a, b.rows, b.filename)
+
+
+def _save_calibration(s, a, rows, filename):
+    result = calibration.calibrate(rows)
+    result.update(created_at=now(), filename=filename, actor=a["role"])
+    put(s, "calibration", "current", result, a["dealer"])
+    audit(s, a, "calibration", f"Market calibration: {result['status']} from {result['sales']} sales")
+    return result
+
+
+@app.post("/api/pricing/calibration/clear")
+def clear_calibration(a=Depends(actor), s=Depends(db)):
+    permit(a, ["manager"])
+    s.execute(text("DELETE FROM records WHERE kind='calibration' AND id='current' AND dealer=:d"), {"d": a["dealer"]})
+    s.info.pop(("records", "calibration", a["dealer"]), None)
+    audit(s, a, "calibration", "Market calibration cleared; policy rate restored")
+    return _calibration_state(s, a)
+
+
+@app.get("/api/integrations/tekion")
+def tekion_status(a=Depends(actor), s=Depends(db)):
+    permit(a, ["manager"])
+    vs = all_records(s, "vehicle", a["dealer"])
+    outbox = sorted(all_records(s, "tekion_outbox", a["dealer"]), key=lambda r: r["created_at"], reverse=True)
+    return dict(
+        tekion.status(),
+        imported_vehicles=sum(v.get("provenance") == "Tekion export" for v in vs),
+        last_import=get(s, "configuration", "tekion_import", a["dealer"]),
+        calibration=_calibration_state(s, a),
+        outbox=[{k: r[k] for k in ("id", "vehicle", "stock", "created_at", "delivered", "channel", "reason")} for r in outbox[:10]],
+        outbox_count=len(outbox),
+    )
+
+
+@app.post("/api/integrations/tekion/inventory")
+def tekion_inventory(b: ExportRows, a=Depends(actor), s=Depends(db)):
+    """Import a DMS inventory export: new VINs become vehicles with an open inspection."""
+    permit(a, ["manager"])
+    rows, problems = tekion.inventory_rows(b.rows)
+    existing = {v["vin"]: v for v in all_records(s, "vehicle", a["dealer"])}
+    created = updated = 0
+    for r in rows:
+        v = existing.get(r["vin"])
+        if v:
+            v.update(miles=r["miles"], base=r["base"], base_source="Tekion export", revision=v["revision"] + 1)
+            if r["in_service"] and not v.get("in_service"):
+                v["in_service"] = r["in_service"]
+            updated += 1
+        else:
+            v = {
+                "id": "tk-" + r["vin"].lower(),
+                "stock": r["stock"],
+                "vin": r["vin"],
+                "make": r["make"],
+                "model": r["model"],
+                "year": r["year"],
+                "miles": r["miles"],
+                "in_service": r["in_service"],
+                "pack": "original",
+                "scenario": "Imported from Tekion",
+                "base": r["base"],
+                "base_source": "Tekion export",
+                "included": "unknown",
+                "revision": 1,
+                "provenance": "Tekion export",
+            }
+            put(s, "visit", v["id"], {"id": v["id"], "vehicle": v["id"], "ro": r["ro"] or "Not given", "state": "Inspection open"}, a["dealer"])
+            created += 1
+        put(s, "vehicle", v["id"], v, a["dealer"])
+    summary = {"created": created, "updated": updated, "skipped": len(problems), "problems": problems[:20], "filename": b.filename, "at": now()}
+    put(s, "configuration", "tekion_import", summary, a["dealer"])
+    audit(s, a, "tekion", f"Inventory export imported: {created} new, {updated} updated, {len(problems)} skipped")
+    return summary
+
+
+@app.post("/api/integrations/tekion/deals")
+def tekion_deals(b: ExportRows, a=Depends(actor), s=Depends(db)):
+    """Closed EV deals from the DMS feed market calibration of the battery-health price."""
+    permit(a, ["manager"])
+    return _save_calibration(s, a, tekion.deal_rows(b.rows), b.filename)
+
+
+@app.post("/api/vehicles/{id}/tekion/push")
+def tekion_push(id: str, a=Depends(actor), s=Depends(db)):
+    permit(a, ["manager"])
+    v = vehicle(s, id, a)
+    d = detail(s, v, a)
+    if d["assessment"].get("interval") is None:
+        fail("evidence", "Record a battery reading before sending an appraisal")
+    payload = tekion.appraisal_payload(v, d, a["dealer"], now())
+    result = tekion.push(payload)
+    rid = uid()
+    put(s, "tekion_outbox", rid, dict(result, id=rid, vehicle=id, stock=v["stock"], created_at=payload["created_at"], payload=payload), a["dealer"])
+    audit(s, a, id, "Battery appraisal sent to Tekion" if result["delivered"] else "Battery appraisal queued in Tekion outbox")
+    return dict(result, id=rid, payload=payload)
