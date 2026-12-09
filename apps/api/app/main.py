@@ -643,9 +643,23 @@ def report(id: str, b: ReportOptions | None = None, a=Depends(actor), s=Depends(
                     409,
                 )
             return get(s, "report", prior["report_id"], a["dealer"])
+    r = _create_report(s, v, a, b.valid_days)
+    if b.operation_id:
+        put(
+            s,
+            "report_operation",
+            b.operation_id,
+            {"vehicle": id, "report_id": r["id"], "valid_days": b.valid_days},
+            a["dealer"],
+        )
+    return r
+
+
+def _create_report(s, v, a, valid_days, rid=None, token=None, generated_at=None):
+    id = v["id"]
     h = assessment(s, v, a)
     segment = get(s, "pack", id + ":" + v["pack"], a["dealer"])
-    token = secrets.token_urlsafe(32)
+    token = token or secrets.token_urlsafe(32)
     rs = [
         {"date": r["date"], "value": r["value"], "source": r["source"], "miles": r["miles"]}
         for r in readings(s, id, a)
@@ -687,8 +701,8 @@ def report(id: str, b: ReportOptions | None = None, a=Depends(actor), s=Depends(
         "coverage": coverage(v, today()),
         "dealer": "Northline Motors · Demo data",
         "as_of": str(today()),
-        "expires_on": str(today() + timedelta(days=b.valid_days)),
-        "generated_at": now(),
+        "expires_on": str(today() + timedelta(days=valid_days)),
+        "generated_at": generated_at or now(),
         "evidence_basis": {
             "state": state,
             "intake_readings": intake_count,
@@ -696,7 +710,7 @@ def report(id: str, b: ReportOptions | None = None, a=Depends(actor), s=Depends(
         },
         "limitations": limitations,
     }
-    rid = uid()
+    rid = rid or uid()
     version = 1 + sum(r["vehicle"] == id for r in all_records(s, "report", a["dealer"]))
     payload["version"] = version
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
@@ -715,15 +729,33 @@ def report(id: str, b: ReportOptions | None = None, a=Depends(actor), s=Depends(
         {"t": token, "d": a["dealer"], "r": rid},
     )
     audit(s, a, id, "Report preview created")
-    if b.operation_id:
-        put(
-            s,
-            "report_operation",
-            b.operation_id,
-            {"vehicle": id, "report_id": rid, "valid_days": b.valid_days},
-            a["dealer"],
-        )
     return r
+
+
+def _seed_reports():
+    """Publish a few demo reports at startup. Ids, tokens and timestamps are fixed so
+    every serverless instance (each with its own temporary database) serves the same
+    reports and QR links."""
+    a = {"role": "manager", "dealer": "demo"}
+    with Session(engine) as s:
+        serialize_write(s)
+        if all_records(s, "report", "demo"):
+            return
+        picked = 0
+        for v in sorted(all_records(s, "vehicle", "demo"), key=lambda v: v["stock"]):
+            if picked == 3:
+                break
+            if assessment(s, v, a).get("interval") is None:
+                continue
+            key = hashlib.sha256(("demo-report:" + v["id"]).encode()).hexdigest()
+            r = _create_report(
+                s, v, a, 365, rid="demo-" + key[:24], token=key[24:],
+                generated_at=str(today()) + "T09:00:00+00:00",
+            )
+            r["status"] = "published"
+            put(s, "report", r["id"], r, "demo")
+            picked += 1
+        s.commit()
 
 
 @app.post("/api/reports/{id}/{action}")
@@ -1456,3 +1488,6 @@ def tekion_push(id: str, a=Depends(actor), s=Depends(db)):
     put(s, "tekion_outbox", rid, dict(result, id=rid, vehicle=id, stock=v["stock"], created_at=payload["created_at"], payload=payload), a["dealer"])
     audit(s, a, id, "Battery appraisal sent to Tekion" if result["delivered"] else "Battery appraisal queued in Tekion outbox")
     return dict(result, id=rid, payload=payload)
+
+
+_seed_reports()
