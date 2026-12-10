@@ -741,12 +741,14 @@ def _seed_reports():
         serialize_write(s)
         if all_records(s, "report", "demo"):
             return
-        picked = 0
-        for v in sorted(all_records(s, "vehicle", "demo"), key=lambda v: v["stock"]):
-            if picked == 3:
-                break
-            if assessment(s, v, a).get("interval") is None:
-                continue
+        ready = [
+            v for v in sorted(all_records(s, "vehicle", "demo"), key=lambda v: v["stock"])
+            if assessment(s, v, a).get("interval") is not None
+        ]
+        # One per model first, so every model has a report, then fill up to six.
+        first = list({v["model"]: v for v in reversed(ready)}.values())
+        chosen = (first + [v for v in ready if v not in first])[:6]
+        for v in sorted(chosen, key=lambda v: v["stock"]):
             key = hashlib.sha256(("demo-report:" + v["id"]).encode()).hexdigest()
             r = _create_report(
                 s, v, a, 365, rid="demo-" + key[:24], token=key[24:],
@@ -754,7 +756,6 @@ def _seed_reports():
             )
             r["status"] = "published"
             put(s, "report", r["id"], r, "demo")
-            picked += 1
         s.commit()
 
 
