@@ -172,3 +172,13 @@ WEB_HOST=0.0.0.0 PUBLIC_BASE_URL=http://YOUR_LAN_IP:5173 ./scripts/start.sh
 ```
 
 The API remains on loopback and Vite proxies its requests. Open the same URL on the phone; publish a new report so its QR uses the reachable base URL. This exposes the explicitly labeled demo role login to that LAN. Defaults remain loopback-only. Do not reuse test-server QR artifacts for the demonstration.
+
+## Integration deployment requirements
+
+Hosted startup requires a durable PostgreSQL DATABASE_URL, a private SESSION_SECRET of at least 32 characters, and PUBLIC_BASE_URL set to the exact public HTTPS origin. postgres:// and postgresql:// URLs are normalized to the psycopg driver. The serverless requirements include that driver. For a local PostgreSQL environment, install apps/api/requirements-postgres.txt.
+
+Staff cookies use Secure automatically on Vercel. Configure additional staff origins explicitly with ALLOWED_ORIGINS as a comma-separated list. Changing the signing key invalidates existing staff sessions. Local demo sessions use a process-specific random key unless configured.
+
+Migration 004 stores private JPEGs in the database with their dealer-scoped metadata. Before moving an existing installation, run `.venv/bin/python -m scripts.migrate_uploads` on the original host with its original database and UPLOAD_ROOT. The command is idempotent and reports missing originals. Retain originals until copied successfully. The development reset also clears database-backed images.
+
+This patch preserves the current frontend and numerical engines. Regression tests cover hosted settings, malformed/tampered sessions, exact-origin enforcement, sales baseline privacy, image persistence across API processes, and legacy image backfill.

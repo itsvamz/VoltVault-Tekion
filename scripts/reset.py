@@ -9,6 +9,7 @@ if "--confirm-demo-reset" not in sys.argv or os.getenv("DEMO_MODE", "true") != "
     raise SystemExit("Use --confirm-demo-reset with DEMO_MODE=true. This deletes all demo records.")
 migrate()
 with engine.begin() as c:
+    c.execute(text("DELETE FROM attachment_images"))
     c.execute(text("DELETE FROM records"))
     c.execute(text("DELETE FROM public_tokens"))
     c.execute(text("DELETE FROM rate_limits"))
