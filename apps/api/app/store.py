@@ -5,13 +5,11 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 from pathlib import Path
 
-if os.getenv("VERCEL") == "1":
-    database_url = os.getenv("DATABASE_URL", "")
-    if not database_url or database_url.startswith("sqlite"):
-        database_url = "sqlite:////tmp/battery.db"
-else:
+from .hosting import database_connection_url
+
+database_url = database_connection_url()
+if os.getenv("VERCEL") != "1":
     Path("data").mkdir(exist_ok=True)
-    database_url = os.getenv("DATABASE_URL", "sqlite:///./data/battery.db")
 
 engine = create_engine(
     database_url,
@@ -97,6 +95,9 @@ def migrate():
                 "INSERT INTO schema_migrations(version) SELECT 3 WHERE NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version=3)"
             )
         )
+        migration = Path(__file__).resolve().parents[1] / "migrations/004_attachment_images.sql"
+        c.execute(text(migration.read_text()))
+        c.execute(text("INSERT INTO schema_migrations VALUES (4) ON CONFLICT(version) DO NOTHING"))
 
 
 def put(s, kind, id, data, dealer="demo"):

@@ -1,24 +1,54 @@
-"""Server-owned binary storage; replace this boundary for object storage."""
+"""Dealer-scoped JPEG storage with read compatibility for earlier local uploads."""
 
-from pathlib import Path
+import io
 import os
 import re
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-_DEFAULT_ROOT = "/tmp/uploads" if os.getenv("VERCEL") == "1" else "data/uploads"
-
-
-class LocalImageStore:
-    def __init__(self, root=_DEFAULT_ROOT):
-        self.root = Path(root)
-
-    def path(self, id):
-        if not re.fullmatch(r"[a-f0-9]{64}", id):
-            raise ValueError("Invalid attachment identity")
-        return self.root / (id + ".jpg")
-
-    def save(self, id, image):
-        self.root.mkdir(parents=True, exist_ok=True)
-        image.save(self.path(id), format="JPEG")
+from sqlalchemy import text
 
 
-images = LocalImageStore()
+def legacy_path(image_id):
+    if not re.fullmatch(r"[a-f0-9]{64}", image_id):
+        raise ValueError("Invalid attachment identity")
+    return Path(os.getenv("UPLOAD_ROOT") or "data/uploads") / (image_id + ".jpg")
+
+
+def store_bytes(session, dealer, image_id, content):
+    session.execute(
+        text(
+            "INSERT INTO attachment_images (dealer, id, jpeg) VALUES (:dealer, :id, :jpeg) "
+            "ON CONFLICT(dealer, id) DO NOTHING"
+        ),
+        {"dealer": dealer, "id": image_id, "jpeg": content},
+    )
+
+
+def save(session, dealer, image_id, image):
+    encoded = io.BytesIO()
+    image.save(encoded, format="JPEG")
+    store_bytes(session, dealer, image_id, encoded.getvalue())
+
+
+def read(session, dealer, record):
+    """Caller has already retrieved the private metadata in this dealer's scope."""
+    image_id = record["id"]
+    content = session.execute(
+        text("SELECT jpeg FROM attachment_images WHERE dealer=:dealer AND id=:id"),
+        {"dealer": dealer, "id": image_id},
+    ).scalar_one_or_none()
+    if content is not None:
+        return bytes(content)
+    if record.get("storage") == "database":
+        raise FileNotFoundError(image_id)
+    return legacy_path(image_id).read_bytes()
+
+
+@contextmanager
+def analysis_path(content):
+    with TemporaryDirectory(prefix="voltvault-ocr-") as directory:
+        path = Path(directory) / "evidence.jpg"
+        path.write_bytes(content)
+        yield path

@@ -3,6 +3,8 @@ import uuid
 import secrets
 import hashlib
 import hmac
+import math
+import time
 import base64
 import json
 import io
@@ -11,11 +13,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from datetime import date, timedelta
 from typing import Literal
 from fastapi import FastAPI, Depends, HTTPException, Response, Request, UploadFile, File
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from PIL import Image
 import qrcode
+from .hosting import public_origin
 from .store import engine, migrate, seed, put, get, all_records, now, today
 from .domain import assess, appraisal, remaining_life, POLICY
 from .pricing import battery_pricing
@@ -28,7 +31,7 @@ from .security import staff_summary
 from .adapters.local_dms import LocalDMSAdapter
 from .adapters import tekion
 from . import calibration, realworld
-from .adapters.files import images
+from .adapters import files as images
 from .contracts import PublicReport, SourceRecord
 from sqlalchemy import text
 
@@ -38,22 +41,28 @@ seed_warranty_examples()
 seed_metadata()
 app = FastAPI(title="Battery Timeline", version="0.1.0")
 
+_PUBLIC_ORIGIN = public_origin()
+
 _allowed_origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    "https://volt-vault-tekion.vercel.app",
 ]
-if os.getenv("PUBLIC_BASE_URL"):
-    _allowed_origins.append(os.getenv("PUBLIC_BASE_URL"))
+_allowed_origins.append(_PUBLIC_ORIGIN)
+_allowed_origins.extend(
+    origin.strip().rstrip("/")
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,
-    allow_origin_regex=r"https://.*-vamika-mendirattas-projects\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
 @app.exception_handler(OperationalError)
 async def database_unavailable(request, error):
     # Do not expose connection strings or database exception details to clients.
@@ -93,11 +102,15 @@ def fail(code, msg, status=422):
 
 # Sessions are signed rather than stored: serverless instances do not share a
 # filesystem, so a database-backed token would not survive the next request.
-# The built-in key is public (it is in this repository), so it is only acceptable while
-# anyone may pick a demo role anyway. Outside demo mode, no secret means no sessions.
-_SESSION_SECRET = os.getenv("SESSION_SECRET", "").encode() or (
-    b"voltvault-demo-session-key" if os.getenv("DEMO_MODE", "true") == "true" else b""
-)
+_configured_secret = os.getenv("SESSION_SECRET", "").strip()
+if _configured_secret and len(_configured_secret) < 32:
+    raise RuntimeError("SESSION_SECRET must contain at least 32 characters")
+if not _configured_secret and (
+    os.getenv("VERCEL") == "1" or os.getenv("DEMO_MODE", "true") != "true"
+):
+    raise RuntimeError("Set SESSION_SECRET to a private random value before deployment")
+# Local demo sessions expire on restart unless an explicit private key is configured.
+_SESSION_SECRET = (_configured_secret or secrets.token_urlsafe(48)).encode()
 
 
 def _b64(raw: bytes) -> bytes:
@@ -111,7 +124,7 @@ def _sign_session(payload: dict) -> str:
 
 
 def _verify_session(token: str):
-    if not _SESSION_SECRET:
+    if not _SESSION_SECRET or len(token) > 4096:
         return None
     try:
         body, sig = token.encode().split(b".", 1)
@@ -121,7 +134,21 @@ def _verify_session(token: str):
     if not hmac.compare_digest(sig, expected):
         return None
     try:
-        return json.loads(base64.urlsafe_b64decode(body + b"=" * (-len(body) % 4)))
+        payload = json.loads(base64.urlsafe_b64decode(body + b"=" * (-len(body) % 4)))
+        if not isinstance(payload, dict):
+            return None
+        expiry = payload.get("expires_at")
+        if (
+            payload.get("role") not in ("manager", "technician", "sales")
+            or not isinstance(payload.get("dealer"), str)
+            or not payload["dealer"]
+            or isinstance(expiry, bool)
+            or not isinstance(expiry, (float, int))
+            or not math.isfinite(expiry)
+            or expiry <= time.time()
+        ):
+            return None
+        return payload
     except Exception:
         return None
 
@@ -131,12 +158,7 @@ def actor(request: Request, s=Depends(db)):
     if not a or a.get("expires_at", 0) <= __import__("time").time():
         fail("session_required", "Choose a demo role to continue", 401)
     origin = request.headers.get("origin", "")
-    if (
-        request.method not in ("GET", "HEAD")
-        and origin
-        and origin not in _allowed_origins
-        and not __import__("re").match(r"https://.*-vamika-mendirattas-projects\.vercel\.app$", origin)
-    ):
+    if request.method not in ("GET", "HEAD") and origin and origin not in _allowed_origins:
         fail("origin", "Untrusted request origin", 403)
     return a
 
@@ -160,9 +182,7 @@ def readings(s, id, a):
 def evidence_state(s, v, a):
     """Distinguish a fresh trade-in baseline from an actual service history."""
     confirmed = [
-        r
-        for r in readings(s, v["id"], a)
-        if r["state"] == "confirmed" and r["pack"] == v["pack"]
+        r for r in readings(s, v["id"], a) if r["state"] == "confirmed" and r["pack"] == v["pack"]
     ]
     if not confirmed:
         return "none"
@@ -222,7 +242,7 @@ def login(body: Login, response: Response, s=Depends(db)):
         fail("demo_disabled", "Demo sessions are disabled", 403)
     a = {"role": body.role, "dealer": "demo", "expires_at": __import__("time").time() + 28800}
     token = _sign_session(a)
-    _secure = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+    _secure = os.getenv("VERCEL") == "1" or os.getenv("COOKIE_SECURE", "false").lower() == "true"
     response.set_cookie(
         "bt_session",
         token,
@@ -469,7 +489,9 @@ def confirm(id: str, a=Depends(actor), s=Depends(db)):
     visit = get(s, "visit", d.get("visit", v["id"]), a["dealer"])
     if visit:
         visit.update(
-            state="Acquisition baseline recorded" if origin == "intake" else "Battery evidence confirmed",
+            state="Acquisition baseline recorded"
+            if origin == "intake"
+            else "Battery evidence confirmed",
             latest_reading=id,
         )
         put(s, "visit", visit["id"], visit, a["dealer"])
@@ -518,10 +540,10 @@ async def upload(file: UploadFile = File(...), a=Depends(actor), s=Depends(db)):
     except Exception:
         fail("image", "Upload a readable PNG, JPEG or WebP image")
     id = hashlib.sha256(content).hexdigest()
-    images.save(id, im)
+    images.save(s, a["dealer"], id, im)
     from .adapters.extraction import configured
 
-    put(s, "attachment", id, {"id": id, "created_at": now()}, a["dealer"])
+    put(s, "attachment", id, {"id": id, "created_at": now(), "storage": "database"}, a["dealer"])
     return {
         "id": id,
         "url": f"/api/attachments/{id}",
@@ -532,12 +554,26 @@ async def upload(file: UploadFile = File(...), a=Depends(actor), s=Depends(db)):
     }
 
 
+def private_image(s, a, record):
+    try:
+        return images.read(s, a["dealer"], record)
+    except FileNotFoundError:
+        fail(
+            "image_missing", "The saved image is unavailable. Upload the original photo again.", 404
+        )
+
+
 @app.get("/api/attachments/{id}")
 def attachment(id: str, a=Depends(actor), s=Depends(db)):
     permit(a, ["manager", "technician"])
-    if not get(s, "attachment", id, a["dealer"]):
+    record = get(s, "attachment", id, a["dealer"])
+    if not record:
         fail("not_found", "Attachment not found", 404)
-    return FileResponse(images.path(id), media_type="image/jpeg")
+    return Response(
+        private_image(s, a, record),
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, no-store"},
+    )
 
 
 class Decision(BaseModel):
@@ -749,7 +785,12 @@ def _seed_reports():
                 continue
             key = hashlib.sha256(("demo-report:" + v["id"]).encode()).hexdigest()
             r = _create_report(
-                s, v, a, 365, rid="demo-" + key[:24], token=key[24:],
+                s,
+                v,
+                a,
+                365,
+                rid="demo-" + key[:24],
+                token=key[24:],
                 generated_at=str(today()) + "T09:00:00+00:00",
             )
             r["status"] = "published"
@@ -825,7 +866,7 @@ def public(token: str, request: Request, response: Response, s=Depends(db)):
 
 
 def link(token):
-    return os.getenv("PUBLIC_BASE_URL", "http://localhost:5173").rstrip("/") + "/r/" + token
+    return public_origin() + "/r/" + token
 
 
 @app.get("/api/public/reports/{token}/qr")
@@ -942,9 +983,11 @@ def extract_attachment(id: str, a=Depends(actor), s=Depends(db)):
     from .adapters.extraction import extract
 
     permit(a, ["manager", "technician"])
-    if not get(s, "attachment", id, a["dealer"]):
+    record = get(s, "attachment", id, a["dealer"])
+    if not record:
         fail("not_found", "Attachment not found", 404)
-    result = extract(images.path(id))
+    with images.analysis_path(private_image(s, a, record)) as path:
+        result = extract(path)
     source = get(s, "attachment", id, a["dealer"])
     source["extraction"] = result
     put(s, "attachment", id, source, a["dealer"])
