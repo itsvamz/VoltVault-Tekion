@@ -8,7 +8,7 @@ As of 14 Dec 2026. The app's `/technology` page (`apps/web/src/TechPlan.tsx`) sh
 
 | Use case | Model | Trained on (real data) | Output | Status |
 | --- | --- | --- | --- | --- |
-| Battery health | **H: quantile health model**, with a hierarchical Bayesian challenger | Baseline: 2,742 used EVs with independent battery tests (Zenodo). Challengers: make, model and chemistry from the original Zenodo record if it has them, otherwise Tekion service tests | Health % with an 80% range (90% for pricing) | Baseline trained and live (linear + conformal). Challengers wait on the data check. |
+| Battery health | **H: quantile health model**, with a hierarchical Bayesian challenger | Baseline: 2,742 used EVs with independent battery tests (Zenodo). Challengers: make, model and chemistry from the original Zenodo record if it has them, otherwise Tekion service tests | Health % with an 80% range (90% for pricing) | Baseline trained and live (linear + conformal). Data check done: the original record has no make or model, so the challengers train on the available features until Tekion VIN-linked tests arrive. |
 | Remaining life | **L: state-space degradation model** (Kalman filter with learned noise) | Field data with real capacity tests (9-vehicle commercial fleet); other field sets for the spread of ageing rates only; Tekion repeat tests | Years and miles to 80% and 70%, with ranges | To build. Today's version is a Bayesian line with no real-data validation. |
 | Fair trade-in price | **P: hedonic trade-in value model** | Tekion trade-ins (actual cash value and wholesale disposal price) joined to VoltVault health readings | Battery adjustment to trade-in value; 90% offer range | To build. Today's version is a rule (pack kWh × $/kWh). |
 | All three | **Appraisal agent** (LangGraph on LangChain) | No training; calls H, L and P as tools | Drafted offer and explanation; a person approves | To build |
@@ -123,13 +123,15 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
 - If it does, add them to the processed copy and derive chemistry from make, model and year.
 - If it doesn't, the challengers wait for Tekion service tests, which carry the VIN.
 
+**Data check result (14 Dec 2026):** the original file has 15 columns and no make, model or chemistry (`docs/ml/zenodo-columns.md`). The challengers therefore train on the available features (age, odometer, pack-size band, registration year, BMS reading) until Tekion VIN-linked service tests arrive.
+
 **Models, in order:**
 
 | Role | Model | Stack | Why |
 | --- | --- | --- | --- |
 | Baseline (in use) | Linear regression + conformal ranges per age group | Pure Python | Simple, monotonic, already beats age bins |
-| Challenger 1 | Quantile LightGBM with model, chemistry and climate features, conformal ranges (needs the data check) | [LightGBM](https://github.com/microsoft/LightGBM), [MAPIE](https://github.com/scikit-learn-contrib/MAPIE) | Uses information the baseline lacks; monotonic constraints on age and mileage |
-| Challenger 2 | Hierarchical Bayesian model: model → make → fleet (needs the data check) | [PyMC](https://github.com/pymc-devs/pymc) | Rare models borrow strength from their make; honest ranges for small groups |
+| Challenger 1 | Quantile LightGBM, conformal ranges. Trains on the available features now; model, chemistry and climate features once Tekion VIN-linked tests arrive | [LightGBM](https://github.com/microsoft/LightGBM), [MAPIE](https://github.com/scikit-learn-contrib/MAPIE) | Uses information the baseline lacks; monotonic constraints on age and mileage |
+| Challenger 2 | Hierarchical Bayesian model: model → make → fleet. Trains on the available features (pack-size band → fleet) now; model and make levels once Tekion VIN-linked tests arrive | [PyMC](https://github.com/pymc-devs/pymc) | Rare models borrow strength from their make; honest ranges for small groups |
 | Reading correction | Kalman filter with learned noise settings | [Optimized Kalman Filter](https://pypi.org/project/Optimized-Kalman-Filter) | Combines the model's estimate with the BMS reading. Today this is a learned bias (−0.7) and noise (2.6); OKF generalises it per make. |
 
 **Training data:**
