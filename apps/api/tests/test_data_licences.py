@@ -55,6 +55,8 @@ def test_register_lists_every_plan_dataset_with_a_use():
     assert table["zenodo-22643868"][1] == "train"
     assert table["tumftm-uds"][1] == "benchmark-only"
     assert table["evbattery"][1] == "benchmark-only"
+    assert table["bev-commercial-fleets"] == ("https://publications.rwth-aachen.de/record/979878/", "train")
+    assert table["osti-1876633"][1] == "not-cleared"
     assert {u for _, u in table.values()} <= {"train", "benchmark-only", "not-cleared", "agreement"}
 
 
