@@ -134,14 +134,14 @@ const CALLOUTS = [
   {
     at: [5.9, 1.3, MOD_H] as P,
     cls: "hb-c1",
-    k: "Pack health",
-    v: "88–92%",
-    s: "80% range",
+    k: "Battery health",
+    v: "Health %",
+    s: "with an 80% range",
   },
   {
     at: [modules[WEAK].x0 + 0.9, modules[WEAK].y0 + 1.1, MOD_H] as P,
     cls: "hb-c2 warn",
-    k: "Module 9",
+    k: "Thin evidence",
     v: "Measure first",
     s: "",
   },
@@ -149,7 +149,7 @@ const CALLOUTS = [
     at: [11.4, 2.4, MOD_H] as P,
     cls: "hb-c3",
     k: "Fair trade-in",
-    v: "+$640",
+    v: "Battery-adjusted",
     s: "vs a typical pack",
   },
 ];
@@ -159,7 +159,7 @@ export function HeroPack() {
     <figure
       className="hb"
       role="img"
-      aria-label="Rendered EV battery pack inside a car outline. Pack health 88 to 92 percent; one module flagged to measure first; fair trade-in plus 640 dollars against a typical pack."
+      aria-label="Illustration of an EV battery pack inside a car outline, labelled with what VoltVault gives: battery health with an 80% range, a measure-first flag when evidence is thin, and a trade-in price adjusted against a typical pack."
     >
       <svg viewBox={`${VB.x} ${VB.y} ${VB.w} ${VB.h}`} aria-hidden="true">
         <defs>

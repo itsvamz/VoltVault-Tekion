@@ -16,8 +16,9 @@ export const ERROR_WITH_READING = 1.69;
 export const ERROR_NO_READING = 2.22;
 // apps/api/app/health_model.py: the ranges are 80% ranges (Z80)
 export const RANGE_TARGET_PCT = 80;
-// .venv/bin/python -m pytest apps/api/tests -q, run on 14 Dec 2026 (Turn 2). Turn 3 re-runs it.
-export const TESTS_PASSING = 138;
+// Turn 3 run, 14 Dec 2026: 138 passed in `.venv/bin/python -m pytest apps/api/tests -q`
+// plus 12 passed in `npm run test:e2e` (Chromium; 1 skipped needs a local OCR provider, not counted).
+export const TESTS_PASSING = 150;
 
 // apps/api/app/forecast.py PRIOR (Geotab study): 22,700+ EVs, 2.3%/yr average,
 // about 1.5%/yr mostly AC and 3.0%/yr heavy DC fast charging.
