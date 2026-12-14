@@ -86,6 +86,9 @@ def db(request: Request):
             and not path.endswith("/extract")
             and not path.startswith("/api/extract/")
             and path != "/api/chat"
+            # The appraisal agent writes in short per-step transactions, and its
+            # checkpointer uses its own connection, so the request must not hold the lock.
+            and "/agent-appraisals" not in path
         ):
             serialize_write(s)
         yield s
@@ -496,6 +499,9 @@ def confirm(id: str, a=Depends(actor), s=Depends(db)):
     )
     put(s, "source", id, source.model_dump(), a["dealer"])
     put(s, "reading", id, r, a["dealer"])
+    task = get(s, "task", "capture-" + v["id"], a["dealer"])
+    if task and task.get("state") == "open":
+        put(s, "task", task["id"], dict(task, state="done", done_at=now(), reading=id), a["dealer"])
     visit = get(s, "visit", d.get("visit", v["id"]), a["dealer"])
     if visit:
         visit.update(
@@ -1673,13 +1679,98 @@ def tekion_push(id: str, a=Depends(actor), s=Depends(db)):
 
 
 
+class AgentDecision(BaseModel):
+    action: Literal["accept", "edit", "reject"]
+    amount: float | None = Field(default=None, ge=0, le=1000000, allow_inf_nan=False)
+    reason: str = Field(default="", max_length=2000)
+
+
+@app.post("/api/vehicles/{id}/agent-appraisals")
+def start_agent_appraisal(id: str, a=Depends(actor), s=Depends(db)):
+    """Start an AI appraisal run: H, L and P, a drafted explanation, then a pause for approval."""
+    from .agent import graph
+
+    permit(a, ["manager"])
+    vehicle(s, id, a)
+    s.commit()
+    run = graph.start(a["dealer"], id, a["role"])
+    return graph.view(a["dealer"], run)
+
+
+@app.get("/api/agent-appraisals")
+def agent_appraisals(status: str | None = None, vehicle_id: str | None = None, a=Depends(actor)):
+    """Runs for this dealer, newest first (manager only). `status=awaiting_approval` lists drafts."""
+    from .agent import trace
+
+    permit(a, ["manager"])
+    keys = ("id", "vehicle", "stock", "status", "created_at", "updated_at", "offer", "price", "result", "task")
+    return {"items": [{k: r.get(k) for k in keys} for r in trace.list_runs(a["dealer"], status=status, vehicle=vehicle_id)]}
+
+
+@app.get("/api/agent-appraisals/{run}")
+def agent_appraisal(run: str, a=Depends(actor)):
+    from .agent import graph
+
+    permit(a, ["manager"])
+    v = graph.view(a["dealer"], run)
+    if not v:
+        fail("not_found", "AI appraisal not found", 404)
+    return v
+
+
+@app.post("/api/agent-appraisals/{run}/decision")
+def agent_decision(run: str, b: AgentDecision, a=Depends(actor), s=Depends(db)):
+    """Accept, edit or reject a drafted offer. Only an accept writes the decision and the outbox."""
+    from .agent import graph
+
+    permit(a, ["manager"])
+    current = graph.view(a["dealer"], run)
+    if not current:
+        fail("not_found", "AI appraisal not found", 404)
+    if b.action in ("edit", "reject") and len(b.reason.strip()) < 10:
+        fail("reason", "An edit or rejection requires a reason of at least 10 characters")
+    if b.action == "edit" and b.amount is None:
+        fail("amount", "Enter the edited offer amount")
+    if current["status"] == "awaiting_approval":
+        v = vehicle(s, current["vehicle"], a)
+        if v["revision"] != current["gathered"]["vehicle"]["revision"]:
+            fail("stale", "New evidence arrived after this draft. Start a new AI appraisal.", 409)
+        quality = (current.get("health") or {}).get("quality")
+        if b.action == "accept" and quality == "limited" and len(b.reason.strip()) < 10:
+            fail("reason", "Evidence is limited. Accepting requires a reason of at least 10 characters")
+    s.commit()
+    amount = None if b.amount is None else int(b.amount) if b.amount.is_integer() else round(b.amount, 2)
+    decision = {"action": b.action, "amount": amount, "reason": b.reason.strip(), "actor": a["role"], "at": now()}
+    try:
+        graph.decide(a["dealer"], run, decision)
+    except graph.Conflict as e:
+        fail("state", str(e), 409)
+    return graph.view(a["dealer"], run)
+
+
+@app.get("/api/tasks")
+def tasks(a=Depends(actor)):
+    """Open capture tasks on the work queue (for example, requested by an AI appraisal)."""
+    from .agent import graph
+
+    permit(a, ["manager", "technician"])
+    return {"items": graph.open_tasks(a["dealer"])}
+
+
 def reseed_demo():
     """Delete dealer `demo` and seed it again. Seeded report ids and tokens are derived
     from vehicle ids, so printed QR codes keep working after a reset."""
+    from .agent import checkpoint
+
+    with engine.connect() as c:
+        runs = [r[0] for r in c.execute(text("SELECT id FROM agent_runs WHERE dealer='demo'"))]
+    checkpoint.forget(runs)
     with engine.begin() as c:
         serialize_write(c, "60s")
         c.execute(text("DELETE FROM records WHERE dealer='demo'"))
         c.execute(text("DELETE FROM public_tokens WHERE dealer='demo'"))
+        c.execute(text("DELETE FROM agent_steps WHERE dealer='demo'"))
+        c.execute(text("DELETE FROM agent_runs WHERE dealer='demo'"))
         # Rate-limit rows are keyed by hashed client address, not by dealer.
         c.execute(text("DELETE FROM rate_limits"))
     seed()

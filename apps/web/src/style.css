@@ -8453,3 +8453,100 @@ a.tp-chip:focus-visible {
     flex-direction: column;
   }
 }
+
+/* AI appraisal (Turn 5) */
+.agent-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.agent-steps {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+.agent-step {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: 10px;
+  padding: 6px 0;
+  position: relative;
+}
+.agent-step + .agent-step::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: -6px;
+  height: 14px;
+  border-left: 2px solid var(--line);
+}
+.agent-dot {
+  width: 12px;
+  height: 12px;
+  margin-top: 4px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: #fff;
+}
+.agent-step.done .agent-dot {
+  background: var(--teal);
+  border-color: var(--teal);
+}
+.agent-step.waiting-for-you .agent-dot {
+  background: #c58a1c;
+  border-color: #c58a1c;
+}
+.agent-step.failed .agent-dot {
+  background: var(--red);
+  border-color: var(--red);
+}
+.agent-step small {
+  color: var(--muted);
+  margin-left: 4px;
+}
+.agent-step p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.agent-step.not-reached strong,
+.agent-step.skipped strong {
+  color: var(--muted);
+  font-weight: 500;
+}
+.agent-draft {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+.agent-explanation {
+  margin: 0;
+  line-height: 1.5;
+}
+.agent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.agent-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.agent-edit {
+  display: grid;
+  gap: 8px;
+}
+.ai-tile.ai-drafts {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  border-right: 0;
+}
+.capture-tasks h2 {
+  font-size: 16px;
+  margin: 0 0 6px;
+}
+.capture-tasks ul {
+  margin: 0;
+  padding-left: 18px;
+}

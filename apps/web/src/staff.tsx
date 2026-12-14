@@ -39,6 +39,7 @@ import { VinCheck } from "./vin";
 import { VoiceButton } from "./Assistant";
 import { CircularityCard } from "./Circularity";
 import { AiCopilot } from "./AiCopilot";
+import { AgentPanel, CaptureTasks } from "./AgentAppraisal";
 import { PageBanner } from "./PageBanner";
 import { prepareImage, readInBrowser, type PreparedImage } from "./vision";
 import {
@@ -563,6 +564,7 @@ export function Dashboard() {
           role={role}
           name={session?.dealer_name || "Northline Motors"}
         />
+        <CaptureTasks api={api} />
         <AiCopilot api={api} role={role} />
 
         <div className="dash-kpi-row">
@@ -765,6 +767,7 @@ export function Dashboard() {
           role={role}
           name={session?.dealer_name || "Northline Motors"}
         />
+        <CaptureTasks api={api} />
         <AiCopilot api={api} role={role} />
         <div className="dash-kpi-row">
           <div className="dash-kpi">
@@ -1148,6 +1151,7 @@ export function Dashboard() {
 }
 
 export function Queue({ all = false }: { all?: boolean }) {
+  const role = (qc.getQueryData(["session"]) as { role: string })?.role;
   const q = useQuery({
     queryKey: ["vehicles"],
     queryFn: () => api<{ items: Vehicle[]; total: number }>("/vehicles"),
@@ -1190,6 +1194,7 @@ export function Queue({ all = false }: { all?: boolean }) {
         Turn service-lane evidence into your next informed decision.
       </PageBanner>
       <WorkflowBanner />
+      {role !== "sales" && <CaptureTasks api={api} />}
       <section className="card queue-card">
         <div className="toolbar">
           <div className="segments">
@@ -1896,6 +1901,7 @@ export function Detail() {
                 {notice}
               </div>
             </section>
+            <AgentPanel key={v.id} vehicleId={v.id} api={api} />
             {v.decisions.map((d) => (
               <section className="card" key={d.id}>
                 <Badge tone="teal">Accepted · {money(d.accepted)}</Badge>

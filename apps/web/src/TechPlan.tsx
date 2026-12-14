@@ -328,7 +328,7 @@ const BUILD: [number, string, string, Step, string][] = [
     6,
     "Agent",
     "Appraisal agent (LangGraph + LangChain) on today's models",
-    "planned",
+    "done",
     "Turn 5",
   ],
   [
@@ -519,9 +519,7 @@ function ModelPanel({ p, reg }: { p: Pillar; reg?: Registry }) {
       </div>
       <div className="tp-registry">
         <h4>In the app today</h4>
-        {p.id === "agent" ? (
-          <p className="tp-none">Not built yet (Turn 5).</p>
-        ) : !reg ? (
+        {!reg ? (
           <p className="tp-none">Loading the model registry…</p>
         ) : (
           models.map((m) => (

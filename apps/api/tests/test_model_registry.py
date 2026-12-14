@@ -28,7 +28,17 @@ def test_registry_lists_h_l_p_and_the_reading_correction_with_held_out_metrics()
     assert models["L"]["held_out"] is None and models["P"]["held_out"] is None
     assert models["H-gbm"]["status"] == "retired" and models["H-gbm"]["selection"]["passes"] is False
     assert registry.versions() == {"H": "health-model-v1", "reading_correction": "reading-model-v1",
-                                   "L": "bayes-v1 / remaining-life-v2", "P": "forecast-pricing-v2"}
+                                   "L": "bayes-v1 / remaining-life-v2", "P": "forecast-pricing-v2",
+                                   "agent": "appraisal-agent-v1"}
+
+
+def test_registry_lists_the_agent_as_not_a_model():
+    from apps.api.app.agent import VERSION
+
+    agent = {m["id"]: m for m in registry.registry()["models"]}["agent"]
+    assert agent["version"] == VERSION and agent["status"] == "in_use"
+    assert agent["held_out"] is None and agent["training"]["datasets"] == []
+    assert "computes no numbers" in agent["training"]["note"]
 
 
 def test_public_registry_is_read_only_and_has_no_internal_paths():
