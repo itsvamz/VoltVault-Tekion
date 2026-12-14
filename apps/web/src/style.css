@@ -7655,7 +7655,7 @@ main .segments button span {
   max-width: 1160px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 12px;
   transform: translateY(36px);
 }
@@ -8005,6 +8005,11 @@ a.tp-chip:focus-visible {
   border-radius: 999px;
 }
 
+@media (max-width: 1100px) {
+  .tp-tabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
 @media (max-width: 860px) {
   .tp-tabs {
     grid-template-columns: 1fr;
