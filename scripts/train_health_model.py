@@ -31,6 +31,8 @@ import random
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Licence register: docs/data-licences.md (checked by apps/api/tests/test_data_licences.py).
+DATASETS = ["zenodo-22643868"]
 DATA = ROOT / "apps/api/app/data/used_ev_soh_cz_sk_pl.csv"
 OUT = ROOT / "apps/api/app/data/health_model.json"
 
