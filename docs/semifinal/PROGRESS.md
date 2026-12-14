@@ -6,6 +6,10 @@
 
 Full details are in [DEPLOY.md](DEPLOY.md).
 
+0. **GitHub push access.** The push of `semifinal` was refused (HTTP 403 for
+   `sneharc16`). Vamika: add `sneharc16` as a collaborator with write access
+   (Settings → Collaborators), then Sneha runs `git push -u origin semifinal`.
+   Vercel builds the preview from that push.
 1. **Vercel → volt-vault-tekion → Storage → Create Database → Neon.** Connect it to
    **Production** and **Preview**. This creates `DATABASE_URL`.
 2. **Settings → Environment Variables.** Add for Production and Preview:
@@ -59,6 +63,7 @@ production last.
 | `npm run format:check` / `typecheck` / `build` | pass / pass / pass (chunk-size warning only) |
 | `smoke_deploy.py http://127.0.0.1:5173 --write --reset` on a local run with a disposable SQLite DB | **13 passed, 0 failed**. `--write` also passed twice more after the reset (the script can be re-run). |
 | `reset_remote.py` | Wrong token rejected; right token reset to 26 vehicles and 6 reports. |
+| Push to `origin semifinal` | **Refused (403, no write access).** Commits are local on `semifinal`; see step 0. |
 | Preview and production smoke | **Team**, after the Vercel steps above. |
 
 New tests cover: URL normalisation; three simultaneous cold starts on a fresh database
