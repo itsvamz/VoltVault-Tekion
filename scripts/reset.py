@@ -15,4 +15,4 @@ with engine.begin() as c:
 seed()
 seed_warranty_examples()
 seed_metadata()
-print("Demo database reset to 26 synthetic vehicles. Upload files are retained.")
+print("Demo database reset to 26 synthetic vehicles. Photos stored in the database were removed; legacy files in data/uploads are kept.")

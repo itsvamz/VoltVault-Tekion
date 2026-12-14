@@ -3,7 +3,8 @@
   "outputDirectory": "dist",
   "functions": {
     "api/index.py": {
-      "includeFiles": "apps/api/**"
+      "includeFiles": "apps/api/**",
+      "maxDuration": 60
     }
   },
   "rewrites": [

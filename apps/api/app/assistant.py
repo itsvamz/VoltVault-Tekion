@@ -10,6 +10,8 @@ import os
 
 import httpx
 
+from .adapters.vision_ai import timeout_seconds
+
 SYSTEM = """You are VoltVault Assistant, a helper inside a dealership app for EV battery health and trade-ins.
 Answer only the question asked, in at most 80 words of plain text (no markdown, no headings).
 Rules:
@@ -161,7 +163,7 @@ def reply(messages, facts, help_snippets):
         "max_tokens": 250,
         "messages": [{"role": "system", "content": SYSTEM + "\n\n" + context}, *messages],
     }
-    with httpx.Client(timeout=float(os.getenv("AI_TIMEOUT_SECONDS", "90"))) as client:
+    with httpx.Client(timeout=timeout_seconds()) as client:
         response = client.post(base + "/chat/completions", json=body, headers=headers)
         response.raise_for_status()
         text = response.json()["choices"][0]["message"]["content"] or ""
