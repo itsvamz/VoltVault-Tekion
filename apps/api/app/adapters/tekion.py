@@ -152,11 +152,13 @@ def status():
     }
 
 
-def appraisal_payload(v, detail, dealer, created_at):
+def appraisal_payload(v, detail, dealer, created_at, models=None):
+    """The v1 payload. `models` (versions of H, L, P and the reading correction) is an
+    optional, additive field: v1 consumers that ignore it keep working."""
     rec = detail["recommendation"]
     h = detail["assessment"]
     pricing = rec.get("pricing") or {}
-    return {
+    payload = {
         "schema": SCHEMA,
         "source": "VoltVault",
         "dealer": dealer,
@@ -177,6 +179,9 @@ def appraisal_payload(v, detail, dealer, created_at):
             "policy_version": detail["policy"]["version"],
         },
     }
+    if models:
+        payload["models"] = dict(models)
+    return payload
 
 
 def push(payload, client=None):

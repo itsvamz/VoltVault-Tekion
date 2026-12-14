@@ -29,7 +29,7 @@ from sqlalchemy.exc import OperationalError
 from .security import staff_summary
 from .adapters.local_dms import LocalDMSAdapter
 from .adapters import tekion
-from . import calibration, realworld
+from . import calibration, realworld, registry
 from .adapters.files import images, normalize as normalize_image
 from .contracts import PublicReport, SourceRecord
 from sqlalchemy import text
@@ -587,6 +587,41 @@ class Decision(BaseModel):
     policy_version: str = "demo-v2"
 
 
+SNAPSHOT_VEHICLE = ("make", "model", "year", "in_service", "miles", "pack")
+
+
+def model_snapshot(s, v, a, h, rec):
+    """Model versions, inputs and ranges behind an offer, enough to reproduce it."""
+    pricing = rec.get("pricing") or {}
+    return {
+        "versions": registry.versions(),
+        "as_of": str(today()),
+        "inputs": {
+            "vehicle": {k: v.get(k) for k in SNAPSHOT_VEHICLE},
+            "readings": readings(s, v["id"], a),
+            "events": [e for e in all_records(s, "event", a["dealer"]) if e["vehicle"] == v["id"]],
+            "calibration": get(s, "calibration", "current", a["dealer"]),
+        },
+        "ranges": {
+            "health_80": h.get("interval"),
+            "health_at_horizon_90": pricing.get("health_at_horizon"),
+            "adjustment": rec.get("adjustment"),
+            "offer": rec.get("interval"),
+        },
+    }
+
+
+def reproduce(d):
+    """Recompute a stored decision's recommendation from its stored inputs alone."""
+    m = d["models"]
+    as_of = date.fromisoformat(m["as_of"])
+    vehicle_inputs = dict(m["inputs"]["vehicle"], id=d["vehicle"])
+    h = assess(m["inputs"]["readings"], vehicle_inputs["pack"], as_of)
+    f = fit(vehicle_inputs, m["inputs"]["readings"], h, m["inputs"]["events"], as_of)
+    pricing = battery_pricing(vehicle_inputs, f, d["policy"], as_of, m["inputs"]["calibration"])
+    return appraisal(h, d["base"], d["included"], d["policy"], pricing)
+
+
 @app.post("/api/vehicles/{id}/appraisals")
 def decide(id: str, b: Decision, a=Depends(actor), s=Depends(db)):
     permit(a, ["manager"])
@@ -634,6 +669,7 @@ def decide(id: str, b: Decision, a=Depends(actor), s=Depends(db)):
         "recommendation": rec,
         "customer_note": "Your offer uses the available battery readings and warranty verification status. Ask us to walk through the evidence considered.",
         "accepted": b.amount if b.amount is not None else round(sum(rec["interval"]) / 2),
+        "models": model_snapshot(s, v, a, h, rec),
         "reason": b.reason,
         "actor": a["role"],
         "at": now(),
@@ -862,6 +898,14 @@ def public(token: str, request: Request, response: Response, s=Depends(db)):
 
 
 HIGHLIGHT_ROUTES = ("second_life", "disclose", "keep")
+
+
+@app.get("/api/public/model-registry")
+def public_model_registry(response: Response):
+    """Read-only model registry for the Technology page: versions, status, training data,
+    domain and held-out metrics. No internal IDs, prices, VINs or file paths."""
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return registry.public()
 
 
 @app.get("/api/public/demo-highlights")
@@ -1604,7 +1648,7 @@ def tekion_push(id: str, a=Depends(actor), s=Depends(db)):
     d = detail(s, v, a)
     if d["assessment"].get("interval") is None:
         fail("evidence", "Record a battery reading before sending an appraisal")
-    payload = tekion.appraisal_payload(v, d, a["dealer"], now())
+    payload = tekion.appraisal_payload(v, d, a["dealer"], now(), models=registry.versions())
     result = tekion.push(payload)
     rid = uid()
     put(s, "tekion_outbox", rid, dict(result, id=rid, vehicle=id, stock=v["stock"], created_at=payload["created_at"], payload=payload), a["dealer"])
