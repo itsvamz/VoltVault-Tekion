@@ -18,25 +18,30 @@ export const EXPLAIN = {
     means: "The health range this pack's own confirmed readings support.",
     how: "Confirmed usable-capacity readings on the current pack. Each source gets an allowance (diagnostic tool ±2, dashboard ±3, typed ±4). Same-day readings count once; conflicts are flagged, not averaged away.",
     data: "This vehicle's confirmed readings.",
-    accuracy: "An evidence range, not a prediction. It widens when readings are old, few or in conflict.",
+    accuracy:
+      "An evidence range, not a prediction. It widens when readings are old, few or in conflict.",
     code: "domain.py · assess()",
     shown: "Vehicle page",
   },
   model_health: {
     title: "Health model estimate",
-    means: "Best estimate of health today and in the next two years, with an 80% range.",
+    means:
+      "Best estimate of health today and in the next two years, with an 80% range.",
     how: "Starts from what age, mileage and pack size predict, then a Bayesian line fit updates it with every confirmed reading. Dashboard readings are corrected for the bias learned from real cars.",
     data: "Trained on 2,742 real used EVs with independent battery tests (Zenodo, CC BY 4.0); 549 held out for testing.",
-    accuracy: "On held-out cars: 2.2 points average error from age and mileage alone, 1.7 with the car's own reading.",
+    accuracy:
+      "On held-out cars: 2.2 points average error from age and mileage alone, 1.7 with the car's own reading.",
     code: "health_model.py, forecast.py",
     shown: "Vehicle page",
   },
   remaining_life: {
     title: "Projected usable life",
-    means: "How long until the pack reaches 80% (retail confidence) and 70% (warranty floor).",
+    means:
+      "How long until the pack reaches 80% (retail confidence) and 70% (warranty floor).",
     how: "Continues the observed trend only when it is trustworthy: at least 3 comparable reading dates over 6 months and no conflicts. Miles come from the car's observed annual mileage.",
     data: "This vehicle's confirmed readings and odometer.",
-    accuracy: "A straight-line projection. Real packs can age faster late in life, so treat long horizons as indicative.",
+    accuracy:
+      "A straight-line projection. Real packs can age faster late in life, so treat long horizons as indicative.",
     code: "domain.py · remaining_life()",
     shown: "Vehicle page, buyer report",
   },
@@ -45,13 +50,15 @@ export const EXPLAIN = {
     means: "How much this battery moves the offer compared with a typical one.",
     how: "(This pack's forecast health in 3 years − a typical car of the same age and mileage) × value of one health point, capped by dealer policy. Thin evidence widens the range.",
     data: "Health model forecast; pack kWh (EPA); $108/kWh pack cost (BNEF) or the dealer's own sales.",
-    accuracy: "Uses dealer policy until the dealer's EV sales are imported and calibrated.",
+    accuracy:
+      "Uses dealer policy until the dealer's EV sales are imported and calibrated.",
     code: "pricing.py · battery_pricing()",
     shown: "Appraisal desk",
   },
   value_per_point: {
     title: "Value of one health point",
-    means: "Dollars one percentage point of battery health is worth on this car.",
+    means:
+      "Dollars one percentage point of battery health is worth on this car.",
     how: "With 30+ of the dealer's closed EV sales: least-squares fit of price on age, mileage, model and health. Otherwise pack kWh × $/kWh ÷ 100.",
     data: "Tekion closed deals (CSV import) or BNEF pack price × EPA pack size.",
     accuracy: "The market rate is used only when its 80% range excludes zero.",
@@ -63,7 +70,8 @@ export const EXPLAIN = {
     means: "The offer range the desk is recommended to make.",
     how: "Starting dealer value + battery adjustment − uncertainty reserve (the reserve applies only when evidence is limited).",
     data: "Starting value (dealer or Tekion inventory), battery adjustment, policy reserve.",
-    accuracy: "A recommendation. The manager accepts or overrides with a reason, and both are recorded.",
+    accuracy:
+      "A recommendation. The manager accepts or overrides with a reason, and both are recorded.",
     code: "domain.py · appraisal()",
     shown: "Appraisal desk",
   },
@@ -72,13 +80,15 @@ export const EXPLAIN = {
     means: "Time and miles left under the manufacturer's battery warranty.",
     how: "Applies the reviewed OEM warranty rule (years, miles, capacity floor) from the in-service date and odometer. Unknown inputs stay unknown.",
     data: "Manufacturer warranty documents; vehicle in-service date and odometer.",
-    accuracy: "Rule-based. Not a warranty determination: the OEM decides claims.",
+    accuracy:
+      "Rule-based. Not a warranty determination: the OEM decides claims.",
     code: "warranty.py · coverage()",
     shown: "Vehicle page, Warranty tab",
   },
   route: {
     title: "Next-life route",
-    means: "Chance the pack suits retail, retail with disclosure, or a second-life route over 3 years.",
+    means:
+      "Chance the pack suits retail, retail with disclosure, or a second-life route over 3 years.",
     how: "Reads the health forecast's probability of staying above 80% and above 70% at the end of the horizon.",
     data: "Health model forecast for this pack.",
     accuracy: "As good as the forecast. A person decides each vehicle's route.",
@@ -87,7 +97,8 @@ export const EXPLAIN = {
   },
   value_of_reading: {
     title: "Test these next",
-    means: "Packs where one more diagnostic reading would most change the decision.",
+    means:
+      "Packs where one more diagnostic reading would most change the decision.",
     how: "Value of information: simulates the reading before it is taken and measures how much it raises confidence in the route. Queued at 5+ points.",
     data: "Health model forecast and each source's reading allowance.",
     accuracy: "Empty when every route is already settled by current evidence.",
@@ -99,13 +110,15 @@ export const EXPLAIN = {
     means: "Battery capacity (MWh) expected to fall below 70% each year.",
     how: "Each pack's forecast probability of crossing 70%, by year, times its capacity, summed over the fleet.",
     data: "Health model forecasts; pack kWh (EPA).",
-    accuracy: "A planning range for storage or recycling partners, not a commitment.",
+    accuracy:
+      "A planning range for storage or recycling partners, not a commitment.",
     code: "circularity.py · fleet()",
     shown: "Dashboard, Circularity",
   },
   embodied_co2: {
     title: "Embodied CO₂e kept in use",
-    means: "Manufacturing emissions already spent on packs that stay on the road.",
+    means:
+      "Manufacturing emissions already spent on packs that stay on the road.",
     how: "Pack kWh × 61–106 kg CO₂e per kWh, for retail-routed packs.",
     data: "IVL Swedish Environmental Research Institute (2019); pack kWh (EPA).",
     accuracy: "A footprint kept in use, not avoided emissions.",
@@ -135,7 +148,13 @@ export const EXPLAIN = {
 export type ExplainKey = keyof typeof EXPLAIN;
 
 /** Small "How?" button that opens what a number means and how it is calculated. */
-export function How({ k, align = "end" }: { k: ExplainKey; align?: "start" | "end" }) {
+export function How({
+  k,
+  align = "end",
+}: {
+  k: ExplainKey;
+  align?: "start" | "end";
+}) {
   const e = EXPLAIN[k];
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -149,7 +168,12 @@ export function How({ k, align = "end" }: { k: ExplainKey; align?: "start" | "en
     el.style.translate = "";
     const r = el.getBoundingClientRect();
     const pad = 12;
-    const shift = r.right > innerWidth - pad ? innerWidth - pad - r.right : r.left < pad ? pad - r.left : 0;
+    const shift =
+      r.right > innerWidth - pad
+        ? innerWidth - pad - r.right
+        : r.left < pad
+          ? pad - r.left
+          : 0;
     if (shift) el.style.translate = `${shift}px 0`;
   }, [open]);
   useEffect(() => {
@@ -160,7 +184,8 @@ export function How({ k, align = "end" }: { k: ExplainKey; align?: "start" | "en
           setOpen(false);
           button.current?.focus();
         }
-      } else if (box.current && !box.current.contains(ev.target as Node)) setOpen(false);
+      } else if (box.current && !box.current.contains(ev.target as Node))
+        setOpen(false);
     };
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", close);
@@ -183,10 +208,21 @@ export function How({ k, align = "end" }: { k: ExplainKey; align?: "start" | "en
         <Info size={13} aria-hidden="true" /> How?
       </button>
       {open && (
-        <span ref={pop} className={`how-pop ${align}`} id={id} role="dialog" aria-label={e.title}>
+        <span
+          ref={pop}
+          className={`how-pop ${align}`}
+          id={id}
+          role="dialog"
+          aria-label={e.title}
+        >
           <span className="how-head">
             <strong>{e.title}</strong>
-            <button type="button" className="how-close" aria-label="Close" onClick={() => setOpen(false)}>
+            <button
+              type="button"
+              className="how-close"
+              aria-label="Close"
+              onClick={() => setOpen(false)}
+            >
               <X size={14} aria-hidden="true" />
             </button>
           </span>
@@ -216,9 +252,15 @@ export function How({ k, align = "end" }: { k: ExplainKey; align?: "start" | "en
 /** Overview: every number in the app, where it appears and where it is calculated. */
 export function CalcMap() {
   return (
-    <section className="card calc-map" id="calc-map" aria-labelledby="calc-map-title">
+    <section
+      className="card calc-map"
+      id="calc-map"
+      aria-labelledby="calc-map-title"
+    >
       <h2 id="calc-map-title">Where every number comes from</h2>
-      <p className="muted small">Each number in the app has a “How?” button with the same details.</p>
+      <p className="muted small">
+        Each number in the app has a “How?” button with the same details.
+      </p>
       <div className="calc-map-scroll">
         <table>
           <thead>

@@ -37,8 +37,18 @@ export type Forecast = {
   now_age?: number;
   curve?: { age: number; mean: number; low: number; high: number }[];
   observations?: { age: number; value: number; date: string }[];
-  prior: { slope: number; source: string; url: string; kind?: "health_model" | "fleet"; km_per_year?: number };
-  model_estimate?: { estimate: number; interval: number[]; inside_training_range: boolean } | null;
+  prior: {
+    slope: number;
+    source: string;
+    url: string;
+    kind?: "health_model" | "fleet";
+    km_per_year?: number;
+  };
+  model_estimate?: {
+    estimate: number;
+    interval: number[];
+    inside_training_range: boolean;
+  } | null;
   disclaimer?: string;
 };
 
@@ -84,7 +94,8 @@ export function ForecastCard({ f }: { f: Forecast }) {
       <div className="forecast-head">
         <div>
           <div className="eyebrow">
-            <BrainCircuit size={14} /> Battery forecast <How k="model_health" align="start" />
+            <BrainCircuit size={14} /> Battery forecast{" "}
+            <How k="model_health" align="start" />
           </div>
           <h2 id="forecast-title">
             {f.estimate}%{" "}
@@ -95,8 +106,12 @@ export function ForecastCard({ f }: { f: Forecast }) {
           <p>{f.reason}</p>
           {f.status === "updated" && f.model_estimate && (
             <p className="forecast-model-only">
-              Age and mileage alone predicted {f.model_estimate.estimate}% ({f.model_estimate.interval.map(Math.round).join("–")}%)
-              {f.model_estimate.inside_training_range ? "" : ", outside the model's training range"}.
+              Age and mileage alone predicted {f.model_estimate.estimate}% (
+              {f.model_estimate.interval.map(Math.round).join("–")}%)
+              {f.model_estimate.inside_training_range
+                ? ""
+                : ", outside the model's training range"}
+              .
             </p>
           )}
         </div>
@@ -121,7 +136,9 @@ export function ForecastCard({ f }: { f: Forecast }) {
             <i className="dot vehicle" /> This vehicle's readings {weight}%
           </span>
           <span>
-            <i className="dot fleet" /> {f.prior.kind === "health_model" ? "Health model" : "Fleet average"} {100 - weight}%
+            <i className="dot fleet" />{" "}
+            {f.prior.kind === "health_model" ? "Health model" : "Fleet average"}{" "}
+            {100 - weight}%
           </span>
         </div>
       </div>
@@ -132,72 +149,76 @@ export function ForecastCard({ f }: { f: Forecast }) {
         aria-label={`Forecast health over pack age, with an 80% range and ${f.observations?.length ?? 0} confirmed readings. Today about ${f.estimate}%.`}
       >
         <div aria-hidden="true">
-        <ResponsiveContainer width="100%" height={220}>
-          <ComposedChart
-            data={curve}
-            margin={{ top: 20, right: 12, bottom: 4, left: -12 }}
-          >
-            <CartesianGrid stroke="#e0dfd7" strokeDasharray="3 3" />
-            <XAxis
-              dataKey="age"
-              type="number"
-              domain={[0, maxAge]}
-              ticks={xTicks}
-              allowDataOverflow
-              tickFormatter={(v: number) => `${v}y`}
-              fontSize={12}
-            />
-            <YAxis
-              domain={[floor, 100]}
-              ticks={yTicks}
-              allowDataOverflow
-              tickFormatter={(v: number) => `${v}%`}
-              fontSize={12}
-            />
-            <Tooltip
-              formatter={(value: number | number[], name: string) =>
-                Array.isArray(value)
-                  ? [`${value[0]}–${value[1]}%`, "Likely range"]
-                  : [`${value}%`, name]
-              }
-              labelFormatter={(age: number) =>
-                `Pack age ${Number(age).toFixed(1)} years`
-              }
-            />
-            <Area
-              dataKey="band"
-              stroke="none"
-              fill="#0d9488"
-              fillOpacity={0.15}
-              name="Likely range"
-            />
-            <Line
-              dataKey="mean"
-              stroke="#0d9488"
-              strokeWidth={2}
-              dot={false}
-              name="Expected health"
-            />
-            <Scatter
-              data={obs}
-              dataKey="value"
-              fill="#16a34a"
-              name="Confirmed reading"
-            />
-            <ReferenceLine
-              x={f.now_age}
-              stroke="#1b231f"
-              strokeDasharray="4 4"
-              label={{ value: "Today", fontSize: 11, position: "top" }}
-            />
-            <ReferenceLine
-              y={80}
-              stroke="#9f2a27"
-              strokeDasharray="4 4"
-              label={{ value: "80%", fontSize: 11, position: "insideTopRight" }}
-            />
-          </ComposedChart>
-        </ResponsiveContainer>
+          <ResponsiveContainer width="100%" height={220}>
+            <ComposedChart
+              data={curve}
+              margin={{ top: 20, right: 12, bottom: 4, left: -12 }}
+            >
+              <CartesianGrid stroke="#e0dfd7" strokeDasharray="3 3" />
+              <XAxis
+                dataKey="age"
+                type="number"
+                domain={[0, maxAge]}
+                ticks={xTicks}
+                allowDataOverflow
+                tickFormatter={(v: number) => `${v}y`}
+                fontSize={12}
+              />
+              <YAxis
+                domain={[floor, 100]}
+                ticks={yTicks}
+                allowDataOverflow
+                tickFormatter={(v: number) => `${v}%`}
+                fontSize={12}
+              />
+              <Tooltip
+                formatter={(value: number | number[], name: string) =>
+                  Array.isArray(value)
+                    ? [`${value[0]}–${value[1]}%`, "Likely range"]
+                    : [`${value}%`, name]
+                }
+                labelFormatter={(age: number) =>
+                  `Pack age ${Number(age).toFixed(1)} years`
+                }
+              />
+              <Area
+                dataKey="band"
+                stroke="none"
+                fill="#0d9488"
+                fillOpacity={0.15}
+                name="Likely range"
+              />
+              <Line
+                dataKey="mean"
+                stroke="#0d9488"
+                strokeWidth={2}
+                dot={false}
+                name="Expected health"
+              />
+              <Scatter
+                data={obs}
+                dataKey="value"
+                fill="#16a34a"
+                name="Confirmed reading"
+              />
+              <ReferenceLine
+                x={f.now_age}
+                stroke="#1b231f"
+                strokeDasharray="4 4"
+                label={{ value: "Today", fontSize: 11, position: "top" }}
+              />
+              <ReferenceLine
+                y={80}
+                stroke="#9f2a27"
+                strokeDasharray="4 4"
+                label={{
+                  value: "80%",
+                  fontSize: 11,
+                  position: "insideTopRight",
+                }}
+              />
+            </ComposedChart>
+          </ResponsiveContainer>
         </div>
       </div>
 
@@ -222,7 +243,10 @@ export function ForecastCard({ f }: { f: Forecast }) {
           <small>Capacity loss</small>
           <strong>{f.annual_loss}%/yr</strong>
           <span>
-            {f.prior.kind === "health_model" ? "expected for its mileage" : "fleet average"} {(-f.prior.slope).toFixed(1)}%/yr
+            {f.prior.kind === "health_model"
+              ? "expected for its mileage"
+              : "fleet average"}{" "}
+            {(-f.prior.slope).toFixed(1)}%/yr
           </span>
         </div>
       </div>
@@ -231,15 +255,18 @@ export function ForecastCard({ f }: { f: Forecast }) {
         <summary>How this forecast works</summary>
         {f.prior.kind === "health_model" ? (
           <p>
-            It starts from this car's own expected health: a model trained on real used EVs predicts it from age,
-            mileage and pack size. Every confirmed reading then updates that estimate (Bayesian linear regression).
-            Dashboard readings are corrected for the bias the model learned. Ranges cover 80% of likely outcomes.
+            It starts from this car's own expected health: a model trained on
+            real used EVs predicts it from age, mileage and pack size. Every
+            confirmed reading then updates that estimate (Bayesian linear
+            regression). Dashboard readings are corrected for the bias the model
+            learned. Ranges cover 80% of likely outcomes.
           </p>
         ) : (
           <p>
-            It starts from a published fleet average and updates it with every confirmed reading from this pack
-            (Bayesian linear regression). With no readings it shows the fleet average for a pack of this age. Ranges
-            cover 80% of likely outcomes.
+            It starts from a published fleet average and updates it with every
+            confirmed reading from this pack (Bayesian linear regression). With
+            no readings it shows the fleet average for a pack of this age.
+            Ranges cover 80% of likely outcomes.
           </p>
         )}
         <p>
@@ -278,18 +305,32 @@ type Backtest = {
 };
 
 /** Hold-out check: does the 80% range contain readings the model was not shown? */
-export function ForecastBacktest({ api }: { api: <T = any>(path: string) => Promise<T> }) {
+export function ForecastBacktest({
+  api,
+}: {
+  api: <T = any>(path: string) => Promise<T>;
+}) {
   const [data, setData] = useState<Backtest | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    api<Backtest>("/forecast/backtest").then(setData, (e) => setError(String(e)));
+    api<Backtest>("/forecast/backtest").then(setData, (e) =>
+      setError(String(e)),
+    );
   }, [api]);
   if (error) return null;
-  if (!data) return <section className="card backtest-card" aria-busy="true">Checking forecast accuracy…</section>;
+  if (!data)
+    return (
+      <section className="card backtest-card" aria-busy="true">
+        Checking forecast accuracy…
+      </section>
+    );
   const misses = data.rows.filter((r) => !r.inside);
   return (
     <section className="card backtest-card" aria-labelledby="backtest-title">
-      <div className="how-title"><h2 id="backtest-title">How accurate is the forecast?</h2><How k="backtest" /></div>
+      <div className="how-title">
+        <h2 id="backtest-title">How accurate is the forecast?</h2>
+        <How k="backtest" />
+      </div>
       {data.packs === 0 ? (
         <p className="muted">Needs packs with at least three reading dates.</p>
       ) : (
@@ -297,7 +338,10 @@ export function ForecastBacktest({ api }: { api: <T = any>(path: string) => Prom
           <div className="backtest-figures">
             <div>
               <strong>{Math.round((data.coverage ?? 0) * 100)}%</strong>
-              <small>of hidden readings fell inside the 80% range (target {Math.round(data.target_coverage * 100)}%)</small>
+              <small>
+                of hidden readings fell inside the 80% range (target{" "}
+                {Math.round(data.target_coverage * 100)}%)
+              </small>
             </div>
             <div>
               <strong>{data.mean_abs_error} pts</strong>
@@ -308,7 +352,10 @@ export function ForecastBacktest({ api }: { api: <T = any>(path: string) => Prom
               <small>packs tested</small>
             </div>
           </div>
-          <p className="muted">{data.note} The demo fleet is synthetic, so treat this as a method check, not field validation.</p>
+          <p className="muted">
+            {data.note} The demo fleet is synthetic, so treat this as a method
+            check, not field validation.
+          </p>
           {misses.length > 0 && (
             <>
               <h3>Outside the range</h3>
@@ -319,13 +366,15 @@ export function ForecastBacktest({ api }: { api: <T = any>(path: string) => Prom
                       {r.name} <small>{r.stock}</small>
                     </span>
                     <span>
-                      predicted {r.interval[0]}–{r.interval[1]}%, read {r.actual}%
+                      predicted {r.interval[0]}–{r.interval[1]}%, read{" "}
+                      {r.actual}%
                     </span>
                   </li>
                 ))}
               </ul>
               <p className="muted">
-                Sudden jumps like these are what the evidence engine flags as conflicting readings for review.
+                Sudden jumps like these are what the evidence engine flags as
+                conflicting readings for review.
               </p>
             </>
           )}

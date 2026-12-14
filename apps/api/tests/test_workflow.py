@@ -537,8 +537,6 @@ def test_null_public_response_is_unavailable(monkeypatch):
 def test_upload_validation_and_cross_dealer_attachment():
     from io import BytesIO
     from PIL import Image
-    from sqlalchemy.orm import Session
-    from apps.api.app.store import engine, put
 
     login("technician")
     assert (

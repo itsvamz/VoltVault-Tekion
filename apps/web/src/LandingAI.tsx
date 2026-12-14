@@ -1,4 +1,11 @@
-import { BadgeDollarSign, Crosshair, MessageCircle, Recycle, ScanLine, TrendingUp } from "lucide-react";
+import {
+  BadgeDollarSign,
+  Crosshair,
+  MessageCircle,
+  Recycle,
+  ScanLine,
+  TrendingUp,
+} from "lucide-react";
 
 const FEATURES = [
   {
@@ -57,7 +64,11 @@ export function LandingAI() {
                   <tr key={r.car}>
                     <th scope="row">{r.car}</th>
                     <td>
-                      <div className="lp-ai-bar" role="img" aria-label={`Retail ${r.p[0]}%, retail with disclosure ${r.p[1]}%`}>
+                      <div
+                        className="lp-ai-bar"
+                        role="img"
+                        aria-label={`Retail ${r.p[0]}%, retail with disclosure ${r.p[1]}%`}
+                      >
                         <i style={{ width: r.p[0] + "%" }} />
                         <i style={{ width: r.p[1] + "%" }} />
                       </div>

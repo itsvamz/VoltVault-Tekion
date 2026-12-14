@@ -329,13 +329,13 @@ def main():
     }
 
     # ---- Selection rule, decided before looking at which one wins ----
-    g, l = no_reading["gradient_boosting"], no_reading["linear"]
+    g, lin = no_reading["gradient_boosting"], no_reading["linear"]
     groups_gbm, groups_lin = by_group(test, gbm_band), by_group(test, lin_band)
     clearly_better = (
         g["coverage"] >= 0.78
         and min(x["coverage"] for x in groups_gbm) >= min(x["coverage"] for x in groups_lin)
-        and g["mean_abs_error"] <= 0.95 * l["mean_abs_error"]
-        and g["mean_width"] <= 0.95 * l["mean_width"]
+        and g["mean_abs_error"] <= 0.95 * lin["mean_abs_error"]
+        and g["mean_width"] <= 0.95 * lin["mean_width"]
     )
     chosen = "gradient_boosting" if clearly_better else "linear"
     band = gbm_band if clearly_better else lin_band
