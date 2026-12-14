@@ -23,11 +23,12 @@ export const ERROR_NO_READING_CI = [2.04, 2.41] as const;
 export const ERROR_WITH_READING_CI = [1.54, 1.82] as const;
 // apps/api/app/health_model.py: the ranges are 80% ranges (Z80)
 export const RANGE_TARGET_PCT = 80;
-// Turn 3 run, 14 Dec 2026: 138 passed in `.venv/bin/python -m pytest apps/api/tests -q`
-// plus 12 passed in `npm run test:e2e` (Chromium; 1 skipped needs a local OCR provider, not counted).
-export const BACKEND_TESTS = 138;
-export const BROWSER_TESTS = 12;
-export const TESTS_PASSING = 150;
+// Turn 4 run, 14 Dec 2026: 171 passed in `.venv/bin/python -m pytest apps/api/tests -q`
+// (with data/raw downloaded; without it one Zenodo check is skipped) plus 14 passed in
+// `npm run test:e2e` (Chromium; 1 skipped needs a local OCR provider, not counted).
+export const BACKEND_TESTS = 171;
+export const BROWSER_TESTS = 14;
+export const TESTS_PASSING = 185;
 
 // apps/api/app/forecast.py PRIOR (Geotab study): 22,700+ EVs, 2.3%/yr average,
 // about 1.5%/yr mostly AC and 3.0%/yr heavy DC fast charging.

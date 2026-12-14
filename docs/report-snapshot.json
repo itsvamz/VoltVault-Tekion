@@ -17,31 +17,48 @@
     "reason": "Based on 1 independent reading dates over 0 days",
     "warnings": [],
     "life": {
-      "method": "remaining-life-v1",
-      "status": "insufficient_evidence",
-      "reason": "A remaining-life projection needs at least three comparable reading dates spanning six months without conflicts",
-      "annual_loss_pp": null,
+      "method": "remaining-life-v2",
+      "basis": "bayesian_forecast",
+      "status": "projected",
+      "reason": "Forecast loss of 1.7 percentage points a year: the health model's expectation for this car, updated by 1 reading date from this pack",
+      "annual_loss_pp": 1.68,
+      "annual_loss_interval": [
+        1.31,
+        2.05
+      ],
       "annual_miles": null,
       "horizon_months": 240,
+      "observed_trend": {
+        "annual_loss_pp": null,
+        "reason": "An observed trend needs readings spanning at least 2 years with no conflicts"
+      },
       "thresholds": [
         {
           "percent": 80,
           "label": "Retail confidence",
-          "state": "not_projectable",
-          "months_range": null,
+          "state": "projected",
+          "months_range": [
+            68,
+            136
+          ],
           "miles_range": null,
-          "beyond_horizon": false
+          "beyond_horizon": false,
+          "open_ended": false
         },
         {
           "percent": 70,
           "label": "Warranty floor reference",
-          "state": "not_projectable",
-          "months_range": null,
+          "state": "projected",
+          "months_range": [
+            128,
+            226
+          ],
           "miles_range": null,
-          "beyond_horizon": false
+          "beyond_horizon": false,
+          "open_ended": false
         }
       ],
-      "disclaimer": "Projection continues the observed capacity trend. It is an illustrative estimate, not a failure prediction, remaining-life guarantee or manufacturer determination. Thresholds are serviceability references, not warranty eligibility tests."
+      "disclaimer": "Projection from the Bayesian forecast, which weighs this pack's confirmed readings against the expected ageing of a car of its age and mileage. Not yet validated on real repeat tests. It is an illustrative estimate, not a failure prediction, remaining-life guarantee or manufacturer determination. Thresholds are serviceability references, not warranty eligibility tests."
     },
     "readings": [
       {
@@ -67,7 +84,7 @@
     "dealer": "Northline Motors · Demo data",
     "as_of": "2026-11-16",
     "expires_on": "2027-02-14",
-    "generated_at": "2026-12-14T17:41:55.468104+00:00",
+    "generated_at": "2026-12-14T18:16:29.898739+00:00",
     "evidence_basis": {
       "state": "history",
       "intake_readings": 0,
@@ -76,7 +93,7 @@
     "limitations": "Illustrative estimate from available capacity readings. Not independent certification or a guarantee of future performance. Current pack only.",
     "version": 1,
     "status": "published",
-    "integrity": "df45a8790a7ddd5f1d010be710a4e463ab7816f8cd850052eeab47f4ed9889af"
+    "integrity": "b62d43bcc7de6dacd54924259b17f7ffeab70219c0f5c3e0627ec238585035bc"
   },
-  "url": "http://127.0.0.1:5175/r/55Rnxa6bz_bEZcxOqvIZGa-Schfje85-aIlhfOw70Ok"
+  "url": "http://127.0.0.1:5175/r/Uy_zaYMDVwkP6RsmGaVwtIEsdO_vPlv8X-Bdw266YaE"
 }

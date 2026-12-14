@@ -259,3 +259,119 @@ In this order:
 ### What's left
 
 - Everything under "Needs the team". No further code turn is planned before the demo.
+
+## Turn 4: plan foundations, model governance, small fixes (14 Dec 2026)
+
+`docs/TECH_PLAN.md` is now the source of truth. Turns 4 to 10 implement it, and `PLAN.md` now lists them in place of the old Turn 4 idea. One commit per item on `semifinal`. Nothing is pushed.
+
+### What changed
+
+**4.0 CLAUDE.md.** Rule 2 now allows model, threshold and rule changes only where TECH_PLAN requires them. Three rules are new: 10 (synthetic data), 11 (heavy packages stay out of the Vercel function) and 12 (full suites and real counts before a turn closes).
+
+**4.1 Data licences.** `docs/data-licences.md` covers every dataset in the plan: ID, URL, licence as stated at the source, allowed use and whether it has independent capacity labels.
+- Only Zenodo 22643868 (CC BY 4.0) is `train`.
+- TUMFTM is CC BY-NC 4.0 and `benchmark-only`, with no SOH values. EVBattery is `benchmark-only`.
+- INL/DOE OSTI 1876633 has repeat lab capacity tests (static capacity and HPPC) for 21 year/make/model vehicles. Its terms are not stated on the dataset page, so it is `not-cleared`.
+- The commercial-fleet and Changan pages refuse automated access, so both are `not-cleared`.
+
+`test_data_licences.py` fails if a training script reads a dataset that is missing from the file or not cleared to train.
+
+**4.2 Evaluation harness.**
+- `apps/api/app/ml/metrics.py` (pure Python) does repeated grouped K-fold, car-level 95% bootstrap intervals, coverage per age group, a paired improvement interval and `selection_passes()` (rule 9).
+- `python -m scripts.ml.evaluate --model <name>` writes `docs/ml/reports/<name>.json`. The candidates are `fleet_average`, `age_bins`, `linear`, `gradient_boosting` and `linear_reading`.
+- It reproduces `health_model.json` exactly. Linear: 2.22 (95% CI 2.04–2.41), coverage 0.809 (0.78–0.84), width 7.07. Linear + reading correction: 1.69 (1.55–1.82), coverage 0.77.
+- 5×3 grouped cross-validation, linear: 2.17 (2.09–2.25), coverage 0.81. Reading correction: 1.59, coverage 0.80.
+- Gradient boosting still fails rule 9. Its improvement interval [-0.07, 0.09] includes zero, its range is wider, and coverage drops 10 points for cars aged 0–3.
+
+**4.3 Data check.**
+- `scripts/ml/prepare_zenodo.py` downloads `Data SO BEV,PHEV.xlsx` into `data/raw/` (gitignored). Its MD5 `31c2d891…` matches Zenodo.
+- The file has 15 columns (`docs/ml/zenodo-columns.md`) and **no make, model or chemistry**. Our processed CSV is exactly its 2,742 BEV rows.
+- TECH_PLAN now says the H challengers train on the available features until Tekion VIN-linked tests arrive.
+
+**4.4 Rule changes the plan requires** (TECH_PLAN Model L note, Model P data volume, rules 4 and 10):
+- **Trend gate:** a car's own slope now needs reading dates spanning at least 2 years with no conflicts (was 3 dates over 6 months). Life numbers now come from the Bayesian forecast's crossing times (`forecast.crossings()`); the observed slope shows only as an "observed trend" line. Updated: workspace, buyer report, PDF, "How?" panel, assistant guide, README.
+- **Calibration:** 300 measured sales before the pooled value is used, 50 per model for a model offset (was 30 and 5). The Tekion card and its "How?" panel show "N of 300 measured sales".
+- **Pricing:** `health_at_horizon` and the offer use a 90% range (z = 1.645) and are labelled as such. Displays stay at 80%.
+- **Replacement cost:** the field is now "Pack replacement cost per kWh (BNEF pack price is a lower bound)". There is an optional per-model override (`pack_cost_overrides`, "Make Model = USD per kWh"), validated by the API.
+- **Domain guard:** outside 0–8.3 years or 163,600 km, `car_prior` returns the fleet prior and the forecast says "Outside the model's training range (ages 0–8.3 yrs, up to 163,600 km): using the fleet prior". No demo car is outside the range.
+- **No double counting:** a test proves the adjustment is exactly (health − typical) × rate, with no mileage term.
+
+**4.5 Model registry.**
+- `scripts/ml/build_registry.py` writes `apps/api/app/data/model_registry.json` from the reports. It covers H, the reading correction, the retired gradient-boosting challenger, L and P.
+- L and P say "Not yet evaluated". No held-out numbers are invented for them.
+- Every appraisal decision stores `models`: versions, inputs (vehicle, readings, events, calibration) and ranges. `reproduce()` recomputes an old offer from them alone, and a test checks that it matches.
+- The outbox payload gains an optional `models` field. v1 stays compatible.
+
+**4.6 Drift.**
+- `apps/api/app/ml/drift.py` and `GET /api/ml/drift` (manager only) compare Model H's age-and-mileage estimate with every confirmed diagnostic or independent test. They use a rolling window of 200 and alert below 75% coverage or above 1.2 × the reference error.
+- The reference is the European development test, labelled as such.
+- Sources has a "Model health" card. On the demo store it shows "Synthetic demo data… not model performance" (106 synthetic tests, which would alert).
+- `scripts/ml/nightly.py` runs drift, then the evaluation, and exits 1 on an alert. It is scheduled by cron, not Vercel Cron (`docs/ml/README.md`, `DEPLOY.md`).
+
+**4.7 UI.**
+- `/technology` is rewritten to mirror TECH_PLAN:
+  - H, L, P and the agent, with inputs and ship criteria;
+  - live status, training data and held-out metrics with CIs from the public `GET /api/public/model-registry`;
+  - the baseline and age-group tables;
+  - the 13 robustness rules and the data-platform flow;
+  - the 14-step build order with status;
+  - PINN under "Not in the plan".
+- The "How?" panels and the Sources card label held-out figures "549 held-out cars from Czechia, Slovakia and Poland" (rule 11).
+
+### Plan-required changes to models, thresholds and rules (rule 2 record)
+
+| Change | Plan section |
+| --- | --- |
+| Trend gate 3 dates / 183 days → 2 years; life from forecast crossings | Model L, "How much data a per-car slope needs" (build order task 3) |
+| `calibration.MIN_SALES` 30 → 300, `MIN_PER_MODEL` 5 → 50 | Model P, "Data volume" (task 3) |
+| Pricing range 80% → 90% (z 1.2816 → 1.645) | Rule 10 |
+| Fleet prior outside the training domain | Rule 4, production requirement "Domain guard" |
+| Replacement-cost label and per-model override | Model P, "Until then (in use)" |
+
+`health_model.json`, its coefficients and the reading correction are unchanged.
+
+### Demo figures that changed (read on a fresh seed)
+
+- EV-2505 before the demo reading: battery adjustment was −$413 to −$82, now **−$456 to −$34**. After the reading: was −$443 to −$228, now **−$473 to −$198**, and the suggested offer is **$10,727 – $11,002**. This comes from the 90% pricing range.
+- EV-2505's life card now projects 80% in **1.2 – 4.3 yrs (9k – 31k mi)** from the forecast. It used to say it needed three reading dates.
+- The forecast figures in the script (85.1%, 82–88%, 90.7%, 78%/47% weight, 2.6 years) are unchanged.
+- `docs/demo-script.md` is updated with these figures.
+
+### Verification run (14 Dec 2026)
+
+| Check | Result |
+| --- | --- |
+| `.venv/bin/python -m pytest apps/api/tests -q` (SQLite) | **171 passed**. With `data/raw` absent, the Zenodo file check is skipped (170 + 1 skipped). |
+| `ruff check apps/api scripts` | pass |
+| `npm run typecheck` / `build` / `format:check` | pass / pass / pass (the chunk-size warning was there before this turn) |
+| `npm run test:e2e` (Chromium, with axe scans) | **14 passed, 1 skipped** (the photo OCR journey, as before) |
+| `PLAYWRIGHT_BROWSER=webkit … mobile-browser.spec.ts` | 1 passed |
+| `scripts/visual_pass.ts` | no layout problems; the no-AI checks pass |
+| `python -m scripts.ml.evaluate` for all 5 candidates | reproduces `health_model.json`; reports in `docs/ml/reports/` |
+
+`facts.ts` now holds 171 + 14 = 185, and TECH_PLAN rule 13 and the README test line say the same.
+
+### Decisions
+
+- **Test changes, with reasons.**
+  - `test_demo_fleet`: the healthy older Bolt (EV-2504) now has a 90% adjustment range of −$26 to +$351. The test now checks that the range favours the pack (upper end above zero, positive sum), not that its low end is above zero.
+  - `test_life` and `test_market_and_tekion` are rewritten for the new gate and thresholds.
+- **Model-specific effect = model offset.** Calibration has per-model offsets, not per-model health slopes, so the 50-per-model threshold applies to the offsets. A per-model health effect belongs to Model P (Turn 8).
+- **Calibration interval stays at 80%.** It only gates whether the market rate is used. Turn 4 asked for 90% on `health_at_horizon` and the offer only.
+- **Life without a crossing in 20 years** shows "X yrs or more" (`open_ended`), not a made-up upper bound.
+- **Drift alerts on the demo** are shown as "Would alert on real data", because demo readings are synthetic (rule 10).
+- **No Vercel Cron.** The evaluation needs `scripts/` and runs longer than a request should.
+- **`HELD_OUT_LABEL` and the error intervals live in `facts.ts`** and are tested against the registry. The registry's 1.545 rounds to 1.54.
+- **Grouping:** the Zenodo file has no vehicle ID and one test per car, so the row is the car.
+- **`scripts/ml/prepare_zenodo.py` is new.** The turn said to extend it, but it did not exist yet.
+
+### Needs the team
+
+1. **Licences by hand:** open the BEV commercial-fleet and Changan articles in a browser and record the data statement and licence. Ask OSTI/INL for the terms of OSTI 1876633 (`docs/data-licences.md`, "Open checks").
+2. **Push and preview** as in Turn 3: `git push -u origin semifinal`, then run the preview smoke check.
+3. **Rehearse** the updated `docs/demo-script.md`, which has new adjustment and life figures for EV-2505.
+4. **Optional nightly job:** schedule `scripts.ml.nightly` on a machine with the repo (`docs/ml/README.md`).
+
+### What's left
+
+Turns 5 to 10 (`docs/semifinal/TURN_5_…` to `TURN_10_…`).

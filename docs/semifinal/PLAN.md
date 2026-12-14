@@ -16,7 +16,13 @@ To run a turn, open Claude Code in the repo and say: `Read docs/semifinal/TURN_1
 | 1. Deployment | 14 Dec night | PostgreSQL on Vercel, photos in the DB, QR/PDF links fixed, admin reset, health self-check, smoke script | Today a live capture or publish can vanish, and the QR points to localhost. Nothing else matters if the demo breaks. |
 | 2. Demo fleet and truth | 15 Dec | 10–14 extra seeded EVs so circularity, measure-next, disclose and second life all show; landing numbers from the API; Technology page shipped vs roadmap; stale copy, renames, dead code | The sustainability features are invisible on the current fleet, and some claims no longer match the app. |
 | 3. Verify and demo kit | 15 Dec night | Faster first load, retries, full test runs, production smoke, visual pass, demo script, checklist | Proves it works on production, and gives you a rehearsed path plus fallbacks. |
-| 4. New features | 16 Dec | From your new MD file | Built on a stable, deployed base. |
+| 4. Foundations | 15 Dec | Rule updates, data licences, evaluation harness, Zenodo data check, plan-required rule changes, model registry, drift monitoring, Technology page | `docs/TECH_PLAN.md` is now the source of truth; Turns 4 to 10 implement all of it. |
+| 5. Appraisal agent | | LangGraph + LangChain agent with human approval | TECH_PLAN build order task 6 |
+| 6. Data platform | | Pilot platform, APC sandbox, repair-order extraction, dealer status view | Tasks 8, 9 (sandbox), 11 |
+| 7. Model L | | Field datasets and the state-space remaining-life model | Tasks 4, 5 |
+| 8. Model P | | Hedonic trade-in value model | Task 13 |
+| 9. Model H challengers | | Quantile LightGBM, hierarchical Bayesian, per-make reading correction | Task 12 (challengers) |
+| 10. Scale, security, release | | Scale profile, security, observability, production checklist | Task 14 |
 | Rehearse | 16 Dec evening | Reset, full run on production, record a backup video | |
 
 ## What only the team can do
@@ -41,13 +47,6 @@ To run a turn, open Claude Code in the repo and say: `Read docs/semifinal/TURN_1
 - "Battery Timeline" leftovers (PDF footer, API title, aria-label, package name, docs).
 - Dead code, unused images, 6 lint findings, oversized JS chunks.
 
-## Planned earlier but never built (candidates for Turn 4, your call)
+## Turn 4 onwards
 
-These came from the earlier Codex and Council prompts; none of them is in the repo today.
-
-- **VoltLens evidence overlay.** Boxes drawn on the uploaded screen: "Health" in teal, "Charge, not health" in amber, plus odometer, date and VIN, each with a "Use this value" button. A browser-only version using Tesseract.js word boxes needs no extra server. High demo value, about half a day.
-- **Reused-photo detection.** A perceptual hash (dHash) flags the same diagnostic photo used on another car. Cheap, and a strong fraud story.
-- **SOC-trap evaluation set.** About 300 synthetic screens and a "false health = 0" score, which gives a hard number for the jury.
-- **Physics cohort context** (NREL BLAST-Lite), cluster or anomaly detectors, and a model ledger page.
-- **VoltVault Council.** Five stakeholder agents debate a trade-in, with a deterministic judge. Large; only if your new MD asks for it.
-- From the original research stretch list: an owner battery report after each service with a trade-in prompt, a "Request a test" button that fires only when value of information says it pays, and a Lease-End Radar (phase 2).
+The earlier "Turn 4: new features" idea and its candidate list are replaced by `docs/TECH_PLAN.md` and the turn files `TURN_4_FOUNDATIONS.md` to `TURN_10_SCALE_SECURITY_RELEASE.md`.
