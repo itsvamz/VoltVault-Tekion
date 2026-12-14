@@ -1,0 +1,472 @@
+{
+ "model": "linear_reading",
+ "label": "Linear + learned reading correction",
+ "kind": "with_reading",
+ "in_use": "linear_reading",
+ "dataset": {
+  "id": "zenodo-22643868",
+  "rows": 2742,
+  "grouping": "one row per car"
+ },
+ "seed": 20261204,
+ "bootstrap": 1000,
+ "learned": {
+  "bias": -0.7,
+  "noise_sd": 2.6
+ },
+ "dev_test": {
+  "label": "549 held-out cars from Czechia, Slovakia and Poland (development test)",
+  "cars": 549,
+  "rows": 549,
+  "mean_abs_error": 1.685,
+  "mean_abs_error_ci": [
+   1.545,
+   1.819
+  ],
+  "coverage": 0.77,
+  "coverage_ci": [
+   0.736,
+   0.807
+  ],
+  "mean_width": 4.786,
+  "mean_width_ci": [
+   4.576,
+   5.01
+  ],
+  "by_age_group": [
+   {
+    "from_years": 0,
+    "cars": 62,
+    "rows": 62,
+    "mean_abs_error": 0.856,
+    "mean_abs_error_ci": [
+     0.637,
+     1.095
+    ],
+    "coverage": 0.71,
+    "coverage_ci": [
+     0.597,
+     0.807
+    ],
+    "mean_width": 2.104,
+    "mean_width_ci": [
+     2.104,
+     2.104
+    ]
+   },
+   {
+    "from_years": 3,
+    "cars": 133,
+    "rows": 133,
+    "mean_abs_error": 1.041,
+    "mean_abs_error_ci": [
+     0.887,
+     1.21
+    ],
+    "coverage": 0.729,
+    "coverage_ci": [
+     0.654,
+     0.805
+    ],
+    "mean_width": 2.799,
+    "mean_width_ci": [
+     2.799,
+     2.799
+    ]
+   },
+   {
+    "from_years": 4,
+    "cars": 148,
+    "rows": 148,
+    "mean_abs_error": 1.343,
+    "mean_abs_error_ci": [
+     1.131,
+     1.573
+    ],
+    "coverage": 0.784,
+    "coverage_ci": [
+     0.716,
+     0.851
+    ],
+    "mean_width": 3.996,
+    "mean_width_ci": [
+     3.996,
+     3.996
+    ]
+   },
+   {
+    "from_years": 5,
+    "cars": 182,
+    "rows": 182,
+    "mean_abs_error": 2.488,
+    "mean_abs_error_ci": [
+     2.314,
+     2.685
+    ],
+    "coverage": 0.797,
+    "coverage_ci": [
+     0.736,
+     0.852
+    ],
+    "mean_width": 6.701,
+    "mean_width_ci": [
+     6.701,
+     6.701
+    ]
+   },
+   {
+    "from_years": 7,
+    "cars": 24,
+    "rows": 24,
+    "mean_abs_error": 3.422,
+    "mean_abs_error_ci": [
+     2.065,
+     4.908
+    ],
+    "coverage": 0.875,
+    "coverage_ci": [
+     0.708,
+     1.0
+    ],
+    "mean_width": 13.072,
+    "mean_width_ci": [
+     13.072,
+     13.072
+    ]
+   }
+  ]
+ },
+ "baselines": [
+  {
+   "model": "fleet_average",
+   "label": "Fleet-average curve",
+   "in_use": false,
+   "mean_abs_error": 3.751,
+   "mean_abs_error_ci": [
+    3.493,
+    4.026
+   ],
+   "coverage": 0.902,
+   "coverage_ci": [
+    0.876,
+    0.923
+   ],
+   "mean_width": 14.555,
+   "mean_width_ci": [
+    14.288,
+    14.851
+   ]
+  },
+  {
+   "model": "age_bins",
+   "label": "Age bins",
+   "in_use": false,
+   "mean_abs_error": 2.608,
+   "mean_abs_error_ci": [
+    2.402,
+    2.824
+   ],
+   "coverage": 0.812,
+   "coverage_ci": [
+    0.778,
+    0.842
+   ],
+   "mean_width": 7.908,
+   "mean_width_ci": [
+    7.699,
+    8.128
+   ]
+  },
+  {
+   "model": "linear",
+   "label": "Linear, no reading",
+   "in_use": true,
+   "mean_abs_error": 2.22,
+   "mean_abs_error_ci": [
+    2.039,
+    2.411
+   ],
+   "coverage": 0.809,
+   "coverage_ci": [
+    0.778,
+    0.838
+   ],
+   "mean_width": 7.071,
+   "mean_width_ci": [
+    6.842,
+    7.332
+   ]
+  },
+  {
+   "model": "linear_reading",
+   "label": "Linear + learned reading correction",
+   "in_use": true,
+   "mean_abs_error": 1.685,
+   "mean_abs_error_ci": [
+    1.545,
+    1.819
+   ],
+   "coverage": 0.77,
+   "coverage_ci": [
+    0.736,
+    0.807
+   ],
+   "mean_width": 4.786,
+   "mean_width_ci": [
+    4.576,
+    5.01
+   ]
+  }
+ ],
+ "selection": {
+  "passes": null,
+  "reasons": [
+   "This is the model in use."
+  ]
+ },
+ "cross_validation": {
+  "folds": 5,
+  "repeats": 3,
+  "cars": 2742,
+  "rows": 8226,
+  "mean_abs_error": 1.587,
+  "mean_abs_error_ci": [
+   1.533,
+   1.642
+  ],
+  "coverage": 0.804,
+  "coverage_ci": [
+   0.792,
+   0.819
+  ],
+  "mean_width": 4.866,
+  "mean_width_ci": [
+   4.798,
+   4.937
+  ],
+  "by_age_group": [
+   {
+    "from_years": 0,
+    "cars": 369,
+    "rows": 1107,
+    "mean_abs_error": 0.909,
+    "mean_abs_error_ci": [
+     0.822,
+     1.003
+    ],
+    "coverage": 0.799,
+    "coverage_ci": [
+     0.76,
+     0.833
+    ],
+    "mean_width": 2.716,
+    "mean_width_ci": [
+     2.698,
+     2.731
+    ]
+   },
+   {
+    "from_years": 3,
+    "cars": 615,
+    "rows": 1845,
+    "mean_abs_error": 1.131,
+    "mean_abs_error_ci": [
+     1.057,
+     1.212
+    ],
+    "coverage": 0.81,
+    "coverage_ci": [
+     0.78,
+     0.838
+    ],
+    "mean_width": 3.477,
+    "mean_width_ci": [
+     3.459,
+     3.494
+    ]
+   },
+   {
+    "from_years": 4,
+    "cars": 768,
+    "rows": 2304,
+    "mean_abs_error": 1.356,
+    "mean_abs_error_ci": [
+     1.271,
+     1.446
+    ],
+    "coverage": 0.806,
+    "coverage_ci": [
+     0.779,
+     0.833
+    ],
+    "mean_width": 4.35,
+    "mean_width_ci": [
+     4.337,
+     4.366
+    ]
+   },
+   {
+    "from_years": 5,
+    "cars": 879,
+    "rows": 2637,
+    "mean_abs_error": 2.226,
+    "mean_abs_error_ci": [
+     2.131,
+     2.336
+    ],
+    "coverage": 0.801,
+    "coverage_ci": [
+     0.777,
+     0.825
+    ],
+    "mean_width": 6.425,
+    "mean_width_ci": [
+     6.418,
+     6.433
+    ]
+   },
+   {
+    "from_years": 7,
+    "cars": 111,
+    "rows": 333,
+    "mean_abs_error": 2.919,
+    "mean_abs_error_ci": [
+     2.394,
+     3.46
+    ],
+    "coverage": 0.811,
+    "coverage_ci": [
+     0.742,
+     0.871
+    ],
+    "mean_width": 10.942,
+    "mean_width_ci": [
+     10.656,
+     11.247
+    ]
+   }
+  ],
+  "per_fold": [
+   {
+    "repeat": 0,
+    "fold": 0,
+    "cars": 549,
+    "mean_abs_error": 1.543,
+    "coverage": 0.809,
+    "mean_width": 4.922
+   },
+   {
+    "repeat": 0,
+    "fold": 1,
+    "cars": 549,
+    "mean_abs_error": 1.549,
+    "coverage": 0.78,
+    "mean_width": 4.535
+   },
+   {
+    "repeat": 0,
+    "fold": 2,
+    "cars": 548,
+    "mean_abs_error": 1.683,
+    "coverage": 0.81,
+    "mean_width": 4.751
+   },
+   {
+    "repeat": 0,
+    "fold": 3,
+    "cars": 548,
+    "mean_abs_error": 1.6,
+    "coverage": 0.779,
+    "mean_width": 4.7
+   },
+   {
+    "repeat": 0,
+    "fold": 4,
+    "cars": 548,
+    "mean_abs_error": 1.571,
+    "coverage": 0.812,
+    "mean_width": 5.161
+   },
+   {
+    "repeat": 1,
+    "fold": 0,
+    "cars": 549,
+    "mean_abs_error": 1.61,
+    "coverage": 0.818,
+    "mean_width": 4.864
+   },
+   {
+    "repeat": 1,
+    "fold": 1,
+    "cars": 549,
+    "mean_abs_error": 1.506,
+    "coverage": 0.838,
+    "mean_width": 4.838
+   },
+   {
+    "repeat": 1,
+    "fold": 2,
+    "cars": 548,
+    "mean_abs_error": 1.584,
+    "coverage": 0.812,
+    "mean_width": 5.082
+   },
+   {
+    "repeat": 1,
+    "fold": 3,
+    "cars": 548,
+    "mean_abs_error": 1.559,
+    "coverage": 0.79,
+    "mean_width": 4.747
+   },
+   {
+    "repeat": 1,
+    "fold": 4,
+    "cars": 548,
+    "mean_abs_error": 1.654,
+    "coverage": 0.792,
+    "mean_width": 4.919
+   },
+   {
+    "repeat": 2,
+    "fold": 0,
+    "cars": 549,
+    "mean_abs_error": 1.584,
+    "coverage": 0.794,
+    "mean_width": 4.696
+   },
+   {
+    "repeat": 2,
+    "fold": 1,
+    "cars": 549,
+    "mean_abs_error": 1.643,
+    "coverage": 0.75,
+    "mean_width": 4.661
+   },
+   {
+    "repeat": 2,
+    "fold": 2,
+    "cars": 548,
+    "mean_abs_error": 1.557,
+    "coverage": 0.818,
+    "mean_width": 4.93
+   },
+   {
+    "repeat": 2,
+    "fold": 3,
+    "cars": 548,
+    "mean_abs_error": 1.597,
+    "coverage": 0.845,
+    "mean_width": 5.312
+   },
+   {
+    "repeat": 2,
+    "fold": 4,
+    "cars": 548,
+    "mean_abs_error": 1.572,
+    "coverage": 0.819,
+    "mean_width": 4.877
+   }
+  ]
+ }
+}
