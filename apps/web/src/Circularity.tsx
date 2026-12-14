@@ -14,6 +14,8 @@ import {
 import { BrainCircuit, Crosshair, Leaf, Plus, Recycle } from "lucide-react";
 import { PageBanner } from "./PageBanner";
 
+/** "1 yr", "0.9 yrs", "13.3 yrs". */
+const yrs = (n: number) => `${n} ${n === 1 ? "yr" : "yrs"}`;
 type Api = <T = any>(path: string, body?: unknown) => Promise<T>;
 type Route = "keep" | "disclose" | "second_life";
 
@@ -119,7 +121,7 @@ export function CircularityCard({ plan }: { plan?: PackPlan }) {
         {plan.years_to_second_life != null && (
           <span>
             <small>70% second-life window</small>
-            <strong>~{plan.years_to_second_life} yrs</strong>
+            <strong>~{yrs(plan.years_to_second_life)}</strong>
           </span>
         )}
         {plan.embodied_t_co2e && (
@@ -378,7 +380,7 @@ export function CircularityPage({ api }: { api: Api }) {
                   </td>
                   <td>
                     {i.years_to_second_life != null
-                      ? `~${i.years_to_second_life} yrs`
+                      ? `~${yrs(i.years_to_second_life)}`
                       : "—"}
                   </td>
                   <td>{range(i.capacity_kwh)}</td>

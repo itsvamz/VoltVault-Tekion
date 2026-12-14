@@ -152,3 +152,110 @@ Screenshots for the manual check: [dashboard.png](dashboard.png) (3 "Test these 
 
 - Turn 3 (verify and demo kit).
 - The Circularity disclaimer still says "trim not confirmed". That remains true for the original 26 cars, so it was left as is.
+
+## Turn 3: speed, verification, visual pass and demo kit (done locally 14 Dec 2026, branch `semifinal`, not pushed)
+
+Everything that can run on this laptop is done. Nothing was pushed or deployed, as asked: every preview and production step is under "Needs the team" below.
+
+### What changed
+
+**3.1 Faster first load.**
+- `main.tsx` keeps only the shell, Landing, Login and the root.
+- Shared helpers moved to `core.tsx`.
+- All staff pages moved to `staff.tsx`, loaded with `React.lazy` and `Suspense`. So are Circularity, TechPlan and the Assistant panel; the Ask AI button stays, and its panel loads on first open.
+- `vite.config.ts` gives React its own chunk. Before this, the entry imported React from the charts chunk, so the landing page still pulled in Recharts.
+- transformers.js, Tesseract.js and ZXing were already loaded on use, and still are.
+
+Initial JS for the landing page, from the Vite build output:
+
+| | Raw | Gzip | Files |
+|---|---|---|---|
+| Before | 945.02 kB | 270.63 kB | entry 452.28 kB (140.22 gz) + charts 461.30 kB (121.89 gz) + icons 31.44 kB (8.52 gz) |
+| After | 327.26 kB | 102.27 kB | entry 117.24 kB (38.24 gz) + react 186.75 kB (58.63 gz) + icons 23.27 kB (5.40 gz) |
+
+The landing page now loads no chart or AI chunk. Charts (457 kB, 121 kB gz) and staff pages (115 kB, 33 kB gz) load after sign-in.
+
+**3.2 Cold start and failures.**
+- `api()` in `core.tsx` retries a GET once, 800 ms later, on 502, 503 or 504. POST is never retried.
+- The landing page calls `/api/health` in the background to warm the function.
+- A public report that cannot be shown (unknown, expired or revoked) shows "Report unavailable", the server's reason without the status code, and a line telling the buyer to ask the dealer for a current link.
+- Network failures read "We could not reach VoltVault".
+
+Checked with every `AI_*` variable removed (by `scripts/visual_pass.ts`):
+- Capture shows only "Read in browser".
+- The dashboard copilot lists 3 test-next packs.
+- The Assistant answered from the help guide.
+
+**3.3 Verification.**
+- New `tests/semifinal.spec.ts`, 3 journeys:
+  1. The manager dashboard shows 3 "Test these next" items, and the top one is EV-2505. Circularity lists a second-life pack. A technician scans `data/seed/demo-ev2505-vin.png` (it matches), records 84% at 48,820 mi, and EV-2505 leaves the queue. The manager publishes, the public page shows no VIN, and the PDF holds the base URL.
+  2. A GET that gets a 503 is retried once.
+  3. An unknown report token shows the friendly message, without "(404)".
+- `facts.TESTS_PASSING` is 150, and the README test line matches.
+
+**3.3a Visual pass.**
+- `scripts/visual_pass.ts` screenshots 14 pages at 1440, 768 and 390 px into `docs/semifinal/screens/` (42 JPEGs, 10 MB). It fails on sideways scrolling or broken images, and runs the no-AI checks.
+- Fixed:
+  - On phones, the floating Ask AI button covered the pinned "Confirm and add to Timeline" button on Capture. It now sits above it on capture pages.
+  - The dashboard charts were forced into two columns at every width; they stack on phones now.
+  - The vehicle tables hide the Pack column on phones, so numbers and the Open link fit.
+  - The Circularity route table clipped its Recommendation column on phones. Phones now show vehicle, health and recommendation, and the chips wrap.
+  - At 768 px the appraisal override labels sat beside their fields; they now stack above them.
+  - "~1 yrs" now reads "~1 yr".
+  - The backtest note on Sources said every miss was a sudden jump. It now separates readings above the range from readings below it.
+  - The landing hero illustration showed figures that no code produced (88–92%, +$640, "Module 9"). It now shows what VoltVault gives, in words.
+  - The BloombergNEF card takes its $/kWh from `facts.ts`.
+- Not fixed, by choice:
+  - On phones, long model names wrap over two or three lines in tables (for example "Mustang Mach-E"). It is readable, and shortening names would hide the trim.
+  - At 390 px the floating Ask AI button overlaps the right edge of a card while scrolling, as on any floating button. It never covers a primary action now.
+
+**3.4 Demo kit.**
+- `docs/demo-script.md` is rewritten for four minutes, built on EV-2505. Every figure in it was read from the app on the reset seed, before and after the demo reading:
+  - Health 86.5% → 85.1%.
+  - "Age and mileage alone predicted 90.7% (87–95%)".
+  - Battery adjustment −$413 to −$82 → −$443 to −$228.
+  - Afterwards the queue shows EV-2507 and EV-2506.
+- `docs/semifinal/DEMO_DAY_CHECKLIST.md`: T-60 steps, fallbacks A, B and C, and seven jury answers, each pointing at the file that proves it.
+- `scripts/make_samples.py` also writes three EV-2505 demo files in `data/seed/`: a VIN QR label, a charge screen and a health screen (84%, 16 Nov 2026, 48,820 mi). The original two samples are byte-identical.
+- I ran the in-browser OCR on both screens. The charge screen gave "We could not confirm this is battery health". The health screen filled 84, 16/11/2026 and 48,820.
+
+### Verification run (14 Dec 2026)
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python -m pytest apps/api/tests -q` (SQLite) | **138 passed** |
+| pytest on PostgreSQL | not run: no PostgreSQL on this laptop (team step below) |
+| `ruff check apps/api scripts` | pass |
+| `npm run typecheck` / `build` / `format:check` | pass / pass / pass |
+| `npm run test:e2e` (Chromium, includes the axe scans) | **12 passed, 1 skipped**. The skip is the photo OCR journey, which needs a local OCR provider, as before. |
+| `PLAYWRIGHT_BROWSER=webkit npm run test:e2e -- tests/mobile-browser.spec.ts` | **1 passed** |
+| `node --experimental-strip-types scripts/visual_pass.ts` | no layout problems, no broken images; no-AI checks pass |
+
+### Decisions
+
+- **Test count = 150.** That is 138 pytest plus 12 Playwright journeys that passed in Chromium. The skipped journey and the WebKit re-run of an existing journey are not counted.
+- **Demo images are demo data.** The original `sample-health.png` reads 28,500 mi, below EV-2505's 48,700, so I added EV-2505 versions instead of changing the samples the tests use. The VIN label is a QR code (the scanner reads QR, Code 39, Code 128, Data Matrix and PDF417). The demo VIN `DEMO0000SF0000005` is synthetic and not a valid VIN, and the scan says so.
+- **Hero figures removed.** Rule 1: the landing illustration's numbers did not come from code or data, so they became words.
+- **Screenshots are JPEG** (quality 80) to keep the repo at 10 MB for the set, not 20 MB.
+- **Charge-screen check is not in the e2e suite.** Tesseract.js downloads its engine from a CDN on first use, which a test should not depend on. The server-side rule it relies on is covered by `test_workflow.py` and `workflow.spec.ts`, and I ran the browser OCR by hand (above).
+- **One commit for the turn.** The five subtasks share `main.tsx`, `staff.tsx` and `style.css`.
+
+### Needs the team
+
+In this order:
+
+1. **Push.** `git push -u origin semifinal`. This needs `sneharc16` to have write access (Turn 1 step 1). Nothing from Turns 1 to 3 is on GitHub yet.
+2. **Preview check.** When Vercel builds the preview for `semifinal`, run:
+   `ADMIN_TOKEN=<value> .venv/bin/python scripts/smoke_deploy.py <preview URL> --write --reset`
+   If Deployment Protection blocks it, set `VERCEL_AUTOMATION_BYPASS_SECRET` (Vercel, Project Settings, Deployment Protection, Protection Bypass for Automation) in your shell and run it again. The preview shares the Neon database with production, so `--reset` resets production data too.
+3. **Merge to production.** Open a pull request from `semifinal` into `main` and merge it on GitHub (never push to `main` directly). Wait for the production deploy to finish, then run:
+   `ADMIN_TOKEN=<value> .venv/bin/python scripts/smoke_deploy.py https://volt-vault-tekion.vercel.app --write --reset`
+   Every row must pass. Check that `https://volt-vault-tekion.vercel.app/api/health` shows `"persistent": true` and the merged commit.
+4. **PostgreSQL tests.** Run pytest once against a PostgreSQL database (for example a Neon branch): `DATABASE_URL=<postgres URL> .venv/bin/python -m pytest apps/api/tests -q`.
+5. **Phone check.** On production, publish one report and scan its QR with a phone, and with a second phone if you have one (iPhone and Android).
+6. **Record fallback B.** Rehearse `docs/demo-script.md` on production and screen-record it (about four minutes). Keep the file on the demo laptop. Reset afterwards with `scripts/reset_remote.py`.
+7. **Demo morning.** Follow `docs/semifinal/DEMO_DAY_CHECKLIST.md` from T-60.
+
+### What's left
+
+- Everything under "Needs the team". No further code turn is planned before the demo.

@@ -8220,3 +8220,55 @@ a.tp-chip:focus-visible {
 .tp-shared-list .tp-status {
   margin: 0 8px 0 0;
 }
+
+/* Phones: the pack column is secondary in the vehicle tables. */
+@media (max-width: 560px) {
+  .tbl.hide-pack-sm th:nth-child(2),
+  .tbl.hide-pack-sm td:nth-child(2) {
+    display: none;
+  }
+}
+
+/* Capture pages pin a confirm bar above the bottom nav on phones: sit above it. */
+@media (max-width: 900px) {
+  .assistant-dock.in-app.on-capture {
+    bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Phones: vehicle, health and recommendation; the rest is on wider screens. */
+@media (max-width: 560px) {
+  .circ-table th:nth-child(n + 4),
+  .circ-table td:nth-child(n + 4) {
+    display: none;
+  }
+  .circ-table td,
+  .circ-table th {
+    white-space: normal;
+  }
+  .circ-table .badge {
+    white-space: normal;
+    text-align: left;
+  }
+}
+
+.dash-analytics.two {
+  grid-template-columns: 1fr 1fr;
+}
+@media (max-width: 560px) {
+  .dash-analytics.two {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Appraisal override fields sit outside a form: stack label over field at every width. */
+.card.appraisal > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+.card.appraisal > label > input,
+.card.appraisal > label > textarea {
+  width: 100%;
+}

@@ -109,7 +109,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Last full run (14 Dec 2026): 138 backend tests passed; 9 browser journeys passed and 1 was skipped (the photo OCR journey, which needs a local OCR provider).
+Last full run (14 Dec 2026, Turn 3): 138 backend tests passed; 12 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider); the mobile journey also passed in WebKit. The landing page counts 150 (138 + 12).
 
 Landing-page product screenshots come from the real app: `node --experimental-strip-types scripts/capture_screenshots.ts [vehicle-id]` starts the e2e server, captures the dashboard and a vehicle appraisal at 1440 px, and prints the pin positions for `PREVIEWS` in `main.tsx`.
 

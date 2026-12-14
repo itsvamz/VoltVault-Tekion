@@ -373,8 +373,10 @@ export function ForecastBacktest({
                 ))}
               </ul>
               <p className="muted">
-                Sudden jumps like these are what the evidence engine flags as
-                conflicting readings for review.
+                A reading above its range is often a sudden jump, which the
+                evidence engine flags as a conflicting reading for review. A
+                reading below it means the pack is losing capacity faster than
+                its history predicted.
               </p>
             </>
           )}
