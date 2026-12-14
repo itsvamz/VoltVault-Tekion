@@ -1,5 +1,5 @@
 {
- "as_of": "2026-12-14",
+ "as_of": "2026-12-15",
  "models": [
   {
    "id": "H",
@@ -675,6 +675,28 @@
    "selection": null,
    "note": "Not yet evaluated",
    "planned": "Hedonic trade-in value model (Turn 8) on Tekion trade-ins joined to measured health"
+  },
+  {
+   "id": "agent",
+   "name": "Appraisal agent",
+   "role": "Runs H, L and P, drafts the explanation and waits for a manager's approval before anything goes to Tekion",
+   "version": "appraisal-agent-v1",
+   "status": "in_use",
+   "method": "LangGraph state graph with a checkpoint in the app database and a human approval step; LangChain tools wrap the model functions; an LLM, when configured, drafts text only and every number must match a tool output",
+   "training": {
+    "datasets": [],
+    "note": "Not a model: it computes no numbers. Every number comes from H, L or P."
+   },
+   "domain": {
+    "note": "Any vehicle; the models it calls apply their own domain guards"
+   },
+   "baselines": null,
+   "report": null,
+   "held_out": null,
+   "cross_validation": null,
+   "selection": null,
+   "note": "Not a model, so there is nothing to evaluate. Graph paths and the number-match check are tested in apps/api/tests/test_agent.py",
+   "planned": "LangChain repair-order extraction (build order task 11)"
   }
  ]
 }

@@ -130,6 +130,20 @@ def migrate():
                 "INSERT INTO schema_migrations(version) SELECT 3 WHERE NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version=3)"
             )
         )
+        # Appraisal agent traces (Turn 5): one row per run and per graph step, dealer-scoped.
+        # LangGraph's own checkpoint tables are created by its saver (apps/api/app/agent/checkpoint.py).
+        c.execute(
+            text(
+                "CREATE TABLE IF NOT EXISTS agent_runs (id VARCHAR(100) PRIMARY KEY, dealer VARCHAR(40) NOT NULL, vehicle VARCHAR(100) NOT NULL, status VARCHAR(40) NOT NULL, created_at VARCHAR(40) NOT NULL, updated_at VARCHAR(40) NOT NULL, payload TEXT NOT NULL)"
+            )
+        )
+        c.execute(
+            text(
+                "CREATE TABLE IF NOT EXISTS agent_steps (id VARCHAR(140) PRIMARY KEY, run_id VARCHAR(100) NOT NULL, dealer VARCHAR(40) NOT NULL, seq INTEGER NOT NULL, node VARCHAR(40) NOT NULL, status VARCHAR(40) NOT NULL, started_at VARCHAR(40) NOT NULL, finished_at VARCHAR(40), payload TEXT NOT NULL)"
+            )
+        )
+        c.execute(text("CREATE INDEX IF NOT EXISTS agent_steps_run ON agent_steps (run_id, seq)"))
+        c.execute(text("CREATE INDEX IF NOT EXISTS agent_runs_dealer ON agent_runs (dealer, status)"))
 
 
 def put(s, kind, id, data, dealer="demo"):

@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 REPORTS = ROOT / "docs/ml/reports"
 HEALTH = ROOT / "apps/api/app/data/health_model.json"
 OUT = ROOT / "apps/api/app/data/model_registry.json"
+AGENT_VERSION = "appraisal-agent-v1"  # apps/api/app/agent/__init__.py VERSION; a test keeps them equal
 KEYS = ("mean_abs_error", "mean_abs_error_ci", "coverage", "coverage_ci", "mean_width", "mean_width_ci")
 
 
@@ -87,6 +88,15 @@ def main():
             "domain": {"note": "Any car with a known pack size; otherwise a flat dealer rate"},
             **not_evaluated,
             "planned": "Hedonic trade-in value model (Turn 8) on Tekion trade-ins joined to measured health",
+        },
+        {
+            "id": "agent", "name": "Appraisal agent", "role": "Runs H, L and P, drafts the explanation and waits for a manager's approval before anything goes to Tekion",
+            "version": AGENT_VERSION, "status": "in_use",
+            "method": "LangGraph state graph with a checkpoint in the app database and a human approval step; LangChain tools wrap the model functions; an LLM, when configured, drafts text only and every number must match a tool output",
+            "training": {"datasets": [], "note": "Not a model: it computes no numbers. Every number comes from H, L or P."},
+            "domain": {"note": "Any vehicle; the models it calls apply their own domain guards"},
+            **dict(not_evaluated, note="Not a model, so there is nothing to evaluate. Graph paths and the number-match check are tested in apps/api/tests/test_agent.py"),
+            "planned": "LangChain repair-order extraction (build order task 11)",
         },
     ]
     OUT.write_text(json.dumps({"as_of": date.today().isoformat(), "models": models}, indent=1) + "\n")

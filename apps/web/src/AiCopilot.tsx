@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { askAssistant } from "./Assistant";
 import type { PackPlan } from "./Circularity";
+import { AgentDrafts } from "./AgentAppraisal";
 
 type Api = <T = any>(path: string, body?: unknown) => Promise<T>;
 type Plan = {
@@ -255,6 +256,7 @@ export function AiCopilot({ api, role }: { api: Api; role: string }) {
             packs arrive.
           </p>
         </article>
+        {role === "manager" && <AgentDrafts api={api} />}
       </div>
 
       <footer className="ai-copilot-foot">

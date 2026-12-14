@@ -341,6 +341,7 @@ def test_reset_restores_clean_fleet_with_same_report_tokens(monkeypatch):
     seeded_tokens = _counts()[1]
     # Make the demo dirty: a new report and a photo.
     extra = c.post("/api/vehicles/1/reports", json={}).json()
+    agent_run = c.post("/api/vehicles/sf-01/agent-appraisals").json()["id"]
     c.post("/api/uploads", files={"file": ("x.png", png(color="black"), "image/png")})
     other_dealer = client("technician", dealer="other")
     other_upload = other_dealer.post(
@@ -355,6 +356,11 @@ def test_reset_restores_clean_fleet_with_same_report_tokens(monkeypatch):
     assert vehicles == DEMO_VEHICLES
     assert len(tokens) == 6 and set(tokens) <= set(seeded_tokens)
     assert extra["token"] not in tokens
+    from apps.api.app.agent import checkpoint, graph
+
+    assert graph.view("demo", agent_run) is None
+    with checkpoint.saver() as cp:
+        assert cp.get_tuple({"configurable": {"thread_id": agent_run}}) is None
     with Session(engine) as s:
         assert not all_records(s, "attachment_blob", "demo")
         # Only the audit entries written by seeding the six reports remain.

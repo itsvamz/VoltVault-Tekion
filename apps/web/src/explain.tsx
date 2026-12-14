@@ -48,6 +48,17 @@ export const EXPLAIN = {
     code: "ml/drift.py, scripts/ml/nightly.py",
     shown: "Sources",
   },
+  agent_appraisal: {
+    title: "AI appraisal",
+    means:
+      "One draft offer from the health model, the life forecast and the pricing rule, waiting for a manager's decision.",
+    how: "A LangGraph workflow: gather the record and readings, read any saved screen photo, call Model H, the life forecast and the pricing rule, draft the explanation, then pause. Approve writes the decision and the Tekion outbox entry. Edit or reject goes back to pricing with your reason. With no confirmed reading it adds a capture task instead.",
+    data: "This dealer's vehicle record, confirmed readings and pricing policy. A language model, if one is configured, sees only the tool outputs.",
+    accuracy:
+      "The agent computes no numbers. Every number in the explanation must match a tool output, or the fixed template is used. Model L and Model P are not shipped yet, so life and price come from the forecast and the pricing rule.",
+    code: "agent/graph.py, agent/tools.py, agent/explain.py",
+    shown: "Appraisal desk, dashboard",
+  },
   remaining_life: {
     title: "Projected usable life",
     means:
