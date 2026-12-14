@@ -19,7 +19,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from apps.api.app.main import app, _sign_session
-from apps.api.app.store import engine, all_records, get, normalize_database_url
+from apps.api.app.store import DEMO_VEHICLES, engine, all_records, get, normalize_database_url
 from apps.api.app.adapters.files import images
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -121,7 +121,7 @@ def test_simultaneous_cold_starts_seed_a_fresh_database_once():
         try:
             with check.connect() as c:
                 count = lambda sql: c.execute(text(sql)).scalar()  # noqa: E731
-                assert count("SELECT COUNT(*) FROM records WHERE kind='vehicle'") == 26
+                assert count("SELECT COUNT(*) FROM records WHERE kind='vehicle'") == DEMO_VEHICLES
                 assert count("SELECT COUNT(*) FROM records WHERE kind='report'") == 6
                 assert count("SELECT COUNT(*) FROM public_tokens") == 6
                 assert count("SELECT COUNT(*) FROM records WHERE kind='dealer'") == 1
@@ -262,6 +262,13 @@ def test_pdf_link_follows_vercel_forwarded_host(monkeypatch):
     assert PRODUCTION in _pdf_text(content).replace("\n", "")
 
 
+def test_product_name_is_voltvault_in_pdf_and_api(monkeypatch):
+    _, content = _pdf({}, monkeypatch)
+    text = _pdf_text(content)
+    assert "VoltVault · Tek-Qubit concept" in text and "Battery Timeline" not in text
+    assert app.title == "VoltVault"
+
+
 def test_preview_deployment_links_to_itself(monkeypatch):
     host = "volt-vault-tekion-git-semifinal-vamika-mendirattas-projects.vercel.app"
     token, content = _pdf({"x-forwarded-proto": "https", "x-forwarded-host": host}, monkeypatch)
@@ -342,10 +349,10 @@ def test_reset_restores_clean_fleet_with_same_report_tokens(monkeypatch):
 
     r = TestClient(app).post("/api/admin/reset-demo", headers={"X-Admin-Token": secret})
     assert r.status_code == 200
-    assert r.json()["vehicles"] == 26 and r.json()["reports"] == 6
+    assert r.json()["vehicles"] == DEMO_VEHICLES and r.json()["reports"] == 6
 
     vehicles, tokens, _ = _counts()
-    assert vehicles == 26
+    assert vehicles == DEMO_VEHICLES
     assert len(tokens) == 6 and set(tokens) <= set(seeded_tokens)
     assert extra["token"] not in tokens
     with Session(engine) as s:

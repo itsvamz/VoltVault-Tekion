@@ -1,3 +1,5 @@
+> **Historical record (Nov 2026).** Kept for history; it describes an earlier build, then called Battery Timeline. For the current product see [product-scope.md](product-scope.md) and [semifinal/PROGRESS.md](semifinal/PROGRESS.md).
+
 # Build checkpoint — Nov 16, 2026
 
 ## Overall

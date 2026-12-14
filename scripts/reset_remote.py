@@ -3,7 +3,7 @@
 Usage: ADMIN_TOKEN=... .venv/bin/python scripts/reset_remote.py https://volt-vault-tekion.vercel.app
 
 Deletes dealer `demo` records, report tokens and rate-limit rows, then reseeds the
-26 vehicles and six published reports. Seeded report links and QR codes keep working.
+whole demo fleet and the six published reports. Seeded report links and QR codes keep working.
 """
 
 import os

@@ -1,3 +1,5 @@
+> **Historical record (Nov 2026).** Kept for history; it describes an earlier build, then called Battery Timeline. For the current product see [product-scope.md](product-scope.md) and [semifinal/PROGRESS.md](semifinal/PROGRESS.md).
+
 # Battery Timeline — resumed build, approximately 99% complete
 
 Updated Nov 17, 2026. This is an engineering progress estimate, not a validation or certification score. The user lifted the earlier 95% stop after their usage reset. The core capture → Timeline → appraisal → buyer report workflow is implemented and persistent.
@@ -51,7 +53,7 @@ No paid API credentials are required for the implemented path. macOS OCR uses th
 
 See [acceptance follow-up](remaining-5-percent.md): actual-phone camera/keyboard, real screen-reader operation, second-machine setup and the optional Docker/Tesseract execution. Hyundai manufacturer clarification and broader OEM comparability remain honest unsupported areas, not silently filled with assumptions. The reviewed Ford/Chevrolet paths work. No Tekion/APC integration, production authentication or certification is claimed.
 
-The source checkpoint is prepared for the configured GitHub repository, `sneharc16/tekion`, on `main`. Runtime databases, uploaded attachments, environment secrets, installed dependencies and compiled local OCR binaries are excluded from Git. The full original master brief is in the user conversation, not a repository file.
+The source checkpoint is prepared for the team's GitHub repository on `main`. Runtime databases, uploaded attachments, environment secrets, installed dependencies and compiled local OCR binaries are excluded from Git. The full original master brief is in the user conversation, not a repository file.
 
 ## Final artifact pass
 

@@ -2,7 +2,7 @@
 
 Built for Tekion's Tek-Qubit hackathon, Theme 4 (Sustainability – Green Tech for Automotive Retail), problem statement **EV Trade-In Battery Health Estimator**: *a tool that estimates a trade-in EV's battery health and remaining life from available diagnostic and service history data, to support fairer trade-in valuation and resale pricing.* An independent concept: no Tekion endorsement or certification. It connects to a Tekion DMS through report exports today, and to Tekion's Automotive Partner Cloud once a dealer has partner credentials (APC requires approval; see `docs/integration-boundaries.md`).
 
-The working loop: service capture → pack-aware evidence history → health range and forecast → battery-aware offer → dealer-issued buyer report → next-life plan for the pack. All 26 vehicles are synthetic.
+The working loop: service capture → pack-aware evidence history → health range and forecast → battery-aware offer → dealer-issued buyer report → next-life plan for the pack. All 38 demo vehicles are synthetic.
 
 ## How the brief is answered
 
@@ -32,7 +32,7 @@ Limits: the cars are European and anonymised (no make or model), mostly under 8 
 
 Data: Zuvala, Bucsuhazy, Kadula & Dedek (2026), *State of Health of used EVs in Czechia, Slovakia and Poland: Aviloo test and BMS values*, Zenodo, [doi:10.5281/zenodo.22643868](https://doi.org/10.5281/zenodo.22643868), CC BY 4.0. The processed subset (age, odometer, both health values) is in `apps/api/app/data/used_ev_soh_cz_sk_pl.csv`.
 
-**On the demo fleet.** `GET /api/forecast/backtest` (shown on the Sources page) hides each pack's latest reading, refits on earlier readings only, and checks whether the hidden reading falls inside the 80% range. On the synthetic demo fleet: 85% coverage (target 80%), 1.5-point average error, and the misses are the seeded "conflicting reading" cases the evidence engine flags. This is a method check, not field validation.
+**On the demo fleet.** `GET /api/forecast/backtest` (shown on the Sources page) hides each pack's latest reading, refits on earlier readings only, and checks whether the hidden reading falls inside the 80% range. On the synthetic demo fleet (27 packs with three or more reading dates, run on 14 Dec 2026 with the demo clock at both 16 Nov and 17 Dec 2026): 85% coverage (target 80%) and a 1.9-point average error. The four misses are the three seeded "conflicting reading" cases the evidence engine flags and the heavy DC fast-charging Kia EV6, whose latest reading fell faster than its history predicted. This is a method check, not field validation.
 
 ## Market-calibrated pricing
 
@@ -70,7 +70,7 @@ npm ci
 
 Open **http://localhost:5173** and choose a seeded manager, technician or sales session. The backend validates the selected role. API documentation: http://localhost:8000/docs.
 
-SQLite records persist in `data/battery.db`. Uploaded photos are normalised to JPEG (at most 1600 px) and stored in the database, so they survive serverless deployments; files left in `data/uploads` by older versions are still served. Set `DATABASE_URL` for PostgreSQL; Vercel setup is in [docs/semifinal/DEPLOY.md](docs/semifinal/DEPLOY.md). Migrations preserve existing records. The 26-vehicle synthetic inventory is deterministic, with two additive warranty examples. No destructive reset occurs on startup.
+SQLite records persist in `data/battery.db`. Uploaded photos are normalised to JPEG (at most 1600 px) and stored in the database, so they survive serverless deployments; files left in `data/uploads` by older versions are still served. Set `DATABASE_URL` for PostgreSQL; Vercel setup is in [docs/semifinal/DEPLOY.md](docs/semifinal/DEPLOY.md). Migrations preserve existing records. The 38-vehicle synthetic inventory is deterministic: 24 base vehicles, two additive warranty examples and 12 additive semifinal examples (`store.SEMIFINAL_EXAMPLES`) that show every circularity route. No destructive reset occurs on startup.
 
 Configuration is read from environment variables. To load the shell-compatible example:
 
@@ -109,6 +109,10 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+Last full run (14 Dec 2026): 138 backend tests passed; 9 browser journeys passed and 1 was skipped (the photo OCR journey, which needs a local OCR provider).
+
+Landing-page product screenshots come from the real app: `node --experimental-strip-types scripts/capture_screenshots.ts [vehicle-id]` starts the e2e server, captures the dashboard and a vehicle appraisal at 1440 px, and prints the pin positions for `PREVIEWS` in `main.tsx`.
+
 Browser tests start their own backend and frontend on ports 8001/5175 with a disposable database. They do not mutate the working demo. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` only to use an existing Chromium binary. The OCR test requires one configured local OCR provider. Screenshots and a sample PDF are saved in `docs/`. The suite includes axe WCAG A/AA checks at desktop/mobile widths; automated scans do not establish full accessibility conformance. See `docs/accessibility-results.json` for violations and checks requiring manual inspection.
 
 On macOS, after browser tests:
@@ -125,7 +129,7 @@ Explicit development reset (stop the working backend first):
 .venv/bin/python -m scripts.reset --confirm-demo-reset
 ```
 
-This deletes demo records/tokens (including photos stored in the database) and reseeds 26 vehicles. Legacy files in `data/uploads` are kept.
+This deletes demo records/tokens (including photos stored in the database) and reseeds the 38 demo vehicles. Legacy files in `data/uploads` are kept.
 
 ## Public data and reports
 

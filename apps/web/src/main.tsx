@@ -21,7 +21,6 @@ import {
   BatteryCharging,
   Cpu,
   Plug,
-  LayoutList,
   Car,
   FileText,
   Settings,
@@ -37,10 +36,7 @@ import {
   Check,
   Upload,
   Copy,
-  Activity,
-  Zap,
   Camera,
-  Lock,
   Users,
   Wrench,
   Briefcase,
@@ -85,6 +81,7 @@ import "@fontsource/ibm-plex-sans/500.css";
 import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./style.css";
+import * as F from "./facts";
 import {
   GreenServer,
   PaperNote,
@@ -92,9 +89,6 @@ import {
   BatteryFlash,
   RouteIcon,
   PartsIcon,
-  PaperStack,
-  Sun,
-  SdgCircle,
   Leaf,
 } from "./brand";
 import { CorrectReading, SourcePanel } from "./EvidenceTools";
@@ -725,7 +719,6 @@ function Dashboard() {
   const healthy = items.filter(
     (v) => v.assessment.interval && v.assessment.interval[1] >= 85,
   ).length;
-  const noEvidence = items.filter((v) => !v.assessment.interval).length;
   const midpoints = items.flatMap((v) =>
     v.assessment.interval
       ? [Math.round((v.assessment.interval[0] + v.assessment.interval[1]) / 2)]
@@ -734,12 +727,9 @@ function Dashboard() {
   const avg = midpoints.length
     ? Math.round(midpoints.reduce((a, b) => a + b, 0) / midpoints.length)
     : 0;
-  const pct = (part: number, whole: number) =>
-    `${Math.round((part / Math.max(1, whole)) * 100)}%`;
   const publishedReports = reports.filter(
     (r) => r.status === "published",
   ).length;
-  const draftReports = reports.filter((r) => r.status === "draft").length;
 
   const HEALTH_COLORS = ["#0e7a55", "#7fb89d", "#c58a1c", "#b42318"];
   const healthBuckets = (() => {
@@ -3663,58 +3653,6 @@ function Sources() {
     </div>
   );
 }
-const PIPELINE = [
-  {
-    icon: Camera,
-    key: "Capture",
-    role: "Technician",
-    title: "Capture at the service lane",
-    body: "A technician records one battery-health reading on an open visit — typed, or pulled from a diagnostic photo by on-device OCR — and confirms it once.",
-  },
-  {
-    icon: TrendingUp,
-    key: "Timeline",
-    role: "Evidence",
-    title: "Build a sourced history",
-    body: "Every reading becomes a dated, sourced observation on the right battery pack. A deterministic engine turns it into an honest health interval — never a single made-up number.",
-  },
-  {
-    icon: Gauge,
-    key: "Appraisal",
-    role: "Manager",
-    title: "Turn evidence into an offer",
-    body: "A manager sees evidence quality, warranty headroom and a transparent price breakdown, then accepts or overrides — saved as an immutable, explainable decision.",
-  },
-  {
-    icon: QrCode,
-    key: "Report",
-    role: "Buyer",
-    title: "Hand the buyer the proof",
-    body: "Publish a privacy-safe report with a masked VIN, QR code and PDF. No internal pricing, no re-typing — the same evidence, carried all the way through.",
-  },
-];
-const FEATURES = [
-  {
-    icon: ShieldCheck,
-    title: "Evidence before interpretation",
-    body: "Observation, estimate and conditional scenario stay separately labeled. An honest “not enough evidence” beats a precise-looking guess.",
-  },
-  {
-    icon: Zap,
-    title: "Deterministic, inspectable engine",
-    body: "Health intervals, trends and warranty headroom are plain, versioned Python — no black-box model deciding what a battery is worth.",
-  },
-  {
-    icon: Activity,
-    title: "Pack-aware continuity",
-    body: "A replacement pack starts a fresh segment. Trends never draw a line straight through an installation event as if nothing changed.",
-  },
-  {
-    icon: Lock,
-    title: "Privacy-safe by construction",
-    body: "Buyer reports are an allow-listed snapshot — no customer data, no base price, no override reasons. Served from a dedicated public schema.",
-  },
-];
 const ROLES = [
   {
     role: "manager",
@@ -3753,44 +3691,6 @@ const ROLES = [
     ],
   },
 ];
-function Sparkline() {
-  const pts = [62, 70, 74, 78, 83, 86, 89, 91];
-  const w = 220,
-    h = 64;
-  const max = 100;
-  const d = pts
-    .map((v, i) => {
-      const x = (i / (pts.length - 1)) * w;
-      const y = h - (v / max) * h;
-      return `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
-  return (
-    <svg
-      className="spark"
-      viewBox={`0 0 ${w} ${h}`}
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#00a392" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#00a392" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={`${d} L${w},${h} L0,${h} Z`} fill="url(#sg)" />
-      <path d={d} fill="none" stroke="#00897b" strokeWidth="2.5" />
-      <circle
-        cx={w}
-        cy={h - (pts[pts.length - 1] / max) * h}
-        r="4"
-        fill="#fff"
-        stroke="#00897b"
-        strokeWidth="2.5"
-      />
-    </svg>
-  );
-}
 function HeroBattery() {
   const bars = [92, 88, 85, 79, 74];
   return (
@@ -3846,13 +3746,13 @@ const PREVIEWS = [
       {
         title: "Test these next",
         text: "Ranked by decision value",
-        at: [19.8, 33.2],
+        at: [19.8, 37.4],
       },
-      { title: "Circularity", text: "CO\u2082e kept in use", at: [46.4, 33.2] },
+      { title: "Circularity", text: "CO\u2082e kept in use", at: [46.4, 37.4] },
       {
         title: "Second-life supply",
         text: "MWh below 70%, by year",
-        at: [73, 33.2],
+        at: [73, 37.4],
       },
     ],
   },
@@ -3870,7 +3770,7 @@ const PREVIEWS = [
       {
         title: "Remaining life",
         text: "Years to 80% and 70%",
-        at: [19.7, 67.7],
+        at: [19.7, 67.9],
       },
       {
         title: "Offer",
@@ -3946,58 +3846,6 @@ function ProductPreview() {
         </ol>
       </div>
     </div>
-  );
-}
-function SDGWheel({ size = 80 }: { size?: number }) {
-  const goals = [
-    { n: 7, c: "#FCC30B", l: "Affordable Energy" },
-    { n: 9, c: "#F36D25", l: "Industry & Innovation" },
-    { n: 11, c: "#F99D26", l: "Sustainable Cities" },
-    { n: 12, c: "#CF8D2A", l: "Responsible Consumption" },
-    { n: 13, c: "#48773E", l: "Climate Action" },
-  ];
-  const r = size / 2 - 4;
-  const cx = size / 2,
-    cy = size / 2;
-  const slice = (2 * Math.PI) / goals.length;
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      className="sdg-wheel"
-      aria-label="UN SDG alignment"
-    >
-      {goals.map((g, i) => {
-        const a1 = i * slice - Math.PI / 2;
-        const a2 = (i + 1) * slice - Math.PI / 2;
-        const x1 = cx + r * Math.cos(a1),
-          y1 = cy + r * Math.sin(a1);
-        const x2 = cx + r * Math.cos(a2),
-          y2 = cy + r * Math.sin(a2);
-        return (
-          <path
-            key={g.n}
-            d={`M${cx},${cy} L${x1},${y1} A${r},${r} 0 0,1 ${x2},${y2} Z`}
-            fill={g.c}
-            opacity="0.85"
-          />
-        );
-      })}
-      <circle cx={cx} cy={cy} r={r * 0.45} fill="var(--forest)" />
-      <text
-        x={cx}
-        y={cy + 1}
-        textAnchor="middle"
-        dominantBaseline="middle"
-        fill="#fff"
-        fontSize="10"
-        fontWeight="700"
-        fontFamily="var(--font-mono)"
-      >
-        SDG
-      </text>
-    </svg>
   );
 }
 /** "Charged orbit": a tilted cell with energy orbiting it. `tile` puts it on ink for light
@@ -4126,6 +3974,17 @@ function VoltVaultLogo({
     </svg>
   );
 }
+const ACDC = [
+  {
+    label: "Mostly AC charging",
+    value: 100 - F.AC_LOSS_PER_YEAR * F.COMPARE_YEARS,
+  },
+  {
+    label: "Heavy DC fast charging",
+    value: 100 - F.DC_LOSS_PER_YEAR * F.COMPARE_YEARS,
+  },
+];
+
 function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
   const nav = useNavigate();
   const go = () => nav("/login");
@@ -4191,38 +4050,6 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
       title: "Green Delivery Route Optimizer",
       desc: "Optimize routing for loaner, shuttle and delivery vehicles, favoring EVs",
       ours: false,
-    },
-  ];
-  const SDGS = [
-    {
-      n: 7,
-      title: "Affordable & Clean Energy",
-      color: "#FCC30B",
-      desc: "Supporting EV adoption through transparent battery health data",
-    },
-    {
-      n: 9,
-      title: "Industry, Innovation & Infrastructure",
-      color: "#F36D25",
-      desc: "Deterministic assessment engine for automotive retail",
-    },
-    {
-      n: 11,
-      title: "Sustainable Cities & Communities",
-      color: "#F99D26",
-      desc: "Extending EV battery life reduces urban waste",
-    },
-    {
-      n: 12,
-      title: "Responsible Consumption & Production",
-      color: "#CF8D2A",
-      desc: "Evidence-based decisions reduce premature battery disposal",
-    },
-    {
-      n: 13,
-      title: "Climate Action",
-      color: "#48773E",
-      desc: "Keeping used EVs on the road lowers carbon footprint",
     },
   ];
   return (
@@ -4292,19 +4119,21 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
               <li>
                 <ShieldCheck size={16} aria-hidden="true" />
                 <span>
-                  Trained on <strong>2,742</strong> real EVs
+                  Trained on{" "}
+                  <strong>{F.MODEL_CARS.toLocaleString("en-US")}</strong> real
+                  EVs
                 </span>
               </li>
               <li>
                 <Plug size={16} aria-hidden="true" />
                 <span>
-                  <strong>Tekion</strong> DMS connected
+                  Works with <strong>Tekion</strong> DMS exports
                 </span>
               </li>
               <li>
                 <Check size={16} aria-hidden="true" />
                 <span>
-                  <strong>101</strong> tests passing
+                  <strong>{F.TESTS_PASSING}</strong> tests passing
                 </span>
               </li>
             </ul>
@@ -4323,12 +4152,9 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
           </div>
           <figure
             className="lp-batt-compare"
-            aria-label="The same EV after 5 years: 92.5% battery health with mostly AC charging, 85% with heavy DC fast charging"
+            aria-label={`The same EV after ${F.COMPARE_YEARS} years: ${ACDC[0].value}% battery health with mostly AC charging, ${ACDC[1].value}% with heavy DC fast charging`}
           >
-            {[
-              { label: "Mostly AC charging", value: 92.5 },
-              { label: "Heavy DC fast charging", value: 85 },
-            ].map((c) => (
+            {ACDC.map((c) => (
               <div className="lp-batt-row" key={c.label} aria-hidden="true">
                 <span>{c.label}</span>
                 <div className="lp-batt">
@@ -4337,7 +4163,9 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
                 <b>{c.value}%</b>
               </div>
             ))}
-            <figcaption>After 5 years, at Geotab's measured rates</figcaption>
+            <figcaption>
+              After {F.COMPARE_YEARS} years, at Geotab's measured rates
+            </figcaption>
           </figure>
           <div className="lp-problem-stats">
             <a
@@ -4346,8 +4174,16 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
               rel="noopener noreferrer"
             >
               <Banknote size={20} aria-hidden="true" />
-              <strong>$7,000+</strong>
-              <span>65 kWh pack at $108/kWh · BNEF</span>
+              <strong>
+                $
+                {(F.EXAMPLE_PACK_KWH * F.PACK_COST_PER_KWH).toLocaleString(
+                  "en-US",
+                )}
+              </strong>
+              <span>
+                {F.EXAMPLE_PACK_KWH} kWh pack at ${F.PACK_COST_PER_KWH}/kWh ·
+                BNEF
+              </span>
             </a>
             <a
               href="https://core.ac.uk/works/11117360"
@@ -4355,7 +4191,9 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
               rel="noopener noreferrer"
             >
               <Factory size={20} aria-hidden="true" />
-              <strong>61–106 kg</strong>
+              <strong>
+                {F.EMBODIED_KG_PER_KWH[0]}–{F.EMBODIED_KG_PER_KWH[1]} kg
+              </strong>
               <span>CO₂e to make each kWh · IVL</span>
             </a>
           </div>
@@ -4509,16 +4347,19 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
                 <div
                   className="lp-ring"
                   role="img"
-                  aria-label="81% of 549 held-out real used EVs fell inside the health model's 80% range; the target is 80%"
-                  style={{ "--p": 81 } as React.CSSProperties}
+                  aria-label={`${F.HELD_OUT_COVERAGE_PCT}% of ${F.HELD_OUT_CARS} held-out real used EVs fell inside the health model's ${F.RANGE_TARGET_PCT}% range; the target is ${F.RANGE_TARGET_PCT}%`}
+                  style={
+                    { "--p": F.HELD_OUT_COVERAGE_PCT } as React.CSSProperties
+                  }
                 >
-                  <span>81%</span>
+                  <span>{F.HELD_OUT_COVERAGE_PCT}%</span>
                 </div>
                 <div>
                   <strong>Hits its range on real cars</strong>
                   <p>
-                    549 real used EVs held out of training, scored against an
-                    independent battery test (target 80%).
+                    {F.HELD_OUT_CARS} real used EVs held out of training, scored
+                    against an independent battery test (target{" "}
+                    {F.RANGE_TARGET_PCT}%).
                   </p>
                 </div>
               </div>
@@ -4526,23 +4367,26 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
                 <div
                   className="lp-scale"
                   role="img"
-                  aria-label="Average miss of 1.7 points on a 0 to 100 health scale"
+                  aria-label={`Average miss of ${F.fmt1(F.ERROR_WITH_READING)} points on a 0 to 100 health scale`}
                 >
                   <i />
                   <b />
-                  <span>±1.7</span>
+                  <span>±{F.fmt1(F.ERROR_WITH_READING)}</span>
                 </div>
                 <div>
-                  <strong>Misses by 1.7 points</strong>
+                  <strong>
+                    Misses by {F.fmt1(F.ERROR_WITH_READING)} points
+                  </strong>
                   <p>
-                    Average error with the car's own reading, on held-out cars
-                    (2.2 from age and mileage alone).
+                    Average error with the car's own reading, on held-out cars (
+                    {F.fmt1(F.ERROR_NO_READING)} from age and mileage alone).
                   </p>
                 </div>
               </div>
               <div className="lp-proof-card wide">
                 <span className="lp-pass">
-                  <Check size={16} aria-hidden="true" /> 101 tests passing
+                  <Check size={16} aria-hidden="true" /> {F.TESTS_PASSING} tests
+                  passing
                 </span>
                 <ul className="lp-chips" aria-label="What the tests cover">
                   {[
@@ -4631,7 +4475,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
               img: "/img/ev-green-car.jpg",
               tag: "Battery health",
               title: "How fast EV batteries actually lose capacity",
-              desc: "22,700 EVs, 2.3% a year on average. Our forecast starts here.",
+              desc: `${F.GEOTAB_EVS} EVs, ${F.GEOTAB_LOSS_PER_YEAR}% a year on average. Our fallback for replaced packs or unknown mileage.`,
               url: "https://www.geotab.com/press-release/ev-battery-health-degradation-fast-charging-study/",
             },
             {
@@ -4645,7 +4489,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
               img: "/img/green-innovation.png",
               tag: "Circular economy",
               title: "A second life for retired EV batteries",
-              desc: "Packs retire at 70–80%, then serve storage.",
+              desc: `Packs retire at ${F.SECOND_LIFE_WINDOW[0]}–${F.SECOND_LIFE_WINDOW[1]}%, then serve storage.`,
               url: "https://www.nrel.gov/transportation/battery-second-use-analysis.html",
             },
           ].map((article) => (
@@ -4689,10 +4533,11 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
           </div>
           <p>
             Independent Tek-Qubit hackathon concept, not affiliated with or
-            endorsed by Tekion. The health model is trained on 2,742 real
-            used-EV battery tests (Zenodo, CC BY 4.0) and scored on cars it
-            never saw; the Geotab fleet study is the fallback. The Northline
-            Motors demo inventory is synthetic.
+            endorsed by Tekion. The health model is trained on{" "}
+            {F.MODEL_CARS.toLocaleString("en-US")} real used-EV battery tests
+            (Zenodo, CC BY 4.0) and scored on cars it never saw; the Geotab
+            fleet study is the fallback. The Northline Motors demo inventory is
+            synthetic.
           </p>
         </div>
       </footer>

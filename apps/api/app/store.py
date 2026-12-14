@@ -394,3 +394,182 @@ def seed_metadata():
                     )
                     put(s, "source", r["id"], source.model_dump())
         s.commit()
+
+
+# Semifinal demo vehicles: older and harder packs, so every route, the measure-next queue,
+# a borderline call and the second-life pipeline all show up. Readings are synthetic and
+# dated relative to today(); each row is (days ago, health %, source).
+DIAG, DASH, TEST = "OEM diagnostic tool", "OEM dashboard", "Independent test"
+SEMIFINAL_EXAMPLES = [
+    {
+        "id": "sf-01", "year": 2019, "make": "Nissan", "model": "Leaf", "trim": "SV",
+        "miles": 75200, "in_service": "2019-03-15", "base": 9800,
+        "scenario": "Worn pack, second life",
+        "readings": [(1060, 84.0, DIAG), (700, 80.0, DIAG), (330, 76.0, TEST), (20, 72.0, DIAG)],
+    },
+    {
+        "id": "sf-02", "year": 2019, "make": "Nissan", "model": "Leaf", "trim": "S",
+        "miles": 81900, "in_service": "2019-01-22", "base": 8900,
+        "scenario": "Worn pack, second life",
+        "readings": [(900, 81.0, DIAG), (520, 77.5, DIAG), (180, 74.0, DASH), (35, 72.5, TEST)],
+    },
+    {
+        "id": "sf-03", "year": 2020, "make": "Nissan", "model": "Leaf", "trim": "SV Plus",
+        "miles": 60400, "in_service": "2020-05-08", "base": 14600,
+        "scenario": "Retail with disclosure",
+        "readings": [(1000, 85.5, DIAG), (640, 84.0, DIAG), (300, 82.5, TEST), (15, 81.0, DIAG)],
+    },
+    {
+        "id": "sf-04", "year": 2019, "make": "Chevrolet", "model": "Bolt EV", "trim": "LT",
+        "miles": 55300, "in_service": "2019-06-10", "base": 13900,
+        "scenario": "Older Bolt, healthy",
+        "readings": [(800, 94.0, DIAG), (420, 93.0, DIAG), (40, 92.0, DIAG)],
+    },
+    {
+        "id": "sf-05", "year": 2020, "make": "Nissan", "model": "Leaf", "trim": "SV",
+        "miles": 48700, "in_service": "2020-02-14", "base": 11200,
+        "scenario": "Thin evidence, measure first",
+        "readings": [(420, 84.0, DASH)],
+    },
+    {
+        "id": "sf-06", "year": 2020, "make": "Nissan", "model": "Leaf", "trim": "SL Plus",
+        "miles": 52100, "in_service": "2020-09-01", "base": 15300,
+        "scenario": "Thin evidence, measure first",
+        "readings": [(380, 85.0, DASH)],
+    },
+    {
+        "id": "sf-07", "year": 2021, "make": "Chevrolet", "model": "Bolt EV", "trim": "LT",
+        "miles": 61800, "in_service": "2021-04-20", "base": 16900,
+        "scenario": "Thin evidence, measure first",
+        "readings": [(450, 86.0, DASH)],
+    },
+    {
+        "id": "sf-08", "year": 2021, "make": "Chevrolet", "model": "Bolt EV", "trim": "Premier",
+        "miles": 47600, "in_service": "2021-02-03", "base": 17800,
+        "scenario": "Borderline",
+        "readings": [(760, 82.5, DIAG), (510, 82.0, DIAG), (260, 81.5, DIAG), (30, 81.0, DIAG)],
+    },
+    {
+        "id": "sf-09", "year": 2022, "make": "Kia", "model": "EV6", "trim": "GT-Line",
+        "miles": 71400, "in_service": "2022-03-12", "base": 27400,
+        "scenario": "Heavy DC fast charging",
+        "readings": [(950, 95.0, DIAG), (620, 92.0, DIAG), (300, 89.0, TEST), (25, 86.0, DIAG)],
+    },
+    {
+        "id": "sf-10", "year": 2021, "make": "Chevrolet", "model": "Bolt EV", "trim": "LT",
+        "miles": 38900, "in_service": "2021-07-19", "base": 17200,
+        "scenario": "Intake baseline only",
+        "readings": [(12, 90.0, TEST)],
+        "intake": True,
+    },
+    {
+        "id": "sf-11", "year": 2021, "make": "Hyundai", "model": "Kona Electric", "trim": "SEL",
+        "miles": 42300, "in_service": "2021-05-27", "base": 18100,
+        "scenario": "Imported from Tekion, no reading",
+        "readings": [],
+        "tekion": True,
+    },
+    {
+        "id": "sf-12", "year": 2019, "make": "Nissan", "model": "Leaf", "trim": "SL Plus",
+        "miles": 88600, "in_service": "2019-05-30", "base": 11900,
+        "scenario": "Worn pack, second life",
+        "readings": [(980, 82.0, DIAG), (610, 78.5, DASH), (260, 75.5, DIAG), (10, 73.0, DIAG)],
+    },
+]
+# Every vehicle a fresh demo database holds: seed(), seed_warranty_examples(), and these.
+DEMO_VEHICLES = 24 + 2 + len(SEMIFINAL_EXAMPLES)
+
+
+def _semifinal_reading(v, j, days, value, source, intake):
+    rid = f"{v['id']}-{j}"
+    miles = round(v["miles"] - days * v["miles"] / max(1, (today() - date.fromisoformat(v["in_service"])).days))
+    return {
+        "id": rid,
+        "vehicle": v["id"],
+        "pack": "original",
+        "date": str(today() - timedelta(days=days)),
+        "value": value,
+        "raw_value": value,
+        "miles": miles,
+        "original_odometer": miles,
+        "unit": "mi",
+        "source": source,
+        "basis": "usable capacity",
+        "measurement": "health",
+        "method": "Measured usable energy" if intake else "BMS capacity estimate",
+        "reference_basis": "Original usable capacity",
+        "state": "confirmed",
+        "origin": "intake" if intake else "service",
+        "actor": "Demo technician",
+        "provenance": "Acquisition baseline test" if intake else "Demo fixture",
+        "created_at": now(),
+    }
+
+
+def seed_semifinal_examples():
+    """Additive demo examples (ids `sf-`); existing vehicle ids are never overwritten."""
+    if os.getenv("DEMO_MODE", "true") != "true":
+        return
+    with Session(engine) as s:
+        serialize_write(s, SEED_WAIT)
+        for n, spec in enumerate(SEMIFINAL_EXAMPLES):
+            id = spec["id"]
+            if get(s, "vehicle", id):
+                continue
+            tekion = spec.get("tekion", False)
+            intake = spec.get("intake", False)
+            v = {
+                "id": id,
+                "stock": f"EV-25{n + 1:02d}",
+                "vin": f"DEMO0000SF{n + 1:07d}",
+                "make": spec["make"],
+                "model": spec["model"],
+                "trim": spec["trim"],
+                "year": spec["year"],
+                "miles": spec["miles"],
+                "in_service": spec["in_service"],
+                "pack": "original",
+                "scenario": spec["scenario"],
+                "base": spec["base"],
+                "included": "unknown" if tekion else "no",
+                "revision": 1,
+                "provenance": "Tekion export" if tekion else "Demo fixture",
+            }
+            if tekion:
+                v["base_source"] = "Tekion export"
+            rs = [
+                _semifinal_reading(v, j, days, value, source, intake)
+                for j, (days, value, source) in enumerate(spec["readings"])
+            ]
+            if intake and rs:
+                r = rs[-1]
+                v["baseline"] = {
+                    "reading_id": r["id"],
+                    "date": r["date"],
+                    "value": r["value"],
+                    "source": r["source"],
+                    "method": r["method"],
+                    "reference_basis": r["reference_basis"],
+                    "attachment": None,
+                    "recorded_at": r["created_at"],
+                }
+            put(s, "vehicle", id, v)
+            put(
+                s,
+                "visit",
+                id,
+                {"id": id, "vehicle": id, "ro": "RO-DEMO-" + id.upper(), "state": "Inspection open"},
+            )
+            if intake:
+                visit = {
+                    "id": "intake-" + id,
+                    "vehicle": id,
+                    "ro": "INTAKE-" + v["stock"],
+                    "state": "Acquisition baseline recorded",
+                    "kind": "intake",
+                    "latest_reading": rs[-1]["id"],
+                }
+                put(s, "visit", visit["id"], visit)
+            for r in rs:
+                put(s, "reading", r["id"], r)
+        s.commit()

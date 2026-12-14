@@ -23,7 +23,7 @@ from .domain import assess, appraisal, remaining_life, POLICY
 from .pricing import battery_pricing
 from .forecast import fit, forecast
 from .warranty import coverage, RULES, US_STATES
-from .store import seed_warranty_examples, seed_metadata
+from .store import seed_warranty_examples, seed_semifinal_examples, seed_metadata
 from .store import serialize_write, consume_public_request
 from sqlalchemy.exc import OperationalError
 from .security import staff_summary
@@ -37,8 +37,9 @@ from sqlalchemy import text
 migrate()
 seed()
 seed_warranty_examples()
+seed_semifinal_examples()
 seed_metadata()
-app = FastAPI(title="Battery Timeline", version="0.1.0")
+app = FastAPI(title="VoltVault", version="0.1.0")
 
 PRODUCTION_URL = "https://volt-vault-tekion.vercel.app"
 _allowed_origins = [
@@ -850,6 +851,63 @@ def public(token: str, request: Request, response: Response, s=Depends(db)):
     return dict(r["payload"], status=r["status"], integrity=r["integrity"])
 
 
+HIGHLIGHT_ROUTES = ("second_life", "disclose", "keep")
+
+
+@app.get("/api/public/demo-highlights")
+def demo_highlights(request: Request, response: Response, s=Depends(db)):
+    """Live figures for the landing page, from the demo dealer's fleet plan.
+
+    Allow-listed: route counts, up to three example packs (year, make, model, route and
+    whole-percent route chances), the measure-next count and the embodied CO2e range.
+    No VIN, stock number, price or internal id.
+    """
+    import time
+
+    if os.getenv("DEMO_MODE", "true") != "true":
+        fail("not_found", "Not found", 404)
+    key = hashlib.sha256(request.client.host.encode()).hexdigest()
+    if consume_public_request(key, int(time.time()) // 60) > 90:
+        fail("rate_limit", "Try again shortly", 429)
+    from . import circularity
+
+    plan = _fleet_plan({"role": "manager", "dealer": "demo"}, s)
+    examples = []
+    for route in HIGHLIGHT_ROUTES:
+        pick = next(
+            (
+                i
+                for i in plan["items"]
+                if i["status"] == "confident" and i["route"] == route
+            ),
+            None,
+        )
+        if pick:
+            examples.append(
+                {
+                    "year": pick["year"],
+                    "make": pick["make"],
+                    "model": pick["model"],
+                    "route": route,
+                    "label": circularity.ROUTES[route],
+                    "probabilities": {
+                        k: round(v * 100) for k, v in pick["probabilities"].items()
+                    },
+                }
+            )
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Cache-Control"] = "no-store"
+    return {
+        "as_of": plan["as_of"],
+        "packs": plan["packs"],
+        "horizon_years": plan["horizon_years"],
+        "counts": plan["counts"],
+        "examples": examples,
+        "measure_next": len(plan["measure_next"]),
+        "embodied_t_co2e_in_use": plan["embodied_t_co2e_in_use"],
+    }
+
+
 def public_base_url(request: Request):
     """Base URL printed in QR codes and PDFs, resolved per request (never stored).
 
@@ -1251,11 +1309,8 @@ def exclude_reading(id: str, b: EvidenceReview, a=Depends(actor), s=Depends(db))
 
 
 @app.post("/api/session/logout")
-def logout(response: Response, request: Request, a=Depends(actor), s=Depends(db)):
-    s.execute(
-        text("DELETE FROM records WHERE kind='session' AND id=:id"),
-        {"id": request.cookies.get("bt_session")},
-    )
+def logout(response: Response, a=Depends(actor)):
+    # Sessions are signed cookies, not stored rows: signing out clears the cookie.
     response.delete_cookie("bt_session")
     return {"status": "signed out"}
 
@@ -1554,6 +1609,7 @@ def reseed_demo():
         c.execute(text("DELETE FROM rate_limits"))
     seed()
     seed_warranty_examples()
+    seed_semifinal_examples()
     seed_metadata()
     _seed_reports()
 

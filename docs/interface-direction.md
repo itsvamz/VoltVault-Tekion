@@ -1,3 +1,5 @@
+> **Historical record (Nov 2026).** Kept for history; it describes an earlier build, then called Battery Timeline. For the current product see [product-scope.md](product-scope.md) and [semifinal/PROGRESS.md](semifinal/PROGRESS.md).
+
 # Interface direction
 
 Updated Nov 17, 2026 from the user's three supplied screenshots. These references supersede the earlier charcoal-sidebar direction for the frontend.

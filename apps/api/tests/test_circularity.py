@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from apps.api.app import circularity
 from apps.api.app.main import app
+from apps.api.app.store import DEMO_VEHICLES
 
 TODAY = date(2026, 11, 16)
 
@@ -61,8 +62,8 @@ def test_fleet_endpoint_ranks_measure_next_and_projects_the_pipeline():
     c = TestClient(app)
     c.post("/api/session", json={"role": "manager"})
     r = c.get("/api/circularity").json()
-    assert r["packs"] == len(r["items"]) == 26
-    assert sum(r["counts"].values()) == 26
+    assert r["packs"] == len(r["items"]) == DEMO_VEHICLES
+    assert sum(r["counts"].values()) == DEMO_VEHICLES
     voi = {i["id"]: i["value_of_reading"] for i in r["items"]}
     queue = r["measure_next"]
     # Ranked by value of a reading; an empty queue must mean every route is already settled.
