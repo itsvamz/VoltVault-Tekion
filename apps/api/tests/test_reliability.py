@@ -8,7 +8,7 @@ import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from apps.api.app.main import app, _sign_session
-from apps.api.app.store import engine, get, put, all_records
+from apps.api.app.store import engine, all_records
 from apps.api.app.warranty import coverage
 from apps.api.app.adapters import public_data
 

@@ -111,7 +111,8 @@ export function smallTalk(text: string): string | null {
   const t = text.trim();
   if (GREETING.test(t))
     return "Hi! I'm the VoltVault assistant. VoltVault helps EV dealerships check a used battery's health and turn that into a fair trade-in decision. Ask me how readings, the battery forecast, warranty or buyer reports work, or tap a suggestion below.";
-  if (THANKS.test(t)) return "You're welcome! Anything else you'd like to know?";
+  if (THANKS.test(t))
+    return "You're welcome! Anything else you'd like to know?";
   return null;
 }
 

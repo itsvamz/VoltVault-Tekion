@@ -208,8 +208,16 @@ export function PolicyEditor({ policy, api }: { policy: Policy; api: Call }) {
         {(
           [
             ["reference_health", "Reference health (%)", 100],
-            ["pack_cost_per_kwh", "Pack cost (USD per kWh; 0 uses the flat rate)", 2000],
-            ["dollars_per_point", "Flat USD per point (pack size unknown)", 10000],
+            [
+              "pack_cost_per_kwh",
+              "Pack cost (USD per kWh; 0 uses the flat rate)",
+              2000,
+            ],
+            [
+              "dollars_per_point",
+              "Flat USD per point (pack size unknown)",
+              10000,
+            ],
             ["cap", "Maximum adjustment (USD)", 50000],
             ["reserve", "Limited-evidence reserve (USD)", 50000],
           ] as const
