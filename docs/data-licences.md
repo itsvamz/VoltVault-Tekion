@@ -1,6 +1,6 @@
 # Data licences
 
-Every dataset named in `docs/TECH_PLAN.md`, checked at its source on 14 Dec 2026 (TECH_PLAN rule 3).
+Every dataset named in `docs/TECH_PLAN.md`, checked at its source on 14 Dec 2026 (TECH_PLAN rule 3). `bev-commercial-fleets` was re-checked on 15 Dec 2026.
 
 **Allowed use** has four values:
 - `train`: may train a shipped model.
@@ -15,7 +15,7 @@ A training script lists the IDs it reads in a `DATASETS` constant. `apps/api/tes
 | `zenodo-22643868` | Used-EV state-of-health tests, Czechia, Slovakia and Poland (Zuvala, Bucsuhazy, Kadula & Dedek, 2026). One file, `Data SO BEV,PHEV.xlsx` | https://doi.org/10.5281/zenodo.22643868 | Creative Commons Attribution 4.0 International (CC BY 4.0) | `train` | Yes. An Aviloo diagnostic test, independent of the car's BMS. It is not a lab teardown, so its own error is a floor on provable accuracy. |
 | `tekion-service-tests` | Tekion service capacity tests (US, VIN-linked) | https://tekion.com/products/apc | Dealer data agreement (not signed yet) | `agreement` | Yes, when a diagnostic tool is used |
 | `tekion-trade-ins` | Tekion trade-in and deal records (ACV, wholesale, retail, reconditioning) | https://tekion.com/products/apc | Dealer data agreement (not signed yet) | `agreement` | Not applicable (price labels) |
-| `bev-commercial-fleets` | BEVs in commercial fleets, 9 vehicles, about 3 years (Journal of Energy Storage) | https://www.sciencedirect.com/science/article/pii/S2352152X24006145 | Not verified: the publisher page refuses automated access | `not-cleared` | Yes, according to TECH_PLAN. Confirm with the paper. |
+| `bev-commercial-fleets` | Dataset to "Battery Electric Vehicles in Commercial Fleets: Use profiles, battery aging, and open-access data" (Rücker, Figgener, Schoeneberger & Sauer, RWTH Aachen, 2024), record RWTH-2024-01907, DOI 10.18154/RWTH-2024-01907. One file, `Electric_Vehicle_and_Battery_Data.zip`. 9 vehicles in a care-service fleet, field test 2014 to 2016 | https://publications.rwth-aachen.de/record/979878/ | Creative Commons Attribution CC BY 4.0. Open access. Checked 15 Dec 2026 in the repository's OAI-PMH record (marcxml and oai_dc); the HTML page shows a bot check to scripts. | `train` | Yes. Periodic capacity tests on a chassis dynamometer, independent of the car's BMS. The record reports 3.1% to 13% capacity fade over three years. |
 | `tumftm-uds` | TUMFTM electric-vehicle UDS dataset, 7 cars (VW ID.3, CUPRA Born), 72,000+ km | https://github.com/tumftm/electric-vehicle-uds-dataset | CC BY-NC 4.0 ("Creative Commons Attribution - NonCommercial 4.0 International") | `benchmark-only` | No. UDS logs (charge level, voltage, temperature); no SOH values and no capacity tests. |
 | `ieee-300-vehicles` | Real-world battery dataset, 300 mass-produced vehicles, 104,621 charge cycles (DOI 10.21227/jyrv-2179) | https://ieee-dataport.org/documents/real-world-battery-dataset-comprising-operational-data-battery-packs-300-mass-produced | Creative Commons Attribution (links to CC BY 4.0). Download needs an IEEE DataPort subscription. | `not-cleared` | No lab reference tests are described. SOH per cycle; its source is not stated on the page. Ageing-rate spread only. |
 | `changan-natcomms` | Changan production-EV field data (Nature Communications, 2025) | https://www.nature.com/articles/s41467-025-56485-7 | Not verified: the publisher page redirects automated access to a login | `not-cleared` | Unknown until the data statement is read |
@@ -38,7 +38,8 @@ These are published figures, not training data. They appear in the app with thei
 
 ## Open checks (Needs the team)
 
-- `bev-commercial-fleets`, `changan-natcomms`: open the article in a browser and record the data availability statement and data licence.
+- `changan-natcomms`: open the article in a browser and record the data availability statement and data licence.
+- `bev-commercial-fleets`: cleared to train on 15 Dec 2026 (CC BY 4.0). Cite the RWTH record and keep the attribution in any model card that uses it.
 - `osti-1876633`: confirm the terms of use with OSTI or INL before any use. It is the largest public set of repeat lab capacity tests on road EVs found so far, so it matters for Model L (Turn 7).
 - `evbattery`: find the dataset's own licence. It stays benchmark-only either way.
 - `batterylife`, `pbt`: research track only; check each source dataset's terms before any use.
