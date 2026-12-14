@@ -10,9 +10,17 @@ import {
   Hourglass,
   Layers,
 } from "lucide-react";
+import { GEOTAB_EVS, MODEL_CARS } from "./facts";
 
 type Ref = { label: string; url: string };
-type Row = { what: string; tech: string; stack: Ref[]; data: Ref[] };
+type Status = "shipped" | "roadmap";
+type Row = {
+  what: string;
+  tech: string;
+  status: Status;
+  stack: Ref[];
+  data: Ref[];
+};
 type Pillar = {
   id: string;
   icon: typeof BatteryCharging;
@@ -67,10 +75,16 @@ const L = {
     url: "https://github.com/microsoft/onnxruntime",
   },
   fastapi: { label: "FastAPI", url: "https://github.com/fastapi/fastapi" },
+  transformers: {
+    label: "Transformers.js (MiniLM, Whisper tiny)",
+    url: "https://github.com/huggingface/transformers.js",
+  },
+  zxing: { label: "ZXing", url: "https://github.com/zxing-js/library" },
+  py: { label: "Pure Python, in this repo", url: "" },
 };
 const D = {
   zenodo: {
-    label: "Used-EV SoH tests, 2,742 cars",
+    label: `Used-EV SoH tests, ${MODEL_CARS.toLocaleString("en-US")} cars`,
     url: "https://doi.org/10.5281/zenodo.22643868",
   },
   matr: { label: "MIT/Stanford/Toyota cells", url: "https://data.matr.io/1/" },
@@ -88,7 +102,7 @@ const D = {
     url: "https://github.com/Ruifeng-Tan/BatteryLife",
   },
   geotab: {
-    label: "Geotab, 22,700 EVs",
+    label: `Geotab, ${GEOTAB_EVS} EVs`,
     url: "https://www.geotab.com/press-release/ev-battery-health-degradation-fast-charging-study/",
   },
   epa: {
@@ -101,7 +115,8 @@ const D = {
   },
   vpic: { label: "NHTSA vPIC", url: "https://vpic.nhtsa.dot.gov/api/" },
   tekionService: { label: "Tekion service readings", url: "" },
-  tekionDeals: { label: "Tekion closed deals", url: "" },
+  tekionDeals: { label: "Tekion closed deals (CSV export)", url: "" },
+  dealerReadings: { label: "Dealer's confirmed readings", url: "" },
   telemetry: { label: "Charging telemetry", url: "" },
 };
 
@@ -112,43 +127,61 @@ const PILLARS: Pillar[] = [
     name: "Battery health",
     output: "Health %, with an 80% range",
     flow: {
-      data: ["Age, mileage, pack size", "BMS reading", "Charging telemetry"],
+      data: ["Age, mileage, pack size", "BMS reading", "Confirmed readings"],
       model: [
-        "Quantile gradient boosting",
-        "Hierarchical Bayes",
-        "Learned Kalman correction",
-        "Physics-informed net",
+        "Linear model + Mondrian conformal",
+        "Learned BMS correction",
+        "Closed-form Bayesian update",
       ],
-      output: ["Health today", "80% range", "Per-model accuracy"],
+      output: ["Health today", "80% range", "Per-number accuracy"],
     },
     rows: [
       {
         what: "Health without a reading",
-        tech: "Quantile gradient boosting with conformal ranges",
+        tech: "Linear model on age, mileage and pack size, with Mondrian conformal 80% ranges per age group",
+        status: "shipped",
+        stack: [L.py],
+        data: [D.zenodo],
+      },
+      {
+        what: "Correcting the car's BMS",
+        tech: "Learned bias and noise of the dashboard reading, fitted with the Optimized Kalman Filter objective",
+        status: "shipped",
+        stack: [L.py],
+        data: [D.zenodo],
+      },
+      {
+        what: "Health from this pack's history",
+        tech: "Closed-form Bayesian line fit: the health model is the prior, each confirmed reading updates it; Geotab fleet average as fallback",
+        status: "shipped",
+        stack: [L.py],
+        data: [D.zenodo, D.geotab, D.dealerReadings],
+      },
+      {
+        what: "Health without a reading, nonlinear",
+        tech: "Quantile gradient boosting with conformal ranges. Benchmarked; ships only if it clearly beats the linear model",
+        status: "roadmap",
         stack: [L.lightgbm, L.mapie],
         data: [D.zenodo],
       },
       {
         what: "Per-model health",
         tech: "Hierarchical Bayesian model: model, make, fleet",
+        status: "roadmap",
         stack: [L.pymc],
         data: [D.zenodo, D.tekionService],
       },
       {
-        what: "Correcting the car's BMS",
-        tech: "Learned bias and noise (Optimized Kalman Filter)",
-        stack: [L.okf],
-        data: [D.zenodo],
-      },
-      {
         what: "Health from everyday charging",
         tech: "Incremental capacity analysis + physics-informed neural net",
+        status: "roadmap",
         stack: [L.pinn, L.pybamm],
         data: [D.matr, D.calce, D.oxford],
       },
       {
         what: "Live vehicle data",
         tech: "Connected-car telemetry",
+        status: "roadmap",
         stack: [L.smartcar, L.enode],
         data: [D.telemetry],
       },
@@ -160,45 +193,63 @@ const PILLARS: Pillar[] = [
     name: "Remaining life",
     output: "Years and miles to 80% and 70%",
     flow: {
-      data: ["Repeat readings", "Usage patterns", "Lab cycling data"],
+      data: ["Repeat readings", "Health model prior", "Pack size"],
       model: [
-        "Learned Kalman tracker",
-        "Battery foundation model",
-        "Usage-rate model",
-        "Bayesian routing",
+        "Bayesian forecast",
+        "Route probabilities",
+        "Value-of-information planner",
       ],
       output: ["Years to 80% / 70%", "Miles left", "Retail or second life"],
     },
     rows: [
       {
-        what: "Health and ageing rate, per car",
+        what: "Years and miles to 80% and 70%",
+        tech: "Threshold crossings of the Bayesian forecast, with an 80% range; miles from observed annual driving",
+        status: "shipped",
+        stack: [L.py],
+        data: [D.zenodo, D.dealerReadings],
+      },
+      {
+        what: "Retail, disclosure or second life",
+        tech: "Route probabilities over the next 3 years from the forecast posterior",
+        status: "shipped",
+        stack: [L.py],
+        data: [D.dealerReadings],
+      },
+      {
+        what: "Which battery to test next",
+        tech: "Value-of-information planner: how much one more reading firms up the route",
+        status: "shipped",
+        stack: [L.py],
+        data: [D.dealerReadings],
+      },
+      {
+        what: "Health and ageing rate, tracked over time",
         tech: "Kalman filter with learned noise",
+        status: "roadmap",
         stack: [L.okf],
         data: [D.tekionService],
       },
       {
         what: "Curve shape with the knee",
         tech: "Battery foundation model, fine-tuned",
+        status: "roadmap",
         stack: [L.pbt, L.batterylife],
         data: [D.batterylife, D.matr],
       },
       {
         what: "Remaining useful life benchmarks",
         tech: "Remaining-life models and baselines",
+        status: "roadmap",
         stack: [L.batteryml],
         data: [D.nasa, D.calce],
       },
       {
         what: "Ageing from how it's driven",
         tech: "Gradient boosting on fast-charging share, climate, miles a year",
+        status: "roadmap",
         stack: [L.lightgbm],
         data: [D.telemetry, D.geotab],
-      },
-      {
-        what: "Retail, second life or recycle",
-        tech: "Bayesian decision model + value of information",
-        stack: [L.pymc],
-        data: [D.tekionService],
       },
     ],
   },
@@ -208,48 +259,89 @@ const PILLARS: Pillar[] = [
     name: "Fair trade-in price",
     output: "Battery-adjusted offer",
     flow: {
-      data: ["Dealer sales and auctions", "Pack size", "Pack cost"],
+      data: ["Dealer EV sales", "Pack size", "Pack cost"],
       model: [
-        "Hedonic price regression",
         "Pack value",
-        "Conformal risk discount",
+        "OLS sales calibration",
+        "This pack vs a typical one",
       ],
-      output: ["Value per health point", "Offer range", "Buyer certificate"],
+      output: ["Value per health point", "Offer range", "Buyer report"],
     },
     rows: [
       {
-        what: "Value of one health point",
-        tech: "Hedonic regression: price on age, mileage, model, health",
-        stack: [L.lightgbm, L.statsmodels],
-        data: [D.tekionDeals],
+        what: "Battery adjustment",
+        tech: "(Forecast health in 3 years minus a typical car of the same age and mileage) x value of one point, capped by policy",
+        status: "shipped",
+        stack: [L.py],
+        data: [D.zenodo],
       },
       {
         what: "Pack value",
         tech: "Pack kWh x $/kWh",
+        status: "shipped",
         stack: [],
         data: [D.epa, D.bnef],
       },
       {
-        what: "Risk-adjusted offer",
-        tech: "Expected value minus an uncertainty discount",
-        stack: [L.mapie],
-        data: [D.zenodo],
+        what: "Value of one health point, from sales",
+        tech: "OLS on the dealer's own EV sales; used only when its 80% range excludes zero",
+        status: "shipped",
+        stack: [L.py],
+        data: [D.tekionDeals],
       },
       {
         what: "Vehicle identity and recalls",
         tech: "VIN decode",
+        status: "shipped",
         stack: [],
         data: [D.vpic],
+      },
+      {
+        what: "Value of one health point, across the market",
+        tech: "Hedonic regression: price on age, mileage, model, health",
+        status: "roadmap",
+        stack: [L.lightgbm, L.statsmodels],
+        data: [D.tekionDeals],
+      },
+      {
+        what: "Risk-adjusted offer",
+        tech: "Expected value minus a conformal uncertainty discount",
+        status: "roadmap",
+        stack: [L.mapie],
+        data: [D.zenodo],
       },
     ],
   },
 ];
 
-const SHARED: { what: string; stack: Ref[] }[] = [
-  { what: "Appraisal agent, person approves", stack: [L.langgraph] },
-  { what: "Reads diagnostic screens", stack: [L.ollama, L.tesseract] },
-  { what: "Serves the models", stack: [L.fastapi, L.onnx] },
+const SHARED: { what: string; status: Status; stack: Ref[] }[] = [
+  {
+    what: "Reads diagnostic screens and VIN barcodes",
+    status: "shipped",
+    stack: [L.tesseract, L.zxing, L.ollama],
+  },
+  {
+    what: "Help search and voice, in the browser",
+    status: "shipped",
+    stack: [L.transformers],
+  },
+  { what: "Serves the models", status: "shipped", stack: [L.fastapi] },
+  {
+    what: "Appraisal agent, person approves",
+    status: "roadmap",
+    stack: [L.langgraph],
+  },
+  { what: "Model serving at scale", status: "roadmap", stack: [L.onnx] },
 ];
+
+const STATUS_LABEL: Record<Status, string> = {
+  shipped: "Shipped",
+  roadmap: "Roadmap",
+};
+
+function StatusChip({ status }: { status: Status }) {
+  return <span className={`tp-status ${status}`}>{STATUS_LABEL[status]}</span>;
+}
 
 const LOOP = [
   "Service reading",
@@ -451,6 +543,10 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
         >
           <h2 className="sr-only">{p.name}</h2>
           <Flow p={p} />
+          <p className="tp-status-legend">
+            <StatusChip status="shipped" /> runs in the app today.{" "}
+            <StatusChip status="roadmap" /> is planned, not built.
+          </p>
           <div className="tp-rows">
             <div className="tp-row tp-row-head" aria-hidden="true">
               <span>What</span>
@@ -458,8 +554,9 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
               <span>Trained on</span>
             </div>
             {p.rows.map((r) => (
-              <div className="tp-row" key={r.what}>
+              <div className={`tp-row ${r.status}`} key={r.what}>
                 <div>
+                  <StatusChip status={r.status} />
                   <h3>{r.what}</h3>
                   <p>{r.tech}</p>
                 </div>
@@ -469,7 +566,7 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
                       <Chip key={s.label} r={s} kind="stack" />
                     ))
                   ) : (
-                    <span className="tp-none">Rule-based</span>
+                    <span className="tp-none">Formula</span>
                   )}
                 </div>
                 <div className="tp-chips" aria-label="Trained on">
@@ -491,7 +588,9 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
               <ul className="tp-shared-list">
                 {SHARED.map((s) => (
                   <li key={s.what}>
-                    <span>{s.what}</span>
+                    <span>
+                      <StatusChip status={s.status} /> {s.what}
+                    </span>
                     <div className="tp-chips">
                       {s.stack.map((x) => (
                         <Chip key={x.label} r={x} kind="stack" />

@@ -54,8 +54,8 @@ export const HELP: HelpEntry[] = [
     a: "The health range comes from confirmed readings only. Same-day readings count once, sources have different error allowances, and readings that disagree or jump without explanation widen the range and raise a warning for review.",
   },
   {
-    q: "What is the Bayesian forecast? fleet prior degradation prediction",
-    a: "The forecast starts from a published fleet average (Geotab study of 22,700+ EVs: about 2.3% capacity loss per year) and updates it with this pack's confirmed readings. With no readings you get the fleet estimate for a pack of that age; each reading pulls it toward the vehicle's own history. Ranges are 80% intervals. It is a statistical estimate, not an OEM determination.",
+    q: "What is the Bayesian forecast? fleet prior degradation prediction health model",
+    a: "The forecast starts from VoltVault's health model, trained on real used EVs with independent battery tests, which gives each car an expected health line from its age, mileage and pack size. Each confirmed reading updates that line toward the pack's own history. Dashboard (BMS) readings are corrected for the bias and noise the model learned from real cars. For a replaced pack or unknown mileage, the forecast falls back to the Geotab fleet average (about 2.3% a year). Ranges are 80% ranges. It is a statistical estimate, not an OEM determination.",
   },
   {
     q: "How long will the battery last? remaining usable life 80% 70%",
@@ -74,8 +74,8 @@ export const HELP: HelpEntry[] = [
     a: "Open the reading and choose 'Correct this reading' to supersede it with the right value, or exclude it from the assessment with a reason. The original stays in the audit history.",
   },
   {
-    q: "How is the appraisal or trade-in offer calculated?",
-    a: "The appraisal applies the dealer pricing policy to the health range: a base value with an adjustment and reserve. The figures are illustrative dealer assumptions, not market-calibrated prices, and a manager records the final decision with a reason when review is needed.",
+    q: "How is the appraisal or trade-in offer calculated? battery adjustment price",
+    a: "The battery adjustment is (this pack's forecast health in 3 years minus a typical car of the same age and mileage) times the value of one point of health. One point is worth 1% of the pack's cost (nominal kWh times the dealer's $/kWh), or the dealer's calibrated rate once its own EV sales support one. The dealer policy caps the adjustment. A manager records the final decision, with a reason when review is needed.",
   },
   {
     q: "How do I share a buyer report? QR code PDF link",
@@ -92,6 +92,21 @@ export const HELP: HelpEntry[] = [
   {
     q: "Which AI models does VoltVault use? privacy open source",
     a: "Open-source models: Tesseract.js (OCR), ZXing (VIN barcodes), Whisper tiny (voice) and MiniLM (help search) run in your browser. When configured, an open model such as Qwen via Ollama reads photos and answers chat. AI never sets a number by itself: people confirm readings, and chat only explains figures the app already computed.",
+  },
+  {
+    q: "How does VoltVault connect to Tekion? DMS integration export APC outbox",
+    a: "Today it works with Tekion DMS exports: import an inventory or closed-deals CSV, and new VINs become vehicles with an open inspection. Battery appraisals go to an outbox as a versioned JSON payload ready to attach to the deal. Sending them straight to Tekion's Automotive Partner Cloud (APC) needs partner approval and credentials, which this demo does not have. VoltVault is not affiliated with or endorsed by Tekion.",
+    also: ["Is this connected to Tekion?", "Does it work with my DMS?"],
+  },
+  {
+    q: "Which battery should we test next? measure next queue value of a reading",
+    a: "The 'Test these next' list on the dashboard and the Circularity page ranks packs by how much one new diagnostic reading would firm up the route decision (retail, retail with disclosure or second life), shown as '+N pts' of confidence, with the chance the route changes. Packs whose route is already settled are left out.",
+    also: ["What should I test next?", "Which car needs a reading?"],
+  },
+  {
+    q: "Is my data private? privacy VIN pricing buyer report",
+    a: "Sales staff never see internal pricing, override reasons or attachments. Buyer reports are fixed snapshots of an allow-listed set of fields with a masked VIN, and they can expire or be revoked. Public pages return no internal IDs, prices or full VINs. OCR, VIN scanning, voice and help search run in your browser; photos and chat go to an AI model only when the dealer has configured one.",
+    also: ["Who can see my data?", "Is the VIN shared?"],
   },
 ];
 

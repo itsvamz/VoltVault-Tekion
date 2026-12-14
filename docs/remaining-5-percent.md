@@ -1,3 +1,5 @@
+> **Historical record (Nov 2026).** Kept for history; it describes an earlier build, then called Battery Timeline. For the current product see [product-scope.md](product-scope.md) and [semifinal/PROGRESS.md](semifinal/PROGRESS.md).
+
 # Acceptance follow-up — approximately 1% remains
 
 The earlier “5%” stop was lifted by the user after their usage reset. The implementation is now approximately 99% complete as an engineering estimate, not a measured certification score. Required local workflows run. This file retains its original name so existing handoff links work.

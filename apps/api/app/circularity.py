@@ -36,6 +36,9 @@ ROUTES = {
 SHORT = {"keep": "retail", "disclose": "retail with disclosure", "second_life": "a second-life route"}
 
 # Nominal pack capacity (kWh) by model; a range where the trim decides the pack.
+# Lookup order: (make, model, year, trim), (make, model, year), (make, model).
+# Only add a capacity with a published source (EPA fueleconomy.gov or the maker's spec);
+# each one is listed in SOURCES below.
 CAPACITY = {
     ("Chevrolet", "Bolt EV"): (65.0, 65.0),
     ("Chevrolet", "Bolt EUV"): (65.0, 65.0),
@@ -43,6 +46,25 @@ CAPACITY = {
     ("Ford", "Mustang Mach-E", 2024): (72.0, 91.0),
     ("Hyundai", "Ioniq 5"): (58.0, 77.4),
 }
+# 2017-2019 Bolt EV: 60 kWh pack (the 65 kWh pack arrived for 2020).
+# Source: Argonne National Laboratory D3 test record for a 2019 Bolt (60.0 kWh) and
+# GM's 2019 Bolt EV specifications (60 kWh).
+for _year in (2017, 2018, 2019):
+    CAPACITY[("Chevrolet", "Bolt EV", _year)] = (60.0, 60.0)
+# 2019-2020 Nissan Leaf: 40 kWh, or 62 kWh for the "Plus" trims.
+# Source: EPA fueleconomy.gov 2019 Leaf listing (40 and 62 kW-hr packs) and Nissan's
+# 2020 Leaf press kit (Plus trims carry the 62 kWh pack).
+for _year in (2019, 2020):
+    CAPACITY[("Nissan", "Leaf", _year)] = (40.0, 62.0)
+    for _trim in ("S", "SV", "SL"):
+        CAPACITY[("Nissan", "Leaf", _year, _trim)] = (40.0, 40.0)
+        CAPACITY[("Nissan", "Leaf", _year, _trim + " Plus")] = (62.0, 62.0)
+# 2022 Kia EV6: 58 kWh (Light) or 77.4 kWh (Wind, GT-Line). Source: Kia America 2022 EV6
+# specifications.
+CAPACITY[("Kia", "EV6", 2022)] = (58.0, 77.4)
+CAPACITY[("Kia", "EV6", 2022, "Light")] = (58.0, 58.0)
+for _trim in ("Wind", "GT-Line"):
+    CAPACITY[("Kia", "EV6", 2022, _trim)] = (77.4, 77.4)
 # Battery manufacturing emissions, kg CO2e per kWh of capacity (IVL 2019).
 EMBODIED = (61.0, 106.0)
 
@@ -56,6 +78,22 @@ SOURCES = [
         "url": "https://www.nrel.gov/transportation/battery-second-use-analysis.html",
     },
     {
+        "label": "Nissan Leaf 2019: 40 kWh and 62 kWh packs (EPA fueleconomy.gov)",
+        "url": "https://www.fueleconomy.gov/feg/bymodel/2019_Nissan_Leaf.shtml",
+    },
+    {
+        "label": "Nissan Leaf 2020: Plus trims carry the 62 kWh pack (Nissan 2020 Leaf press kit)",
+        "url": "https://usa.nissannews.com/releases/2020-nissan-leaf-press-kit",
+    },
+    {
+        "label": "Chevrolet Bolt EV 2019: 60 kWh pack (Argonne National Laboratory D3 test record)",
+        "url": "https://www.anl.gov/taps/d3-2019-chevrolet-bolt",
+    },
+    {
+        "label": "Kia EV6 2022: 58 kWh (Light) or 77.4 kWh (Wind, GT-Line) (Kia America specifications)",
+        "url": "https://kiamedia.com/us/en/models/ev6/2022/specifications",
+    },
+    {
         "label": "Fleet prior: Geotab EV battery health study, 2.3%/yr average loss",
         "url": "https://www.geotab.com/press-release/ev-battery-health-degradation-fast-charging-study/",
     },
@@ -67,8 +105,11 @@ _QUANTILES = [_N.inv_cdf((i + 0.5) / 24) for i in range(24)]
 
 
 def capacity(v):
-    return CAPACITY.get((v.get("make"), v.get("model"), v.get("year"))) or CAPACITY.get(
-        (v.get("make"), v.get("model"))
+    make, model, year = v.get("make"), v.get("model"), v.get("year")
+    return (
+        CAPACITY.get((make, model, year, v.get("trim")))
+        or CAPACITY.get((make, model, year))
+        or CAPACITY.get((make, model))
     )
 
 

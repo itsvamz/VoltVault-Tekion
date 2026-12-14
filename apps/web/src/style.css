@@ -5111,8 +5111,19 @@ main .card > .badge {
   display: block;
   background: #0e7a55;
 }
-.lp-ai-bar i + i {
+.lp-ai-bar i.r-keep {
+  background: #0d9488;
+}
+.lp-ai-bar i.r-disclose {
   background: #c58a1c;
+}
+.lp-ai-bar i.r-second_life {
+  background: #2563eb;
+}
+.lp-ai-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--muted);
 }
 .lp-ai-list {
   margin: 0;
@@ -7862,6 +7873,47 @@ a.tp-chip:focus-visible {
   font-size: 13px;
   color: var(--muted);
 }
+.tp-status {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  border: 1px solid currentColor;
+}
+.tp-status.shipped {
+  color: #0b5c41;
+  background: #e6f6ef;
+}
+.tp-status.roadmap {
+  color: #5b5b66;
+  background: #f1f1f4;
+  border-style: dashed;
+}
+.tp-row.roadmap h3,
+.tp-row.roadmap p {
+  color: var(--muted);
+}
+.tp-status-legend {
+  margin: 18px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.tp-status-legend .tp-status {
+  margin: 0 2px 0 0;
+}
+.tp-shared .tp-status.roadmap {
+  color: #d5d8de;
+  background: transparent;
+}
+.tp-shared .tp-status.shipped {
+  color: #7cf2c0;
+  background: transparent;
+}
 
 .tp-shared {
   background: #0b261e;
@@ -8164,4 +8216,7 @@ a.tp-chip:focus-visible {
   padding: 1px 5px;
   border-radius: 4px;
   white-space: nowrap;
+}
+.tp-shared-list .tp-status {
+  margin: 0 8px 0 0;
 }

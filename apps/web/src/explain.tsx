@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Info, X } from "lucide-react";
+import * as F from "./facts";
 
 /** One entry per number the app shows: what it means, how it is calculated, from what, how good. */
 export type Explanation = {
@@ -28,9 +29,8 @@ export const EXPLAIN = {
     means:
       "Best estimate of health today and in the next two years, with an 80% range.",
     how: "Starts from what age, mileage and pack size predict, then a Bayesian line fit updates it with every confirmed reading. Dashboard readings are corrected for the bias learned from real cars.",
-    data: "Trained on 2,742 real used EVs with independent battery tests (Zenodo, CC BY 4.0); 549 held out for testing.",
-    accuracy:
-      "On held-out cars: 2.2 points average error from age and mileage alone, 1.7 with the car's own reading.",
+    data: `Trained on ${F.MODEL_CARS.toLocaleString("en-US")} real used EVs with independent battery tests (Zenodo, CC BY 4.0); ${F.HELD_OUT_CARS} held out for testing.`,
+    accuracy: `On held-out cars: ${F.fmt1(F.ERROR_NO_READING)} points average error from age and mileage alone, ${F.fmt1(F.ERROR_WITH_READING)} with the car's own reading.`,
     code: "health_model.py, forecast.py",
     shown: "Vehicle page",
   },

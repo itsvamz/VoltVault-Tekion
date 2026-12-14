@@ -221,7 +221,7 @@ def render(payload, url, integrity):
         c.drawString(
             42,
             22,
-            f"Battery Timeline · Tek-Qubit concept | Version {p['version']} | Page {doc.page}",
+            f"VoltVault · Tek-Qubit concept | Version {p['version']} | Page {doc.page}",
         )
         c.restoreState()
 
