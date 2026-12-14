@@ -14,10 +14,19 @@ export const HELD_OUT_COVERAGE_PCT = 81;
 export const ERROR_WITH_READING = 1.69;
 // apps/api/app/data/health_model.json: test_results.no_reading.linear.mean_abs_error
 export const ERROR_NO_READING = 2.22;
+// TECH_PLAN rule 11: the label every held-out figure carries until a locked US test exists.
+export const HELD_OUT_LABEL =
+  "549 held-out cars from Czechia, Slovakia and Poland";
+// docs/ml/reports/linear.json dev_test.mean_abs_error_ci (95% bootstrap, 1,000 resamples)
+export const ERROR_NO_READING_CI = [2.04, 2.41] as const;
+// docs/ml/reports/linear_reading.json dev_test.mean_abs_error_ci
+export const ERROR_WITH_READING_CI = [1.54, 1.82] as const;
 // apps/api/app/health_model.py: the ranges are 80% ranges (Z80)
 export const RANGE_TARGET_PCT = 80;
 // Turn 3 run, 14 Dec 2026: 138 passed in `.venv/bin/python -m pytest apps/api/tests -q`
 // plus 12 passed in `npm run test:e2e` (Chromium; 1 skipped needs a local OCR provider, not counted).
+export const BACKEND_TESTS = 138;
+export const BROWSER_TESTS = 12;
 export const TESTS_PASSING = 150;
 
 // apps/api/app/forecast.py PRIOR (Geotab study): 22,700+ EVs, 2.3%/yr average,

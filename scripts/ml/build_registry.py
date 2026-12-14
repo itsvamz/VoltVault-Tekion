@@ -34,6 +34,7 @@ def held_out(name):
         },
         "cross_validation": {"folds": cv.get("folds"), "repeats": cv.get("repeats"), **{k: cv.get(k) for k in KEYS}} if cv else None,
         "selection": r.get("selection"),
+        "baselines": [{k: b[k] for k in ("model", "label", "in_use", *KEYS)} for b in r.get("baselines", [])],
     }
 
 
@@ -48,7 +49,7 @@ def main():
         "powertrain": "Battery-electric only",
     }
     zenodo = {"datasets": ["zenodo-22643868"], "cars": h["split"]["train"] + h["split"]["calibration"] + h["split"]["test"]}
-    not_evaluated = {"report": None, "held_out": None, "cross_validation": None, "selection": None, "note": "Not yet evaluated"}
+    not_evaluated = {"baselines": None, "report": None, "held_out": None, "cross_validation": None, "selection": None, "note": "Not yet evaluated"}
     models = [
         {
             "id": "H", "name": "Battery health", "role": "Health % today with an 80% range (90% for pricing)",

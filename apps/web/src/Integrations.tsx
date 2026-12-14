@@ -110,7 +110,8 @@ export function RealWorldCheck({ api }: { api: Api }) {
         <div>
           <strong>{m.split.test}</strong>
           <small>
-            test cars the model never saw, of {d.cars.toLocaleString()}
+            held-out cars from Czechia, Slovakia and Poland, of{" "}
+            {d.cars.toLocaleString()}
           </small>
         </div>
       </div>
