@@ -8,7 +8,9 @@ enough EVs with a recorded battery health, this fits
 
 by ordinary least squares and reads off the battery-health coefficient, with an 80%
 interval. Pricing switches to that market value only when the fit is trustworthy:
-at least MIN_SALES sales and an interval that excludes zero. Otherwise the policy
+at least MIN_SALES sales and an interval that excludes zero. A model gets its own offset
+only with MIN_PER_MODEL sales of that model; below that it uses the pooled fit
+(TECH_PLAN, Model P data volume). Otherwise the policy
 rate stays, and the page says why.
 
 Pure Python (normal equations, Gaussian elimination); no numeric dependencies.
@@ -18,8 +20,8 @@ import math
 from datetime import date
 
 METHOD = "market-calibration-v1"
-MIN_SALES = 30
-MIN_PER_MODEL = 5
+MIN_SALES = 300
+MIN_PER_MODEL = 50
 Z80 = 1.2816
 
 
@@ -72,9 +74,9 @@ def clean(rows):
 def calibrate(rows):
     sales, skipped = clean(rows)
     n = len(sales)
-    base = {"method": METHOD, "sales": n, "skipped": skipped, "min_sales": MIN_SALES}
+    base = {"method": METHOD, "sales": n, "skipped": skipped, "min_sales": MIN_SALES, "min_per_model": MIN_PER_MODEL}
     if n < MIN_SALES:
-        return dict(base, status="insufficient", reason=f"{n} usable sales; at least {MIN_SALES} are needed")
+        return dict(base, status="insufficient", reason=f"{n} of {MIN_SALES} measured sales needed")
 
     counts = {}
     for s in sales:

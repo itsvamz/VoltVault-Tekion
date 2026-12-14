@@ -59,7 +59,7 @@ export const HELP: HelpEntry[] = [
   },
   {
     q: "How long will the battery last? remaining usable life 80% 70%",
-    a: "Remaining life projects when the pack drops below 80% (retail confidence) and 70% (warranty floor reference), with a mileage range from observed annual driving. It needs at least three comparable reading dates spanning six months with no conflicts; otherwise it says 'insufficient evidence' instead of guessing.",
+    a: "Remaining life projects when the pack drops below 80% (retail confidence) and 70% (warranty floor reference), with a mileage range from observed annual driving. The times come from the Bayesian forecast, which weighs this pack's readings against what its age and mileage predict. The pack's own slope appears only as an observed trend once its readings span at least 2 years with no conflicts. Without a current reading it says 'insufficient evidence' instead of guessing.",
   },
   {
     q: "Is the battery still under warranty? transferable coverage",

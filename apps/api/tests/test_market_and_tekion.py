@@ -42,7 +42,7 @@ def test_real_world_check_covers_its_target_on_independent_tests():
 
 
 def test_calibration_recovers_the_price_of_a_health_point():
-    r = calibration.calibrate(sales(120))
+    r = calibration.calibrate(sales(320))
     assert r["status"] == "calibrated"
     assert r["interval"][0] <= 150 <= r["interval"][1]
     assert abs(r["per_point"] - 150) < 25
@@ -50,8 +50,21 @@ def test_calibration_recovers_the_price_of_a_health_point():
 
 def test_calibration_refuses_thin_or_flat_evidence():
     assert calibration.calibrate(sales(20))["status"] == "insufficient"
-    noisy = calibration.calibrate(sales(40, per_point=0, seed=7))
+    thin = calibration.calibrate(sales(299))
+    assert thin["status"] == "insufficient" and thin["reason"] == "299 of 300 measured sales needed"
+    noisy = calibration.calibrate(sales(320, per_point=0, seed=7))
     assert noisy["status"] == "inconclusive" or noisy["interval"][0] < 40
+
+
+def test_model_offsets_need_fifty_sales_of_that_model():
+    rows = sales(320)
+    for r in rows[:49]:
+        r["model"] = "Bolt Rare"
+    rows += [dict(r, model="Bolt Common") for r in sales(60, seed=3)]
+    r = calibration.calibrate(rows)
+    assert r["min_per_model"] == 50
+    assert "Chevrolet Bolt Rare" not in r["models"]
+    assert "Chevrolet Bolt Common" in r["models"]
 
 
 def test_pricing_uses_the_market_rate_only_when_calibrated():
@@ -104,9 +117,10 @@ def test_tekion_import_calibration_and_outbox_end_to_end():
     assert c.post("/api/vehicles/tk-1g1fy6s05p4100003/tekion/push").status_code == 422  # no reading yet
 
     deals = [{"Sale Price": r["sale_price"], "Sale Date": r["sale_date"], "Year": r["year"], "Make": r["make"],
-              "Model": r["model"], "Odometer": r["odometer"], "Battery Health": r["battery_health"]} for r in sales(80)]
+              "Model": r["model"], "Odometer": r["odometer"], "Battery Health": r["battery_health"]} for r in sales(320)]
+    assert c.get("/api/pricing/calibration").json() == dict(c.get("/api/pricing/calibration").json(), status="none", sales=0, min_sales=300)
     cal = c.post("/api/integrations/tekion/deals", json={"rows": deals, "filename": "deals.csv"}).json()
-    assert cal["status"] == "calibrated" and c.get("/api/pricing/calibration").json()["sales"] == 80
+    assert cal["status"] == "calibrated" and c.get("/api/pricing/calibration").json()["sales"] == 320
     status = c.get("/api/integrations/tekion").json()
     assert status["imported_vehicles"] == 1 and status["calibration"]["status"] == "calibrated"
     assert c.post("/api/pricing/calibration/clear").json()["status"] == "none"

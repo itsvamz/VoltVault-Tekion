@@ -101,7 +101,10 @@ def test_scenarios_land_as_labelled():
 
     (healthy,) = by_scenario["Older Bolt, healthy"]
     rec = c.get("/api/vehicles/" + healthy).json()["recommendation"]
-    assert rec["adjustment"][0] > 0
+    # Pricing uses a 90% range (TECH_PLAN rule 10), so the low end can dip below zero;
+    # the range as a whole still favours the healthy pack.
+    assert rec["adjustment"][1] > 0 and sum(rec["adjustment"]) > 0
+    assert rec["pricing"]["coverage"] == 0.9
 
     (fast,) = by_scenario["Heavy DC fast charging"]
     v = c.get("/api/vehicles/" + fast).json()

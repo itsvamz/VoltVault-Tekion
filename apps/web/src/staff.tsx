@@ -87,6 +87,8 @@ export function lifeRange(t: LifeThreshold) {
   if (t.beyond_horizon) return "Beyond 20 yrs";
   const [lo, hi] = t.months_range;
   if (hi === 0) return "At or below now";
+  if (t.open_ended)
+    return lo === 0 ? "Now or later" : `${monthsLabel(lo)} or more`;
   return lo === 0
     ? `≤ ${monthsLabel(hi)}`
     : `${monthsLabel(lo)} – ${monthsLabel(hi)}`;
@@ -96,6 +98,7 @@ export function lifeMiles(t: LifeThreshold) {
   const k = (n: number) => `${Math.round(n / 1000).toLocaleString()}k mi`;
   const [lo, hi] = t.miles_range;
   if (hi === 0) return "";
+  if (t.open_ended) return lo === 0 ? "" : `${k(lo)} or more`;
   return lo === 0 ? `≤ ${k(hi)}` : `${k(lo)} – ${k(hi)}`;
 }
 export function LifeBlock({
@@ -120,7 +123,7 @@ export function LifeBlock({
         </small>
         <Badge tone={life.status === "projected" ? "teal" : "amber"}>
           {life.status === "projected"
-            ? `${life.annual_loss_pp} pts/yr observed`
+            ? `${life.annual_loss_pp} pts/yr forecast`
             : life.status.replace(/_/g, " ")}
         </Badge>
       </div>
@@ -128,7 +131,7 @@ export function LifeBlock({
         <>
           {lead && (
             <p className="life-lead">
-              At the observed rate this pack stays above{" "}
+              At the forecast rate this pack stays above{" "}
               <strong>{lead.percent}%</strong> for about{" "}
               <strong>{lifeRange(lead)}</strong>
               {lifeMiles(lead) ? ` · ${lifeMiles(lead)}` : ""}.
@@ -152,6 +155,14 @@ export function LifeBlock({
         </>
       ) : (
         <p className="life-lead">{life.reason}</p>
+      )}
+      {life.observed_trend && (
+        <p className="life-note">
+          Observed trend:{" "}
+          {life.observed_trend.annual_loss_pp !== null
+            ? `${life.observed_trend.annual_loss_pp} pts/yr from this pack's own readings.`
+            : `not shown. ${life.observed_trend.reason}.`}
+        </p>
       )}
       <p className="life-note">{life.disclaimer}</p>
     </section>
@@ -1551,7 +1562,7 @@ export function Detail() {
                   <strong>
                     {h.slope !== null
                       ? `${h.slope} pts/yr`
-                      : "Needs more history"}
+                      : "Needs 2 years of readings"}
                   </strong>
                 </div>
               </div>
@@ -1570,7 +1581,8 @@ export function Detail() {
                   methods or invalid source values.
                 </p>
                 <p>
-                  Trend requires at least 3 comparable dates over 183 days.{" "}
+                  An observed trend needs readings spanning at least 2 years
+                  with no conflicts.{" "}
                   {h.slope !== null
                     ? `Observed slope: ${h.slope} percentage points/year.`
                     : "There is not enough consistent evidence for a trend."}
@@ -1804,7 +1816,8 @@ export function Detail() {
                     {v.recommendation.pricing.health_at_horizon
                       .map(Math.round)
                       .join("–")}
-                    % health. A typical car of this age would be about{" "}
+                    % health (90% range, used for pricing). A typical car of
+                    this age would be about{" "}
                     {v.recommendation.pricing.typical_at_horizon}%, which the
                     starting appraisal already assumes. Each point of difference
                     is worth {money(v.recommendation.pricing.per_point)} (
@@ -1839,7 +1852,7 @@ export function Detail() {
                     <p>
                       Pack projection: the {v.life.thresholds[0].percent}%
                       pricing reference is about{" "}
-                      {lifeRange(v.life.thresholds[0])} away at the observed
+                      {lifeRange(v.life.thresholds[0])} away at the forecast
                       rate. Remaining life informs the decision; it does not
                       change the policy coefficients.
                     </p>

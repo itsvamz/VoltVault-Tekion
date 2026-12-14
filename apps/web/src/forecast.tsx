@@ -44,6 +44,7 @@ export type Forecast = {
     kind?: "health_model" | "fleet";
     km_per_year?: number;
   };
+  domain?: { inside: boolean; message: string | null } | null;
   model_estimate?: {
     estimate: number;
     interval: number[];
@@ -104,6 +105,11 @@ export function ForecastCard({ f }: { f: Forecast }) {
             </small>
           </h2>
           <p>{f.reason}</p>
+          {f.domain && !f.domain.inside && f.status === "updated" && (
+            <p className="forecast-model-only" data-testid="domain-guard">
+              {f.domain.message}.
+            </p>
+          )}
           {f.status === "updated" && f.model_estimate && (
             <p className="forecast-model-only">
               Age and mileage alone predicted {f.model_estimate.estimate}% (
