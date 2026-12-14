@@ -1,0 +1,31 @@
+"""Model registry: which version of each model is in use (TECH_PLAN production requirements).
+
+The registry file is written by scripts/ml/build_registry.py from the evaluation reports.
+Every appraisal decision stores these versions with its inputs and ranges, so any offer
+can be reproduced.
+"""
+
+import json
+from functools import lru_cache
+from pathlib import Path
+
+REGISTRY_FILE = Path(__file__).parent / "data" / "model_registry.json"
+PUBLIC_KEYS = ("id", "name", "role", "version", "status", "method", "training", "domain", "held_out", "cross_validation", "planned", "note")
+
+
+@lru_cache(maxsize=1)
+def registry():
+    return json.loads(REGISTRY_FILE.read_text())
+
+
+def versions():
+    """Versions of the models in use, keyed by model id."""
+    return {m["id"]: m["version"] for m in registry()["models"] if m["status"] == "in_use"}
+
+
+def public():
+    """Read-only view for the Technology page: no internal paths or selection notes."""
+    return {
+        "as_of": registry()["as_of"],
+        "models": [{k: m.get(k) for k in PUBLIC_KEYS} for m in registry()["models"]],
+    }
