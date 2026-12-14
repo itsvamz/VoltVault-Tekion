@@ -70,7 +70,7 @@ npm ci
 
 Open **http://localhost:5173** and choose a seeded manager, technician or sales session. The backend validates the selected role. API documentation: http://localhost:8000/docs.
 
-SQLite records persist in `data/battery.db`; server-managed images persist in `data/uploads`. Migrations preserve existing records. The 26-vehicle synthetic inventory is deterministic, with two additive warranty examples. No destructive reset occurs on startup.
+SQLite records persist in `data/battery.db`. Uploaded photos are normalised to JPEG (at most 1600 px) and stored in the database, so they survive serverless deployments; files left in `data/uploads` by older versions are still served. Set `DATABASE_URL` for PostgreSQL; Vercel setup is in [docs/semifinal/DEPLOY.md](docs/semifinal/DEPLOY.md). Migrations preserve existing records. The 26-vehicle synthetic inventory is deterministic, with two additive warranty examples. No destructive reset occurs on startup.
 
 Configuration is read from environment variables. To load the shell-compatible example:
 
@@ -125,7 +125,7 @@ Explicit development reset (stop the working backend first):
 .venv/bin/python -m scripts.reset --confirm-demo-reset
 ```
 
-This deletes demo records/tokens and reseeds 26 vehicles. Image files are retained.
+This deletes demo records/tokens (including photos stored in the database) and reseeds 26 vehicles. Legacy files in `data/uploads` are kept.
 
 ## Public data and reports
 
