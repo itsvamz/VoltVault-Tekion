@@ -1,0 +1,99 @@
+# Deploying VoltVault on Vercel
+
+Production: **https://volt-vault-tekion.vercel.app** (Vercel deploys `main`). Every other
+branch, including `semifinal`, gets a preview URL.
+
+The app needs a PostgreSQL database on Vercel. Without one, each serverless instance keeps
+its own SQLite file in `/tmp`, so a reading, photo or report can disappear on the next
+request. `/api/health` then reports `"persistent": false`.
+
+## 1. Add the database (once)
+
+1. Open the Vercel dashboard, then the **volt-vault-tekion** project.
+2. Go to **Storage**, then **Create Database**, and pick **Neon** (Serverless Postgres).
+3. Pick a region close to the function region (default `iad1` / US East).
+4. Connect it to the project for the **Production** and **Preview** environments.
+5. Vercel adds `DATABASE_URL` and related `PG*` and `POSTGRES_*` variables. Nothing else
+   is needed for the database. The app converts `postgres://` to the psycopg driver,
+   keeps `sslmode=require`, and works with Neon's pooled URL.
+
+## 2. Set environment variables
+
+Go to **Settings**, then **Environment Variables**. Unless noted, set each one for both
+**Production** and **Preview**.
+
+| Variable | Value | Notes |
+|---|---|---|
+| `SESSION_SECRET` | 64 hex characters | `openssl rand -hex 32`. Signs session cookies. |
+| `COOKIE_SECURE` | `true` | HTTPS-only cookies. |
+| `PUBLIC_BASE_URL` | `https://volt-vault-tekion.vercel.app` | **Production only.** Previews work out their own URL. |
+| `DEMO_MODE` | `true` | Enables the demo role login and the admin reset. |
+| `ASSESSMENT_DATE` | `2026-12-17` | Demo clock (presentation day). |
+| `DATA_MODE` | `live` | Live NHTSA and EPA lookups, with cache fallback. |
+| `ADMIN_TOKEN` | random | `openssl rand -hex 24`. Enables `POST /api/admin/reset-demo`. Keep it out of chats. |
+| `AI_BASE_URL` | optional | OpenAI-compatible endpoint, e.g. `https://openrouter.ai/api/v1`. |
+| `AI_API_KEY` | optional | Paste straight into Vercel, never into a chat. |
+| `AI_VISION_MODEL` | optional | A current model that accepts images. |
+| `AI_CHAT_MODEL` | optional | Defaults to `AI_VISION_MODEL`. |
+| `AI_TIMEOUT_SECONDS` | `25` | Optional; 25 is already the default on Vercel (functions stop at 60 s). |
+
+Without the AI variables the app still runs end to end, with in-browser OCR and the help
+guide.
+
+## 3. Redeploy and seed
+
+1. Go to **Deployments**, open the latest Production deployment, then **⋯** and
+   **Redeploy**. Variables only apply to new deployments.
+2. When it is ready, open https://volt-vault-tekion.vercel.app/api/health and check:
+   `"database": "postgresql"`, `"persistent": true`,
+   `"public_base_url": "https://volt-vault-tekion.vercel.app"`, `"as_of": "2026-12-17"`
+   and `"commit"` matching the latest commit.
+3. Run the reset once, so the database is seeded with the new clock (the first cold start
+   may have seeded it with whatever clock was set then):
+
+   ```sh
+   ADMIN_TOKEN=<the value from Vercel> .venv/bin/python scripts/reset_remote.py https://volt-vault-tekion.vercel.app
+   ```
+
+4. Run the smoke test:
+
+   ```sh
+   .venv/bin/python scripts/smoke_deploy.py https://volt-vault-tekion.vercel.app --write
+   ADMIN_TOKEN=<value> .venv/bin/python scripts/reset_remote.py https://volt-vault-tekion.vercel.app
+   ```
+
+   `--write` adds a reading, a photo and a report. Reset afterwards (or pass `--reset`
+   with `ADMIN_TOKEN` set) so the demo starts clean.
+
+## Before and after each rehearsal
+
+```sh
+ADMIN_TOKEN=<value> .venv/bin/python scripts/reset_remote.py https://volt-vault-tekion.vercel.app
+```
+
+The reset deletes dealer `demo` records, report tokens and rate-limit rows, then reseeds
+the 26 vehicles and six published reports. Seeded report tokens are fixed, so printed QR
+codes keep working. Reports published during a rehearsal stop working after a reset.
+
+## Preview deployments
+
+- Vercel **Deployment Protection** may ask people who are not signed in to log in. Judges
+  must use the **production URL**.
+- To smoke-test a protected preview, create a bypass secret under **Settings**,
+  **Deployment Protection**, **Protection Bypass for Automation**, then:
+  `VERCEL_AUTOMATION_BYPASS_SECRET=<secret> .venv/bin/python scripts/smoke_deploy.py <preview URL> --write`
+- Previews share the same Neon database unless a separate branch database is connected
+  to Preview. A preview `--write` run or reset therefore changes production data. Reset
+  production afterwards, or connect a separate database to Preview.
+- Previews leave `PUBLIC_BASE_URL` unset, so QR codes point at the preview itself.
+
+## What `/api/health` tells you
+
+```json
+{"status":"ok","as_of":"2026-12-17","demo":true,"database":"postgresql","persistent":true,
+ "public_base_url":"https://volt-vault-tekion.vercel.app","data_mode":"live",
+ "ai":{"vision":true,"chat":true},"commit":"abc1234"}
+```
+
+It shows no secrets. `persistent: false` means the database variables did not reach this
+deployment: check step 1, then redeploy.
