@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { ForecastBacktest, ForecastCard } from "./forecast";
 import { RealWorldCheck, SendToTekion, TekionConnector } from "./Integrations";
+import { ModelHealth } from "./ModelHealth";
 import { VinCheck } from "./vin";
 import { VoiceButton } from "./Assistant";
 import { CircularityCard } from "./Circularity";
@@ -3252,6 +3253,7 @@ export function Sources() {
             api={api}
           />
         )}
+        {q.data?.policy && <ModelHealth api={api} />}
         {q.data?.policy && <TekionConnector api={api} />}
         <ForecastBacktest api={api} />
         <CalcMap />

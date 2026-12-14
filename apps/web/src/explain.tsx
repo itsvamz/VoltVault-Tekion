@@ -34,6 +34,17 @@ export const EXPLAIN = {
     code: "health_model.py, forecast.py",
     shown: "Vehicle page",
   },
+  model_drift: {
+    title: "Model health",
+    means:
+      "Whether Model H still predicts real diagnostic tests as well as it did when tested.",
+    how: "For each confirmed diagnostic or independent test, Model H's estimate from age and mileage at that date. Over the latest 200 tests: the share inside its 80% range and the average error. Alerts below 75% coverage or above 120% of the reference error.",
+    data: "This dealer's confirmed diagnostic tests. The reference is the 549 held-out cars from Czechia, Slovakia and Poland until a locked US test exists.",
+    accuracy:
+      "With few tests the figures are uncertain. Demo readings are synthetic, so in the demo this is not model performance.",
+    code: "ml/drift.py, scripts/ml/nightly.py",
+    shown: "Sources",
+  },
   remaining_life: {
     title: "Projected usable life",
     means:
