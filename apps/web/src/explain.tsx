@@ -38,13 +38,13 @@ export const EXPLAIN = {
     title: "Model health",
     means:
       "Whether Model H still predicts real diagnostic tests as well as it did when tested.",
-    how: "For each confirmed diagnostic or independent test, Model H's estimate from age and mileage at that date. Over the latest 200 tests: the share inside its 80% range and the average error. Alerts below 75% coverage or above 120% of the reference error.",
+    how: "For each real confirmed diagnostic or independent test, Model H's estimate from age and mileage at that date. Over the latest 200 tests: the share inside its 80% range and the average error. Alerts below 75% coverage or above 120% of the reference error.",
     data:
-      "This dealer's confirmed diagnostic tests. The reference is the " +
+      "This dealer's confirmed diagnostic tests with real provenance; demo and synthetic readings are left out. The reference is the " +
       F.HELD_OUT_LABEL +
       " until a locked US test exists.",
     accuracy:
-      "With few tests the figures are uncertain. Demo readings are synthetic, so in the demo this is not model performance.",
+      "No figure is shown until real tests exist, and with few tests it is uncertain. Demo readings only appear in a separate pipeline test, which is not model performance.",
     code: "ml/drift.py, scripts/ml/nightly.py",
     shown: "Sources",
   },

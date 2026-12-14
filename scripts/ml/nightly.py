@@ -3,7 +3,8 @@
     DATABASE_URL=<app database> .venv/bin/python -m scripts.ml.nightly [--skip-eval]
 
 1. Drift: for every dealer in the app database, compare Model H's predictions with the
-   confirmed diagnostic and independent tests (apps/api/app/ml/drift.py).
+   real confirmed diagnostic and independent tests (apps/api/app/ml/drift.py). Synthetic
+   demo readings are reported separately as a pipeline test and never alert.
 2. Evaluation: re-run the evaluation report for the models in use and rebuild the model
    registry, so the held-out numbers stay reproducible.
 
@@ -18,7 +19,6 @@ a request should, and the plan keeps training and evaluation outside the Vercel 
 
 import argparse
 import json
-import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -43,7 +43,6 @@ def run_drift():
             results[dealer] = drift(
                 all_records(s, "vehicle", dealer),
                 all_records(s, "reading", dealer),
-                synthetic=os.getenv("DEMO_MODE", "true") == "true",
             )
     return results
 
@@ -73,8 +72,9 @@ def main(argv=None):
     path.write_text(json.dumps(result, indent=1) + "\n")
     alerts = {d: r["alerts"] for d, r in result["drift"].items() if r["alerts"]}
     for dealer, r in result["drift"].items():
-        print(f"{dealer}: {r['readings']} tests, coverage {r['coverage']}, error {r['mean_abs_error']}, {r['status']}"
-              + (" (synthetic demo data)" if r["synthetic"] else ""))
+        print(f"{dealer}: {r['headline']}, coverage {r['coverage']}, error {r['mean_abs_error']}, {r['status']}")
+        if r["pipeline_test"]:
+            print(f"  pipeline test on {r['pipeline_test']['readings']} synthetic readings (not model performance)")
     print("wrote", path)
     return 1 if alerts else 0
 
