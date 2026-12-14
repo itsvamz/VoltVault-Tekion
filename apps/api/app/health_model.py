@@ -74,15 +74,37 @@ def estimate(age_years, miles, vehicle=None):
     }
 
 
+def domain_message():
+    """The training range in words, read from health_model.json (TECH_PLAN rule 4)."""
+    d = model()["domain"]
+    km = round(d["odometer_10k_km"][1] * 10000)
+    return (
+        f"Outside the model's training range (ages {d['age_years'][0]:g}–{d['age_years'][1]:.1f} yrs, "
+        f"up to {km:,} km): using the fleet prior"
+    )
+
+
+def domain_check(vehicle, age_years):
+    """Whether this car sits inside the training domain; None when the model does not apply."""
+    if vehicle.get("pack") == "replacement" or vehicle.get("miles") is None or age_years is None:
+        return None
+    est = estimate(age_years, vehicle["miles"], vehicle)
+    inside = est["inside_training_range"]
+    return {"inside": inside, "message": None if inside else domain_message()}
+
+
 def car_prior(vehicle, age_years):
     """Per-car prior over (start, slope) for forecast.fit, or None to use the fleet prior.
 
     Applies to the original pack only: the model learned age and mileage of the car,
-    which say nothing about a replacement pack's own history.
+    which say nothing about a replacement pack's own history. Outside the training
+    domain stored in health_model.json it returns None, so the fleet prior is used.
     """
     if vehicle.get("pack") == "replacement" or vehicle.get("miles") is None or age_years is None:
         return None
     est = estimate(age_years, vehicle["miles"], vehicle)
+    if not est["inside_training_range"]:
+        return None
     m = model()
     b0, b_age, b_km, b_band = m["linear"]["coef"]
     band = est["inputs"]["pack_band"]

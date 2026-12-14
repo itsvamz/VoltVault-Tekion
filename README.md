@@ -55,7 +55,7 @@ Without an AI endpoint the app still runs end to end: capture, assessment, forec
 
 ## Remaining usable life
 
-The appraisal and buyer report also project how long the pack is expected to stay above **80% (retail confidence)** and **70% (warranty floor reference)**, with a mileage range from the observed annual mileage. The projection uses only the gated capacity trend — at least three comparable reading dates spanning six months, with no evidence conflicts — and says "insufficient evidence" rather than extrapolating when the gate is not met. A dealer-only 90% pricing reference appears solely in the manager appraisal, never in the buyer report or PDF. It is an illustrative estimate, not a failure prediction or warranty determination.
+The appraisal and buyer report also project how long the pack is expected to stay above **80% (retail confidence)** and **70% (warranty floor reference)**, with a mileage range from the observed annual mileage. The times come from the Bayesian forecast, which weighs the pack's confirmed readings against what its age and mileage predict. The pack's own slope appears only as an "observed trend" line, once its readings span at least 2 years with no conflicts. Without a current reading it says "insufficient evidence". A dealer-only 90% pricing reference appears solely in the manager appraisal, never in the buyer report or PDF. It is an illustrative estimate, not a failure prediction or warranty determination.
 
 ## Setup and start
 

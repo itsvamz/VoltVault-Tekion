@@ -21,7 +21,7 @@ from .store import engine, migrate, seed, put, get, all_records, now, today
 from .store import DATABASE, PERSISTENT
 from .domain import assess, appraisal, remaining_life, POLICY
 from .pricing import battery_pricing
-from .forecast import fit, forecast
+from .forecast import fit, forecast, life_inputs
 from .warranty import coverage, RULES, US_STATES
 from .store import seed_warranty_examples, seed_semifinal_examples, seed_metadata
 from .store import serialize_write, consume_public_request
@@ -201,13 +201,23 @@ def _pricing(s, v, a, h, policy):
     return battery_pricing(v, f, policy, today(), get(s, "calibration", "current", a["dealer"]))
 
 
+def life(s, v, a, h, reference_health=None):
+    """Remaining life from the Bayesian forecast's crossing times (TECH_PLAN Model L note)."""
+    from .domain import LIFE_REFERENCES
+
+    events = [e for e in all_records(s, "event", a["dealer"]) if e["vehicle"] == v["id"]]
+    f = fit(v, readings(s, v["id"], a), h, events, today())
+    levels = [x for x, _ in LIFE_REFERENCES] + ([reference_health] if reference_health is not None else [])
+    return remaining_life(h, reference_health, life_inputs(f, levels))
+
+
 def detail(s, v, a):
     h = assessment(s, v, a)
     p = current_policy(s, a)
     return dict(
         v,
         assessment=h,
-        life=remaining_life(h, p["reference_health"] if a["role"] == "manager" else None),
+        life=life(s, v, a, h, p["reference_health"] if a["role"] == "manager" else None),
         warranty=coverage(v, today()),
         recommendation=appraisal(h, v["base"], v["included"], p, _pricing(s, v, a, h, p)),
         policy=p,
@@ -717,7 +727,7 @@ def _create_report(s, v, a, valid_days, rid=None, token=None, generated_at=None)
         "quality": h["quality"],
         "reason": h["reason"],
         "warnings": h["warnings"],
-        "life": remaining_life(h),
+        "life": life(s, v, a, h),
         "readings": rs,
         "pack": v["pack"],
         "pack_context": {k: segment.get(k) for k in ["start_date", "verification"]}
@@ -1180,6 +1190,8 @@ class PolicyInput(BaseModel):
     dollars_per_point: float = Field(ge=0, le=10000, allow_inf_nan=False)
     # Omit to price on the flat rate alone; set to price each point by pack size.
     pack_cost_per_kwh: float | None = Field(default=None, ge=0, le=2000, allow_inf_nan=False)
+    # Optional per-model replacement cost per kWh, keyed "Make Model" (TECH_PLAN Model P).
+    pack_cost_overrides: dict[str, float] = Field(default_factory=dict, max_length=50)
     cap: float = Field(ge=0, le=50000, allow_inf_nan=False)
     reserve: float = Field(ge=0, le=50000, allow_inf_nan=False)
 
@@ -1187,6 +1199,9 @@ class PolicyInput(BaseModel):
 @app.post("/api/settings/appraisal-policy")
 def save_policy(b: PolicyInput, a=Depends(actor), s=Depends(db)):
     permit(a, ["manager"])
+    for name, cost in b.pack_cost_overrides.items():
+        if not 3 <= len(name.strip()) <= 80 or not 0 < cost <= 2000 or cost != cost:
+            fail("overrides", "Each override needs a make and model and a cost between 1 and 2,000 USD per kWh")
     old = current_policy(s, a)
     if b.previous_version != old["version"]:
         fail("stale", "Policy changed. Reload before saving.", 409)
@@ -1487,7 +1502,7 @@ class ExportRows(BaseModel):
 
 
 def _calibration_state(s, a):
-    return get(s, "calibration", "current", a["dealer"]) or {"status": "none", "method": calibration.METHOD, "min_sales": calibration.MIN_SALES}
+    return get(s, "calibration", "current", a["dealer"]) or {"status": "none", "method": calibration.METHOD, "sales": 0, "min_sales": calibration.MIN_SALES, "min_per_model": calibration.MIN_PER_MODEL}
 
 
 @app.get("/api/pricing/calibration")

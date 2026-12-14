@@ -38,20 +38,20 @@ export const EXPLAIN = {
     title: "Projected usable life",
     means:
       "How long until the pack reaches 80% (retail confidence) and 70% (warranty floor).",
-    how: "Continues the observed trend only when it is trustworthy: at least 3 comparable reading dates over 6 months and no conflicts. Miles come from the car's observed annual mileage.",
-    data: "This vehicle's confirmed readings and odometer.",
+    how: "When the Bayesian forecast's 80% range reaches each level. The forecast weighs this pack's readings against what its age and mileage predict, so a few noisy readings cannot swing it. The pack's own slope is shown only as an observed trend, once its readings span 2 years with no conflicts. Miles come from the car's observed annual mileage.",
+    data: "This vehicle's confirmed readings and odometer, and the health model's expected ageing for its age and mileage.",
     accuracy:
-      "A straight-line projection. Real packs can age faster late in life, so treat long horizons as indicative.",
-    code: "domain.py · remaining_life()",
+      "Not yet evaluated on real repeat tests. A straight-line forecast; real packs can age faster late in life, so treat long horizons as indicative. Model L (Turn 7) replaces it once it beats this on held-out vehicles.",
+    code: "forecast.py · crossings(), domain.py · remaining_life()",
     shown: "Vehicle page, buyer report",
   },
   battery_adjustment: {
     title: "Battery adjustment",
     means: "How much this battery moves the offer compared with a typical one.",
-    how: "(This pack's forecast health in 3 years − a typical car of the same age and mileage) × value of one health point, capped by dealer policy. Thin evidence widens the range.",
-    data: "Health model forecast; pack kWh (EPA); $108/kWh pack cost (BNEF) or the dealer's own sales.",
+    how: "(This pack's forecast health in 3 years, 90% range − a typical car of the same age and mileage) × value of one health point, capped by dealer policy. The typical line already reflects mileage, so no separate mileage discount is applied. Thin evidence widens the range.",
+    data: "Health model forecast as a 90% range; pack kWh (EPA); pack replacement cost per kWh from dealer policy (BNEF's $108/kWh pack price is a lower bound) or the dealer's own sales.",
     accuracy:
-      "Uses dealer policy until the dealer's EV sales are imported and calibrated.",
+      "Not yet evaluated on trade-ins. Uses dealer policy until 300 measured sales are imported and calibrated.",
     code: "pricing.py · battery_pricing()",
     shown: "Appraisal desk",
   },
@@ -59,7 +59,7 @@ export const EXPLAIN = {
     title: "Value of one health point",
     means:
       "Dollars one percentage point of battery health is worth on this car.",
-    how: "With 30+ of the dealer's closed EV sales: least-squares fit of price on age, mileage, model and health. Otherwise pack kWh × $/kWh ÷ 100.",
+    how: "With 300+ of the dealer's closed EV sales with measured health: least-squares fit of price on age, mileage, model and health, with a model's own offset only after 50 sales of that model. Otherwise pack kWh × replacement cost per kWh ÷ 100.",
     data: "Tekion closed deals (CSV import) or BNEF pack price × EPA pack size.",
     accuracy: "The market rate is used only when its 80% range excludes zero.",
     code: "calibration.py, pricing.py",
@@ -151,9 +151,12 @@ export type ExplainKey = keyof typeof EXPLAIN;
 export function How({
   k,
   align = "end",
+  note,
 }: {
   k: ExplainKey;
   align?: "start" | "end";
+  /** Live context for this panel, e.g. "120 of 300 measured sales so far". */
+  note?: string;
 }) {
   const e = EXPLAIN[k];
   const [open, setOpen] = useState(false);
@@ -242,6 +245,12 @@ export function How({
             <small>Accuracy</small>
             {e.accuracy}
           </span>
+          {note && (
+            <span className="how-row">
+              <small>Now</small>
+              {note}
+            </span>
+          )}
           <span className="how-code">{e.code}</span>
         </span>
       )}

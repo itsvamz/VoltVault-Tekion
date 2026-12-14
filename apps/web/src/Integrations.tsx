@@ -167,6 +167,7 @@ type Calibration = {
   sales?: number;
   skipped?: number;
   min_sales: number;
+  min_per_model?: number;
   per_point?: number;
   interval?: [number, number];
   r2?: number;
@@ -332,8 +333,15 @@ export function TekionConnector({ api }: { api: Api }) {
 
           <div className="how-title">
             <h3>Market value of battery health</h3>
-            <How k="value_per_point" />
+            <How
+              k="value_per_point"
+              note={`${(c?.sales ?? 0).toLocaleString()} of ${(c?.min_sales ?? 300).toLocaleString()} measured sales so far`}
+            />
           </div>
+          <p className="muted small" data-testid="calibration-progress">
+            {(c?.sales ?? 0).toLocaleString()} of{" "}
+            {(c?.min_sales ?? 300).toLocaleString()} measured sales
+          </p>
           {c?.status === "calibrated" ? (
             <>
               <div className="backtest-figures tekion-figures">
@@ -366,7 +374,7 @@ export function TekionConnector({ api }: { api: Api }) {
           ) : (
             <p className="muted">
               {c?.status === "none"
-                ? `Appraisals use the policy rate (pack cost per kWh). Import at least ${c.min_sales} closed EV deals with a recorded battery health to price health from your own sales.`
+                ? `Appraisals use the policy rate (pack replacement cost per kWh). Import at least ${c.min_sales} closed EV deals with a measured battery health to price health from your own sales.`
                 : `${c?.reason}. Appraisals keep the policy rate.`}
             </p>
           )}

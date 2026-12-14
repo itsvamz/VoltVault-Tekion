@@ -27,12 +27,16 @@ export type LifeThreshold = {
   months_range: number[] | null;
   miles_range: number[] | null;
   beyond_horizon: boolean;
+  open_ended?: boolean;
 };
 export type Life = {
   method: string;
   status: "projected" | "stable" | "insufficient_evidence";
   reason: string;
   annual_loss_pp: number | null;
+  annual_loss_interval?: number[] | null;
+  basis?: "bayesian_forecast";
+  observed_trend?: { annual_loss_pp: number | null; reason: string | null };
   annual_miles: number | null;
   horizon_months: number;
   thresholds: LifeThreshold[];
@@ -98,6 +102,7 @@ export type Vehicle = GovernanceVehicle & {
     pricing?: {
       horizon_years: number;
       health_at_horizon: number[];
+      coverage?: number;
       typical_at_horizon: number;
       per_point: number;
       per_point_basis: string;
