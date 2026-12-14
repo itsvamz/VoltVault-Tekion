@@ -1,4 +1,5 @@
 import os
+import re
 import uuid
 import secrets
 import hashlib
@@ -11,12 +12,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from datetime import date, timedelta
 from typing import Literal
 from fastapi import FastAPI, Depends, HTTPException, Response, Request, UploadFile, File
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from PIL import Image
 import qrcode
 from .store import engine, migrate, seed, put, get, all_records, now, today
+from .store import DATABASE, PERSISTENT
 from .domain import assess, appraisal, remaining_life, POLICY
 from .pricing import battery_pricing
 from .forecast import fit, forecast
@@ -28,7 +30,7 @@ from .security import staff_summary
 from .adapters.local_dms import LocalDMSAdapter
 from .adapters import tekion
 from . import calibration, realworld
-from .adapters.files import images
+from .adapters.files import images, normalize as normalize_image
 from .contracts import PublicReport, SourceRecord
 from sqlalchemy import text
 
@@ -38,18 +40,20 @@ seed_warranty_examples()
 seed_metadata()
 app = FastAPI(title="Battery Timeline", version="0.1.0")
 
+PRODUCTION_URL = "https://volt-vault-tekion.vercel.app"
 _allowed_origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    "https://volt-vault-tekion.vercel.app",
+    PRODUCTION_URL,
 ]
 if os.getenv("PUBLIC_BASE_URL"):
     _allowed_origins.append(os.getenv("PUBLIC_BASE_URL"))
+_PREVIEW_ORIGIN = r"https://.*-vamika-mendirattas-projects\.vercel\.app"
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,
-    allow_origin_regex=r"https://.*-vamika-mendirattas-projects\.vercel\.app",
+    allow_origin_regex=_PREVIEW_ORIGIN,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -135,7 +139,7 @@ def actor(request: Request, s=Depends(db)):
         request.method not in ("GET", "HEAD")
         and origin
         and origin not in _allowed_origins
-        and not __import__("re").match(r"https://.*-vamika-mendirattas-projects\.vercel\.app$", origin)
+        and not re.fullmatch(_PREVIEW_ORIGIN, origin)
     ):
         fail("origin", "Untrusted request origin", 403)
     return a
@@ -240,8 +244,23 @@ def session(a=Depends(actor)):
 
 
 @app.get("/api/health")
-def health():
-    return {"status": "ok", "as_of": str(today()), "demo": os.getenv("DEMO_MODE", "true") == "true"}
+def health(request: Request):
+    """Production self-check. Names the configuration, never a secret."""
+    from .adapters import vision_ai
+    from . import assistant
+
+    commit = os.getenv("VERCEL_GIT_COMMIT_SHA") or None
+    return {
+        "status": "ok",
+        "as_of": str(today()),
+        "demo": os.getenv("DEMO_MODE", "true") == "true",
+        "database": DATABASE,
+        "persistent": PERSISTENT,
+        "public_base_url": public_base_url(request),
+        "data_mode": "live" if os.getenv("DATA_MODE", "fixture") == "live" else "fixture",
+        "ai": {"vision": vision_ai.configured(), "chat": assistant.configured()},
+        "commit": commit[:7] if commit else None,
+    }
 
 
 @app.get("/api/vehicles")
@@ -514,11 +533,12 @@ async def upload(file: UploadFile = File(...), a=Depends(actor), s=Depends(db)):
         im = Image.open(io.BytesIO(content))
         if im.format not in ("PNG", "JPEG", "WEBP") or im.width * im.height > 20000000:
             raise ValueError()
-        im = im.convert("RGB")
+        jpeg = normalize_image(im)
     except Exception:
         fail("image", "Upload a readable PNG, JPEG or WebP image")
+    # The id hashes the original bytes, so re-uploading the same photo is still detected.
     id = hashlib.sha256(content).hexdigest()
-    images.save(id, im)
+    images.save(s, id, jpeg, a["dealer"])
     from .adapters.extraction import configured
 
     put(s, "attachment", id, {"id": id, "created_at": now()}, a["dealer"])
@@ -537,7 +557,12 @@ def attachment(id: str, a=Depends(actor), s=Depends(db)):
     permit(a, ["manager", "technician"])
     if not get(s, "attachment", id, a["dealer"]):
         fail("not_found", "Attachment not found", 404)
-    return FileResponse(images.path(id), media_type="image/jpeg")
+    jpeg = images.load(s, id, a["dealer"])
+    if jpeg is None:
+        fail("not_found", "Attachment image not found", 404)
+    return Response(
+        jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"}
+    )
 
 
 class Decision(BaseModel):
@@ -825,15 +850,37 @@ def public(token: str, request: Request, response: Response, s=Depends(db)):
     return dict(r["payload"], status=r["status"], integrity=r["integrity"])
 
 
-def link(token):
-    return os.getenv("PUBLIC_BASE_URL", "http://localhost:5173").rstrip("/") + "/r/" + token
+def public_base_url(request: Request):
+    """Base URL printed in QR codes and PDFs, resolved per request (never stored).
+
+    PUBLIC_BASE_URL wins. Otherwise the origin the visitor used, taken from Vercel's
+    forwarded headers or the Host header, but only when it is a known origin, so a
+    forged Host cannot put another site into a dealer's report. Otherwise production.
+    """
+    configured = os.getenv("PUBLIC_BASE_URL", "").strip()
+    if configured:
+        return configured.rstrip("/")
+    headers = request.headers
+    host = headers.get("x-forwarded-host", "").split(",")[0].strip()
+    if host:
+        proto = headers.get("x-forwarded-proto", "").split(",")[0].strip()
+        origin = f"{proto or request.url.scheme}://{host}"
+    else:
+        origin = str(request.base_url).rstrip("/")
+    if origin in _allowed_origins or re.fullmatch(_PREVIEW_ORIGIN, origin):
+        return origin
+    return PRODUCTION_URL
+
+
+def link(token, request: Request):
+    return public_base_url(request) + "/r/" + token
 
 
 @app.get("/api/public/reports/{token}/qr")
 def qr(token: str, request: Request, s=Depends(db)):
     public_report(token, request, s)
     b = io.BytesIO()
-    qrcode.make(link(token)).save(b, format="PNG")
+    qrcode.make(link(token, request)).save(b, format="PNG")
     return Response(b.getvalue(), media_type="image/png", headers={"X-Robots-Tag": "noindex"})
 
 
@@ -843,7 +890,7 @@ def pdf(token: str, request: Request, s=Depends(db)):
 
     r = public_report(token, request, s)
     return Response(
-        render(r["payload"], link(token), r["integrity"]),
+        render(r["payload"], link(token, request), r["integrity"]),
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'attachment; filename="battery-report-v{r["payload"]["version"]}.pdf"',
@@ -945,7 +992,11 @@ def extract_attachment(id: str, a=Depends(actor), s=Depends(db)):
     permit(a, ["manager", "technician"])
     if not get(s, "attachment", id, a["dealer"]):
         fail("not_found", "Attachment not found", 404)
-    result = extract(images.path(id))
+    try:
+        with images.local_file(s, id, a["dealer"]) as path:
+            result = extract(path)
+    except FileNotFoundError:
+        fail("not_found", "Attachment image not found", 404)
     source = get(s, "attachment", id, a["dealer"])
     source["extraction"] = result
     put(s, "attachment", id, source, a["dealer"])
@@ -1489,6 +1540,41 @@ def tekion_push(id: str, a=Depends(actor), s=Depends(db)):
     put(s, "tekion_outbox", rid, dict(result, id=rid, vehicle=id, stock=v["stock"], created_at=payload["created_at"], payload=payload), a["dealer"])
     audit(s, a, id, "Battery appraisal sent to Tekion" if result["delivered"] else "Battery appraisal queued in Tekion outbox")
     return dict(result, id=rid, payload=payload)
+
+
+
+def reseed_demo():
+    """Delete dealer `demo` and seed it again. Seeded report ids and tokens are derived
+    from vehicle ids, so printed QR codes keep working after a reset."""
+    with engine.begin() as c:
+        serialize_write(c, "60s")
+        c.execute(text("DELETE FROM records WHERE dealer='demo'"))
+        c.execute(text("DELETE FROM public_tokens WHERE dealer='demo'"))
+        # Rate-limit rows are keyed by hashed client address, not by dealer.
+        c.execute(text("DELETE FROM rate_limits"))
+    seed()
+    seed_warranty_examples()
+    seed_metadata()
+    _seed_reports()
+
+
+@app.post("/api/admin/reset-demo")
+def reset_demo(request: Request):
+    """Rehearsal reset. Exists only while ADMIN_TOKEN is set and demo mode is on."""
+    expected = os.getenv("ADMIN_TOKEN", "")
+    if not expected or os.getenv("DEMO_MODE", "true") != "true":
+        fail("not_found", "Not found", 404)
+    given = request.headers.get("x-admin-token", "")
+    if not hmac.compare_digest(given.encode(), expected.encode()):
+        fail("permission", "Admin token required", 403)
+    reseed_demo()
+    with Session(engine) as s:
+        return {
+            "status": "reset",
+            "vehicles": len(all_records(s, "vehicle", "demo")),
+            "reports": len(all_records(s, "report", "demo")),
+            "as_of": str(today()),
+        }
 
 
 _seed_reports()

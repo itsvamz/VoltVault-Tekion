@@ -3,28 +3,61 @@ import json
 from datetime import date, timedelta, datetime, timezone
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
+from sqlalchemy.pool import NullPool
 from pathlib import Path
 
-if os.getenv("VERCEL") == "1":
-    database_url = os.getenv("DATABASE_URL", "")
-    if not database_url or database_url.startswith("sqlite"):
-        database_url = "sqlite:////tmp/battery.db"
+ON_VERCEL = os.getenv("VERCEL") == "1"
+
+
+def normalize_database_url(url):
+    """Use the psycopg 3 driver for every PostgreSQL URL; query parameters such as
+    sslmode=require pass through unchanged."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix) :]
+    return url
+
+
+def _database_url():
+    url = os.getenv("DATABASE_URL", "").strip()
+    if ON_VERCEL:
+        # Without DATABASE_URL each serverless instance gets its own /tmp database:
+        # usable for a look around, but not persistent (see /api/health).
+        if not url or url.startswith("sqlite"):
+            url = "sqlite:////tmp/battery.db"
+    else:
+        Path("data").mkdir(exist_ok=True)
+        url = url or "sqlite:///./data/battery.db"
+    return normalize_database_url(url)
+
+
+database_url = _database_url()
+_options = {}
+if database_url.startswith("sqlite"):
+    _options["connect_args"] = {"check_same_thread": False}
 else:
-    Path("data").mkdir(exist_ok=True)
-    database_url = os.getenv("DATABASE_URL", "sqlite:///./data/battery.db")
+    # Transaction-mode poolers (Neon's pooled URL, PgBouncer) cannot keep prepared
+    # statements between transactions.
+    _options["connect_args"] = {"prepare_threshold": None}
+if ON_VERCEL:
+    # Serverless instances freeze between requests; pooled connections would go stale.
+    _options["poolclass"] = NullPool
+engine = create_engine(database_url, **_options)
+DATABASE = engine.dialect.name
+# SQLite on Vercel lives in one instance's /tmp and disappears with it.
+PERSISTENT = not (ON_VERCEL and DATABASE == "sqlite")
+# Lock wait for migrate and seeding at import.
+SEED_WAIT = "60s"
 
-engine = create_engine(
-    database_url,
-    connect_args={"check_same_thread": False} if database_url.startswith("sqlite") else {},
-)
 
-
-def serialize_write(connection):
+def serialize_write(connection, wait="5s"):
     """Serialize aggregate mutations across workers; released on commit/rollback.
 
     A single application lock deliberately mirrors SQLite's write serialization.
     This keeps cross-record checks atomic, including new record/idempotency keys.
     PostgreSQL reads and public rate-limit upserts remain independent.
+    Startup seeding waits longer, because a cold start may queue behind another
+    instance seeding a fresh database over the network.
     """
     dialect = (
         connection.get_bind().dialect if isinstance(connection, Session) else connection.dialect
@@ -32,7 +65,7 @@ def serialize_write(connection):
     if dialect.name == "sqlite":
         connection.execute(text("BEGIN IMMEDIATE"))
     else:
-        connection.execute(text("SET LOCAL lock_timeout = '5s'"))
+        connection.execute(text(f"SET LOCAL lock_timeout = '{wait}'"))
         connection.execute(text("SELECT pg_advisory_xact_lock(724619302)"))
 
 
@@ -50,7 +83,7 @@ def today():
 
 def migrate():
     with engine.begin() as c:
-        serialize_write(c)
+        serialize_write(c, SEED_WAIT)
         c.execute(
             text(
                 "CREATE TABLE IF NOT EXISTS records (kind VARCHAR(40) NOT NULL, id VARCHAR(100) NOT NULL, dealer VARCHAR(40) NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(kind,id))"
@@ -147,7 +180,7 @@ def consume_public_request(client_key, window):
 
 def seed():
     with Session(engine) as s:
-        serialize_write(s)
+        serialize_write(s, SEED_WAIT)
         if all_records(s, "vehicle"):
             return
         models = [
@@ -249,7 +282,7 @@ def seed_warranty_examples():
     if os.getenv("DEMO_MODE", "true") != "true":
         return
     with Session(engine) as s:
-        serialize_write(s)
+        serialize_write(s, SEED_WAIT)
         for id, known in [("warranty-25", True), ("warranty-26", False)]:
             if get(s, "vehicle", id):
                 continue
@@ -314,20 +347,22 @@ def seed_metadata():
     from .contracts import PackSegment, SourceRecord, DealerRecord
 
     with Session(engine) as s:
-        serialize_write(s)
+        serialize_write(s, SEED_WAIT)
         if not get(s, "dealer", "demo"):
             put(s, "dealer", "demo", DealerRecord(id="demo", name="Northline Motors").model_dump())
+        # Read existing ids once: every cold start runs this, and per-record lookups
+        # would cost one network round trip each on a hosted database.
+        packs = {p["id"] for p in all_records(s, "pack")}
+        sources = {r["id"] for r in all_records(s, "source")}
+        readings = all_records(s, "reading")
+        replacements = [e for e in all_records(s, "event") if e["type"] == "Pack replacement"]
         for v in all_records(s, "vehicle"):
-            rs = [r for r in all_records(s, "reading") if r["vehicle"] == v["id"]]
+            rs = [r for r in readings if r["vehicle"] == v["id"]]
             for pack in {r["pack"] for r in rs} | {v["pack"]}:
                 key = v["id"] + ":" + pack
-                if get(s, "pack", key):
+                if key in packs:
                     continue
-                events = [
-                    e
-                    for e in all_records(s, "event")
-                    if e["vehicle"] == v["id"] and e["type"] == "Pack replacement"
-                ]
+                events = [e for e in replacements if e["vehicle"] == v["id"]]
                 segment = PackSegment(
                     id=key,
                     vehicle=v["id"],
@@ -345,7 +380,7 @@ def seed_metadata():
                 )
                 put(s, "pack", key, segment.model_dump())
             for r in rs:
-                if not get(s, "source", r["id"]):
+                if r["id"] not in sources:
                     source = SourceRecord(
                         id=r["id"],
                         vehicle=v["id"],

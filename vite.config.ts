@@ -14,6 +14,13 @@ export default defineConfig({
   },
   server: {
     strictPort: true,
-    proxy: { "/api": process.env.VITE_API_TARGET || "http://127.0.0.1:8000" },
+    proxy: {
+      // xfwd passes the browser's host on, so report links and QR codes use it.
+      "/api": {
+        target: process.env.VITE_API_TARGET || "http://127.0.0.1:8000",
+        changeOrigin: true,
+        xfwd: true,
+      },
+    },
   },
 });

@@ -21,6 +21,12 @@ def _settings():
     return base, model
 
 
+def timeout_seconds():
+    """AI_TIMEOUT_SECONDS, else 25 s on Vercel (inside the 60 s function limit), else 90 s."""
+    value = os.getenv("AI_TIMEOUT_SECONDS", "").strip()
+    return float(value or ("25" if os.getenv("VERCEL") == "1" else "90"))
+
+
 def configured():
     base, model = _settings()
     return bool(base and model)
@@ -49,7 +55,7 @@ def transcribe(jpeg: bytes) -> str:
             }
         ],
     }
-    with httpx.Client(timeout=float(os.getenv("AI_TIMEOUT_SECONDS", "90"))) as client:
+    with httpx.Client(timeout=timeout_seconds()) as client:
         response = client.post(base + "/chat/completions", json=body, headers=headers)
         response.raise_for_status()
         text = response.json()["choices"][0]["message"]["content"] or ""
