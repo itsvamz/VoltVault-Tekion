@@ -13,7 +13,7 @@ MODEL = json.loads((ROOT / "apps/api/app/data/health_model.json").read_text())
 
 
 def fact(name):
-    m = re.search(rf"export const {name} = ([^;]+);", FACTS)
+    m = re.search(rf"export const {name} =\s*([^;]+);", FACTS)
     assert m, name
     raw = m.group(1).strip()
     if raw.startswith('"'):
@@ -51,3 +51,16 @@ def test_published_figures_match_the_engines():
 def test_test_count_is_a_whole_number():
     # The value itself comes from a real pytest run (see the comment in facts.ts).
     assert fact("TESTS_PASSING") == int(fact("TESTS_PASSING")) > 0
+
+
+def test_held_out_label_and_intervals_match_the_registry():
+    from apps.api.app.registry import registry
+
+    models = {m["id"]: m for m in registry()["models"]}
+    assert fact("HELD_OUT_LABEL") == models["H"]["held_out"]["label"]
+    assert fact("ERROR_NO_READING_CI") == [round(x, 2) for x in models["H"]["held_out"]["mean_abs_error_ci"]]
+    assert fact("ERROR_WITH_READING_CI") == [round(x, 2) for x in models["reading_correction"]["held_out"]["mean_abs_error_ci"]]
+
+
+def test_test_counts_add_up():
+    assert fact("BACKEND_TESTS") + fact("BROWSER_TESTS") == fact("TESTS_PASSING")

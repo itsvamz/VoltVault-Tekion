@@ -983,9 +983,8 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
                 <div>
                   <strong>Hits its range on real cars</strong>
                   <p>
-                    {F.HELD_OUT_CARS} real used EVs held out of training, scored
-                    against an independent battery test (target{" "}
-                    {F.RANGE_TARGET_PCT}%).
+                    {F.HELD_OUT_LABEL}, held out of training and scored against
+                    an independent battery test (target {F.RANGE_TARGET_PCT}%).
                   </p>
                 </div>
               </div>

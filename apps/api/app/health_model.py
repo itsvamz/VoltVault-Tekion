@@ -129,7 +129,7 @@ def car_prior(vehicle, age_years):
         "estimate_now": est,
         "source": (
             f"VoltVault health model trained on {m['split']['train'] + m['split']['calibration']:,} real used EVs "
-            f"(independent battery tests, Zuvala et al. 2026, CC BY 4.0). On {m['split']['test']} cars it never saw: "
+            f"(independent battery tests, Zuvala et al. 2026, CC BY 4.0). On {m['split']['test']} held-out cars from Czechia, Slovakia and Poland: "
             f"{test['no_reading']['linear']['mean_abs_error']}-point average error without a reading, "
             f"{test['with_reading']['model_plus_learned_reading']['mean_abs_error']} with the car's BMS reading."
         ),

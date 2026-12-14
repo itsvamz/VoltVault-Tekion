@@ -30,7 +30,7 @@ export const EXPLAIN = {
       "Best estimate of health today and in the next two years, with an 80% range.",
     how: "Starts from what age, mileage and pack size predict, then a Bayesian line fit updates it with every confirmed reading. Dashboard readings are corrected for the bias learned from real cars.",
     data: `Trained on ${F.MODEL_CARS.toLocaleString("en-US")} real used EVs with independent battery tests (Zenodo, CC BY 4.0); ${F.HELD_OUT_CARS} held out for testing.`,
-    accuracy: `On held-out cars: ${F.fmt1(F.ERROR_NO_READING)} points average error from age and mileage alone, ${F.fmt1(F.ERROR_WITH_READING)} with the car's own reading.`,
+    accuracy: `On ${F.HELD_OUT_LABEL}: ${F.ERROR_NO_READING.toFixed(2)} points average error from age and mileage alone (95% CI ${F.ERROR_NO_READING_CI.join("–")}), ${F.ERROR_WITH_READING.toFixed(2)} with the car's own reading (${F.ERROR_WITH_READING_CI.join("–")}). Not yet validated on US cars.`,
     code: "health_model.py, forecast.py",
     shown: "Vehicle page",
   },
@@ -39,7 +39,10 @@ export const EXPLAIN = {
     means:
       "Whether Model H still predicts real diagnostic tests as well as it did when tested.",
     how: "For each confirmed diagnostic or independent test, Model H's estimate from age and mileage at that date. Over the latest 200 tests: the share inside its 80% range and the average error. Alerts below 75% coverage or above 120% of the reference error.",
-    data: "This dealer's confirmed diagnostic tests. The reference is the 549 held-out cars from Czechia, Slovakia and Poland until a locked US test exists.",
+    data:
+      "This dealer's confirmed diagnostic tests. The reference is the " +
+      F.HELD_OUT_LABEL +
+      " until a locked US test exists.",
     accuracy:
       "With few tests the figures are uncertain. Demo readings are synthetic, so in the demo this is not model performance.",
     code: "ml/drift.py, scripts/ml/nightly.py",

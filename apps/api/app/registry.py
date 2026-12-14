@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 
 REGISTRY_FILE = Path(__file__).parent / "data" / "model_registry.json"
-PUBLIC_KEYS = ("id", "name", "role", "version", "status", "method", "training", "domain", "held_out", "cross_validation", "planned", "note")
+PUBLIC_KEYS = ("id", "name", "role", "version", "status", "method", "training", "domain", "held_out", "cross_validation", "baselines", "planned", "note")
 
 
 @lru_cache(maxsize=1)

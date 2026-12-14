@@ -124,7 +124,69 @@
     "reasons": [
      "This is the model in use."
     ]
-   }
+   },
+   "baselines": [
+    {
+     "model": "fleet_average",
+     "label": "Fleet-average curve",
+     "in_use": false,
+     "mean_abs_error": 3.751,
+     "mean_abs_error_ci": [
+      3.493,
+      4.026
+     ],
+     "coverage": 0.902,
+     "coverage_ci": [
+      0.876,
+      0.923
+     ],
+     "mean_width": 14.555,
+     "mean_width_ci": [
+      14.288,
+      14.851
+     ]
+    },
+    {
+     "model": "age_bins",
+     "label": "Age bins",
+     "in_use": false,
+     "mean_abs_error": 2.608,
+     "mean_abs_error_ci": [
+      2.402,
+      2.824
+     ],
+     "coverage": 0.812,
+     "coverage_ci": [
+      0.778,
+      0.842
+     ],
+     "mean_width": 7.908,
+     "mean_width_ci": [
+      7.699,
+      8.128
+     ]
+    },
+    {
+     "model": "linear",
+     "label": "Linear, no reading",
+     "in_use": true,
+     "mean_abs_error": 2.22,
+     "mean_abs_error_ci": [
+      2.039,
+      2.411
+     ],
+     "coverage": 0.809,
+     "coverage_ci": [
+      0.778,
+      0.838
+     ],
+     "mean_width": 7.071,
+     "mean_width_ci": [
+      6.842,
+      7.332
+     ]
+    }
+   ]
   },
   {
    "id": "reading_correction",
@@ -249,7 +311,89 @@
     "reasons": [
      "This is the model in use."
     ]
-   }
+   },
+   "baselines": [
+    {
+     "model": "fleet_average",
+     "label": "Fleet-average curve",
+     "in_use": false,
+     "mean_abs_error": 3.751,
+     "mean_abs_error_ci": [
+      3.493,
+      4.026
+     ],
+     "coverage": 0.902,
+     "coverage_ci": [
+      0.876,
+      0.923
+     ],
+     "mean_width": 14.555,
+     "mean_width_ci": [
+      14.288,
+      14.851
+     ]
+    },
+    {
+     "model": "age_bins",
+     "label": "Age bins",
+     "in_use": false,
+     "mean_abs_error": 2.608,
+     "mean_abs_error_ci": [
+      2.402,
+      2.824
+     ],
+     "coverage": 0.812,
+     "coverage_ci": [
+      0.778,
+      0.842
+     ],
+     "mean_width": 7.908,
+     "mean_width_ci": [
+      7.699,
+      8.128
+     ]
+    },
+    {
+     "model": "linear",
+     "label": "Linear, no reading",
+     "in_use": true,
+     "mean_abs_error": 2.22,
+     "mean_abs_error_ci": [
+      2.039,
+      2.411
+     ],
+     "coverage": 0.809,
+     "coverage_ci": [
+      0.778,
+      0.838
+     ],
+     "mean_width": 7.071,
+     "mean_width_ci": [
+      6.842,
+      7.332
+     ]
+    },
+    {
+     "model": "linear_reading",
+     "label": "Linear + learned reading correction",
+     "in_use": true,
+     "mean_abs_error": 1.685,
+     "mean_abs_error_ci": [
+      1.545,
+      1.819
+     ],
+     "coverage": 0.77,
+     "coverage_ci": [
+      0.736,
+      0.807
+     ],
+     "mean_width": 4.786,
+     "mean_width_ci": [
+      4.576,
+      5.01
+     ]
+    }
+   ]
   },
   {
    "id": "H-gbm",
@@ -388,7 +532,89 @@
      "Coverage drops more than 5 points in age 0+ (62 cars): 0.758 vs 0.855 (95% interval [0.661, 0.855])",
      "Coverage is lower in age 3+ (133 cars): 0.835 vs 0.857"
     ]
-   }
+   },
+   "baselines": [
+    {
+     "model": "fleet_average",
+     "label": "Fleet-average curve",
+     "in_use": false,
+     "mean_abs_error": 3.751,
+     "mean_abs_error_ci": [
+      3.493,
+      4.026
+     ],
+     "coverage": 0.902,
+     "coverage_ci": [
+      0.876,
+      0.923
+     ],
+     "mean_width": 14.555,
+     "mean_width_ci": [
+      14.288,
+      14.851
+     ]
+    },
+    {
+     "model": "age_bins",
+     "label": "Age bins",
+     "in_use": false,
+     "mean_abs_error": 2.608,
+     "mean_abs_error_ci": [
+      2.402,
+      2.824
+     ],
+     "coverage": 0.812,
+     "coverage_ci": [
+      0.778,
+      0.842
+     ],
+     "mean_width": 7.908,
+     "mean_width_ci": [
+      7.699,
+      8.128
+     ]
+    },
+    {
+     "model": "linear",
+     "label": "Linear, no reading",
+     "in_use": true,
+     "mean_abs_error": 2.22,
+     "mean_abs_error_ci": [
+      2.039,
+      2.411
+     ],
+     "coverage": 0.809,
+     "coverage_ci": [
+      0.778,
+      0.838
+     ],
+     "mean_width": 7.071,
+     "mean_width_ci": [
+      6.842,
+      7.332
+     ]
+    },
+    {
+     "model": "gradient_boosting",
+     "label": "Gradient boosting, no reading",
+     "in_use": false,
+     "mean_abs_error": 2.212,
+     "mean_abs_error_ci": [
+      2.02,
+      2.419
+     ],
+     "coverage": 0.814,
+     "coverage_ci": [
+      0.781,
+      0.847
+     ],
+     "mean_width": 7.253,
+     "mean_width_ci": [
+      6.987,
+      7.55
+     ]
+    }
+   ]
   },
   {
    "id": "L",
@@ -420,6 +646,7 @@
     "models": "Not recorded in the data (no make or model column)",
     "powertrain": "Battery-electric only"
    },
+   "baselines": null,
    "report": null,
    "held_out": null,
    "cross_validation": null,
@@ -441,6 +668,7 @@
    "domain": {
     "note": "Any car with a known pack size; otherwise a flat dealer rate"
    },
+   "baselines": null,
    "report": null,
    "held_out": null,
    "cross_validation": null,
