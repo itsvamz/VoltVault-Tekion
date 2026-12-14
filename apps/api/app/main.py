@@ -1063,13 +1063,12 @@ def model_drift(s, dealer):
     return drift(
         all_records(s, "vehicle", dealer),
         all_records(s, "reading", dealer),
-        synthetic=os.getenv("DEMO_MODE", "true") == "true",
     )
 
 
 @app.get("/api/ml/drift")
 def ml_drift(a=Depends(actor), s=Depends(db)):
-    """Model H's predictions compared with confirmed diagnostic tests (manager only)."""
+    """Model H's predictions compared with real confirmed diagnostic tests (manager only)."""
     permit(a, ["manager"])
     return model_drift(s, a["dealer"])
 

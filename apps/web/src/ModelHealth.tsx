@@ -2,23 +2,32 @@ import { useQuery } from "@tanstack/react-query";
 import { How } from "./explain";
 
 type Api = <T = unknown>(path: string, body?: unknown) => Promise<T>;
+export type PipelineTest = {
+  readings: number;
+  coverage: number | null;
+  mean_abs_error: number | null;
+  would_flag: string[];
+  note: string;
+};
 export type Drift = {
   model: string;
   window: number;
+  target: number;
+  headline: string;
   readings: number;
   coverage: number | null;
   mean_abs_error: number | null;
   alerts: string[];
   status: "ok" | "alert" | "no_data";
-  synthetic: boolean;
   note: string;
   reference: { mean_abs_error: number; label: string };
   thresholds: { min_coverage: number; max_error: number };
+  pipeline_test: PipelineTest | null;
 };
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-/** Sources: Model H compared with every confirmed diagnostic test (manager only). */
+/** Sources: Model H compared with real confirmed diagnostic tests only (manager only). */
 export function ModelHealth({ api }: { api: Api }) {
   const q = useQuery({
     queryKey: ["ml-drift"],
@@ -32,6 +41,7 @@ export function ModelHealth({ api }: { api: Api }) {
         Loading model health…
       </section>
     );
+  const p = d.pipeline_test;
   return (
     <section
       className="card backtest-card"
@@ -42,15 +52,14 @@ export function ModelHealth({ api }: { api: Api }) {
         <h2 id="model-health-title">Model health</h2>
         <How k="model_drift" />
       </div>
-      {d.synthetic && <span className="badge amber">Synthetic demo data</span>}
-      <p className="muted small">
-        Model H's estimate from age and mileage, compared with every confirmed
-        diagnostic or independent test: {d.readings} reading
-        {d.readings === 1 ? "" : "s"} so far (latest {d.window} count).
+      <p data-testid="model-health-headline">
+        <strong>{d.headline}</strong>
       </p>
-      {d.status === "no_data" ? (
-        <p>No confirmed diagnostic tests yet.</p>
-      ) : (
+      <p className="muted small">
+        Model H's estimate from age and mileage, compared with each real
+        confirmed diagnostic or independent test (latest {d.window} count).
+      </p>
+      {d.status !== "no_data" && (
         <div className="backtest-figures">
           <div>
             <strong>{pct(d.coverage ?? 0)}</strong>
@@ -70,12 +79,31 @@ export function ModelHealth({ api }: { api: Api }) {
       )}
       {d.alerts.map((a) => (
         <div className="warning" key={a}>
-          {d.synthetic ? "Would alert on real data: " : "Alert: "}
-          {a}.
+          Alert: {a}.
         </div>
       ))}
       <p className="muted small">{d.note}</p>
       <p className="muted small">Reference: {d.reference.label}.</p>
+      {p && (
+        <details data-testid="model-health-pipeline">
+          <summary>
+            Pipeline test on demo data (synthetic, not model performance)
+          </summary>
+          <p className="muted small">
+            {p.readings} synthetic reading{p.readings === 1 ? "" : "s"}
+            {p.coverage !== null &&
+              `: ${pct(p.coverage)} inside the 80% range, ${p.mean_abs_error} pts average error`}
+            .
+          </p>
+          {p.would_flag.length > 0 && (
+            <p className="muted small">
+              The checks would flag: {p.would_flag.join("; ")}. This proves the
+              alert path runs; it says nothing about the model.
+            </p>
+          )}
+          <p className="muted small">{p.note}</p>
+        </details>
+      )}
     </section>
   );
 }

@@ -36,14 +36,22 @@ test("technology page shows the plan with live registry status", async ({
   await expect(page.getByText("PINN4SOH")).toBeVisible();
 });
 
-test("sources shows model health on synthetic data and N of 300 sales", async ({
+test("sources shows model health on real tests only and N of 300 sales", async ({
   page,
 }) => {
   await signIn(page, "manager");
   await page.goto("/settings/sources");
   const card = page.getByTestId("model-health");
-  await expect(card).toContainText("Synthetic demo data");
-  await expect(card).toContainText("not model performance");
+  await expect(page.getByTestId("model-health-headline")).toHaveText(
+    "Monitoring ready: 0 of 200 real diagnostic tests",
+  );
+  await expect(card.locator(".warning")).toHaveCount(0);
+  await expect(card.locator(".backtest-figures")).toHaveCount(0);
+  const pipeline = page.getByTestId("model-health-pipeline");
+  await expect(pipeline).not.toHaveAttribute("open", "");
+  await expect(pipeline.locator("summary")).toHaveText(
+    "Pipeline test on demo data (synthetic, not model performance)",
+  );
   await expect(page.getByTestId("calibration-progress")).toContainText(
     "of 300 measured sales",
   );
