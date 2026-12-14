@@ -8,14 +8,27 @@ The working loop: service capture → pack-aware evidence history → health ran
 
 | The brief asks for | VoltVault | Where |
 |---|---|---|
-| Battery health | An 80% range from confirmed readings, never a single guessed number. Charge level is rejected as health. | `domain.py` |
-| Remaining life | A Bayesian forecast (fleet prior from Geotab's 22,700-EV study, updated by each pack's readings) of when the pack reaches 80% and 70%. | `forecast.py` |
+| Battery health | A health model trained on 2,742 real used EVs estimates health from age, mileage and pack size, with no reading needed. Confirmed readings then sharpen it; dashboard readings are corrected for the bias learned from real cars. Always an 80% range. Charge level is rejected as health. | `health_model.py`, `domain.py` |
+| Remaining life | A Bayesian forecast that starts from this car's own expected ageing rate (health model: years plus mileage) and updates with each reading, projecting when the pack reaches 80% and 70%. Geotab's fleet rate is the fallback. | `forecast.py` |
 | Fair trade-in pricing | The starting market value already assumes a typical battery for the car's age, so the adjustment prices only the difference: this pack's forecast health in 3 years minus a typical pack's, times the value of one point of capacity (pack kWh × $/kWh, BNEF 2025 average $108/kWh by default). Thin evidence widens the offer range; the cap and reserve are dealer settings. | `pricing.py` |
 | Sustainability | The circularity planner gives each pack's probability of retail, retail with disclosure, or a second-life route, says which battery is worth testing next, and forecasts second-life supply (MWh) and embodied manufacturing CO₂e kept in use. | `circularity.py` |
 
 ## Is the forecast accurate?
 
-**On real cars.** `GET /api/validation/real-world` (Sources page) runs the forecast on 2,742 used battery-electric cars tested at resale in Czechia, Slovakia and Poland. Each car has its own BMS health reading and an independent Aviloo test from the same day. Given the car's reading as an "OEM dashboard" input, the 80% range contained the independent result for **81%** of cars, with a **2.0-point** average error. The same data shows 1.3 points of loss a year (95% CI 1.2–1.4), slower than the prior's 2.3, so the prior is cautious for this European sample. The cars are anonymised (no make or model), so this is a calibration check, not a per-model claim.
+**The health model.** `scripts/train_health_model.py` (pure Python, about 5 seconds) trains on 2,742 used battery-electric cars tested at resale in Czechia, Slovakia and Poland. Each has an independent Aviloo battery test, which is the target, plus the car's own BMS reading. The split is 60% train, 20% calibration and 20% test (549 cars never seen in training).
+
+- **Benchmarked, simplest kept:** quantile gradient boosting, age-group percentiles, a linear model and the Geotab fleet prior were scored on the same test cars. Boosting did not beat the linear model by the pre-set 5% margin on both error and range width, so the linear model ships: 0.80 points a year plus 0.69 per 10,000 miles.
+- **Calibrated range:** the 80% range uses Mondrian (per age group) conformal prediction. A single band covered only 31% of 1–2 year old cars, so the promise is now made per age group.
+- **Learned reading model:** the bias and noise of the car's own BMS reading are fitted the way an Optimized Kalman Filter fits its noise (minimising the fused estimate's error, Greenberg et al. 2023). Dashboards read 0.7 points low with ±2.6 noise.
+
+| On 549 held-out cars | Average error | 80% range width | Inside range |
+|---|---|---|---|
+| Fleet prior, no reading (previous) | 3.75 pts | 14.6 pts | 90% |
+| **Health model, no reading** | **2.22 pts** | **7.1 pts** | 81% |
+| Fleet prior + reading (previous) | 2.10 pts | 6.3 pts | 79% (57% for 5–7 yr cars) |
+| **Health model + learned reading** | **1.69 pts** | **4.8 pts** | 77% (71–88% by age group) |
+
+Limits: the cars are European and anonymised (no make or model), mostly under 8 years and 160,000 km. Estimates outside that range are flagged. The model describes a typical EV of a given age and mileage, not a specific model.
 
 Data: Zuvala, Bucsuhazy, Kadula & Dedek (2026), *State of Health of used EVs in Czechia, Slovakia and Poland: Aviloo test and BMS values*, Zenodo, [doi:10.5281/zenodo.22643868](https://doi.org/10.5281/zenodo.22643868), CC BY 4.0. The processed subset (age, odometer, both health values) is in `apps/api/app/data/used_ev_soh_cz_sk_pl.csv`.
 

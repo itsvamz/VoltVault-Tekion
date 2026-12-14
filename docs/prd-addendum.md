@@ -19,7 +19,7 @@ The product is now **VoltVault**. It answers Theme 4's **EV Trade-In Battery Hea
 
 - **Circularity planner** (`/circularity`): route probabilities per pack, a value-of-information queue for which battery to test next, a second-life supply forecast and embodied manufacturing CO₂e (IVL 2019, 61–106 kg/kWh), stated as footprint kept in use, not as avoided emissions.
 - **Forecast backtest** (Sources page, `GET /api/forecast/backtest`): a hold-out check of how often the 80% range contains a reading the model was not shown. On the synthetic fleet: 85% coverage, 1.5-point mean error. This is a method check, not field validation.
-- **Real-world validation** (Sources page, `GET /api/validation/real-world`): the forecast run on 2,742 real used EVs (Zenodo 10.5281/zenodo.22643868, CC BY 4.0) with the car's own reading as input; 81% of independent tests fell inside the 80% range, 2.0-point mean error. Measured loss 1.3 points a year vs the prior's 2.3, so the prior is cautious.
+- **Health model** (`health_model.py`, trained by `scripts/train_health_model.py`): estimates health from age, mileage and pack size, trained on 2,742 real used EVs (Zenodo 10.5281/zenodo.22643868, CC BY 4.0) with 549 held out. On those cars: 2.22-point error without a reading (fleet prior 3.75) and 1.69 with the car's BMS reading (previous 2.10). Linear beat gradient boosting under a pre-set selection rule. Mondrian conformal ranges, plus a learned BMS bias and noise (Optimized Kalman Filter objective). It is the forecast's per-car prior; Geotab is the fallback.
 - **Market calibration**: the value of a health point fitted from the dealer's own closed EV deals (at least 30, 80% range excluding zero); otherwise the policy rate stays.
 - **Tekion connection**: inventory and closed-deal imports from DMS exports, a "Send to Tekion" appraisal outbox, and an APC push that runs only when all `TEKION_APC_*` settings are present.
 - **Reports analytics**: live-report coverage of inventory, out-of-date and expiring reports, coverage by make, evidence quality, a filterable register and CSV export.
@@ -27,7 +27,7 @@ The product is now **VoltVault**. It answers Theme 4's **EV Trade-In Battery Hea
 
 ## Verification now
 
-- 93 backend tests (evidence, warranty, workflow, reliability, forecast, circularity, pricing, calibration, real-world validation, Tekion import and outbox, assistant grounding).
+- 101 backend tests (evidence, warranty, workflow, reliability, forecast, circularity, pricing, calibration, health model, real-world validation, Tekion import and outbox, assistant grounding).
 - 10 browser journeys including axe WCAG A/AA scans at desktop and mobile widths, all passing.
 - Production build and typecheck passing.
 

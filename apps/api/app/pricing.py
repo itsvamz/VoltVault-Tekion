@@ -66,7 +66,10 @@ def battery_pricing(vehicle, fit, policy, today, calibration=None):
         per_point = policy["dollars_per_point"]
         basis = "pack size unknown, so the flat policy rate applies"
     mean, sd = _band(fit["mean"], fit["cov"], fit["now"] + HORIZON_YEARS)
-    typical = PRIOR["start"] + PRIOR["slope"] * (age + HORIZON_YEARS)
+    # "Typical" is what the starting value already assumes: for the health model, a car of
+    # this age and mileage; otherwise the fleet average for the age.
+    line = fit.get("prior") or PRIOR
+    typical = line["start"] + line["slope"] * (age + HORIZON_YEARS)
     return {
         "method": METHOD,
         "horizon_years": HORIZON_YEARS,

@@ -863,14 +863,14 @@ def _datasets():
         {
             "title": "Used-EV battery health tests (Czechia, Slovakia, Poland)",
             "scale": "2,742 used EVs; car-reported health and an independent Aviloo test on the same day",
-            "use": "Checks the forecast on real cars it was never fitted on",
+            "use": "Trains the health model (age, mileage, pack size to health) and the dashboard-reading correction; 549 cars held out to test it",
             "source": realworld.SOURCE["label"],
             "url": realworld.SOURCE["url"],
         },
         {
             "title": "Geotab EV battery health study (2026)",
             "scale": "22,700+ EVs across 21 models",
-            "use": "Fleet ageing rate the forecast starts from (2.3% a year)",
+            "use": "Fallback ageing rate (2.3% a year) when mileage is unknown or the pack was replaced",
             "source": PRIOR["source"],
             "url": PRIOR["url"],
         },

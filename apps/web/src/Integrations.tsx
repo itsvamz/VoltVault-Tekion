@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { How } from "./explain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type Api = <T = any>(path: string, body?: unknown) => Promise<T>;
@@ -29,80 +30,91 @@ export function parseCsv(text: string): Row[] {
   return body.map((l) => Object.fromEntries(head.map((h, i) => [h.trim(), (l[i] ?? "").trim()])));
 }
 
+type Score = { coverage: number; mean_abs_error: number; mean_width: number };
 type Validation = {
   cars: number;
-  median_age_years: number;
-  dashboard_to_independent: { coverage: number; target: number; mean_abs_error: number };
-  prior_only: { coverage: number };
-  ageing: { loss_per_year: number; ci95: [number, number]; prior_loss_per_year: number };
-  bms_gap: { mean: number; within_3_points: number; p10: number; p90: number };
-  curve: { years: [number, number]; cars: number; median: number; p10: number; p90: number; prior: number }[];
+  health_model: {
+    chosen: string;
+    selection_reason: string;
+    split: { train: number; calibration: number; test: number };
+    no_reading: { model: Score; fleet_prior: Score; gradient_boosting: Score; age_bins: Score };
+    with_reading: { model: Score; previous: Score };
+    by_age_group: { model: { from_years: number; cars: number; coverage: number }[] };
+    per_year: number;
+    per_10k_miles: number;
+    reading_bias: number;
+    reading_noise: number;
+  };
   source: { label: string; url: string; licence: string };
   note: string;
 };
 
-/** The forecast checked against 2,742 real used EVs it was never fitted on. */
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+/** The battery health model, trained on real used EVs and scored on cars it never saw. */
 export function RealWorldCheck({ api }: { api: Api }) {
   const q = useQuery({ queryKey: ["real-world"], queryFn: () => api<Validation>("/validation/real-world"), staleTime: Infinity });
   if (q.isError) return null;
   const d = q.data;
-  if (!d) return <section className="card backtest-card" aria-busy="true">Loading real-world check…</section>;
+  if (!d) return <section className="card backtest-card" aria-busy="true">Loading health model results…</section>;
+  const m = d.health_model;
+  const rows: [string, Score, boolean][] = [
+    ["Fleet average (previous)", m.no_reading.fleet_prior, false],
+    ["Age-group percentiles", m.no_reading.age_bins, false],
+    ["Gradient boosting", m.no_reading.gradient_boosting, m.chosen === "gradient_boosting"],
+    ["Linear model", m.no_reading.model, m.chosen === "linear"],
+  ];
   return (
     <section className="card backtest-card" aria-labelledby="realworld-title">
-      <h2 id="realworld-title">Checked on real used EVs</h2>
+      <div className="how-title"><h2 id="realworld-title">Battery health model, tested on real EVs</h2><How k="model_health" /></div>
       <div className="backtest-figures">
         <div>
-          <strong>{Math.round(d.dashboard_to_independent.coverage * 100)}%</strong>
-          <small>
-            of independent battery tests fell inside the 80% range set from the car's own reading (target{" "}
-            {Math.round(d.dashboard_to_independent.target * 100)}%)
-          </small>
+          <strong>{m.no_reading.model.mean_abs_error} pts</strong>
+          <small>average error from age and mileage alone (fleet average: {m.no_reading.fleet_prior.mean_abs_error})</small>
         </div>
         <div>
-          <strong>{d.dashboard_to_independent.mean_abs_error} pts</strong>
-          <small>average error against the independent test</small>
+          <strong>{m.with_reading.model.mean_abs_error} pts</strong>
+          <small>with the car's own reading (previous: {m.with_reading.previous.mean_abs_error})</small>
         </div>
         <div>
-          <strong>{d.cars.toLocaleString()}</strong>
-          <small>used EVs, median {d.median_age_years} years old</small>
+          <strong>{m.split.test}</strong>
+          <small>test cars the model never saw, of {d.cars.toLocaleString()}</small>
         </div>
       </div>
-      <table className="rw-curve">
-        <caption>Measured health by age vs the fleet prior</caption>
+      <table className="rw-curve rw-models">
+        <caption>Without a reading, scored on the test cars</caption>
         <thead>
           <tr>
-            <th scope="col">Age</th>
-            <th scope="col">Cars</th>
-            <th scope="col">Middle 80% measured</th>
-            <th scope="col">Median</th>
-            <th scope="col">Prior</th>
+            <th scope="col">Model</th>
+            <th scope="col">Error</th>
+            <th scope="col">80% range width</th>
+            <th scope="col">Inside range</th>
           </tr>
         </thead>
         <tbody>
-          {d.curve.map((c) => (
-            <tr key={c.years[0]}>
+          {rows.map(([name, r, shipped]) => (
+            <tr key={name} className={shipped ? "is-shipped" : undefined}>
               <th scope="row">
-                {c.years[0]}–{c.years[1]} yrs
+                {name}
+                {shipped && <span className="badge green">In use</span>}
               </th>
-              <td>{c.cars}</td>
-              <td>
-                <span className="rw-band" role="img" aria-label={`${c.p10} to ${c.p90}%`}>
-                  <i style={{ left: `${(c.p10 - 70) * (100 / 35)}%`, width: `${(c.p90 - c.p10) * (100 / 35)}%` }} />
-                  <b style={{ left: `${(c.prior - 70) * (100 / 35)}%` }} />
-                </span>
-              </td>
-              <td>{c.median}%</td>
-              <td>{c.prior}%</td>
+              <td>{r.mean_abs_error} pts</td>
+              <td>{r.mean_width} pts</td>
+              <td>{pct(r.coverage)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="muted">
-        These cars lose {d.ageing.loss_per_year} points a year (95% range {d.ageing.ci95.join("–")}), slower than the
-        prior's {d.ageing.prior_loss_per_year}, so the prior is on the cautious side. Car-reported health was within 3
-        points of the independent test for {Math.round(d.bms_gap.within_3_points * 100)}% of cars. {d.note}
+      <p className="muted small">
+        {m.selection_reason}. The 80% range is calibrated per age group:{" "}
+        {m.by_age_group.model.map((g) => `${pct(g.coverage)} at ${g.from_years}+ yrs`).join(", ")}.
       </p>
-      <p className="muted">
+      <p className="muted small">
+        Learned from the data: {Math.abs(m.per_year)} points a year plus {Math.abs(m.per_10k_miles)} per 10,000 miles.
+        Car dashboards read {Math.abs(m.reading_bias)} points low on average with ±{m.reading_noise} noise, so their readings
+        are corrected and weighted accordingly. {d.note}
+      </p>
+      <p className="muted small">
         Data:{" "}
         <a href={d.source.url} target="_blank" rel="noreferrer">
           {d.source.label}
@@ -232,7 +244,7 @@ export function TekionConnector({ api }: { api: Api }) {
             </details>
           ) : null}
 
-          <h3>Market value of battery health</h3>
+          <div className="how-title"><h3>Market value of battery health</h3><How k="value_per_point" /></div>
           {c?.status === "calibrated" ? (
             <>
               <div className="backtest-figures tekion-figures">

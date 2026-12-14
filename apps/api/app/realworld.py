@@ -108,8 +108,32 @@ def validation():
                 }
             )
 
+    from . import health_model
+
+    m = health_model.model()
+    t = m["test_results"]
+    shipped = m["chosen"]
+    b0, b_age, b_km, _ = m["linear"]["coef"]
+    model_summary = {
+        "method": m["method"],
+        "chosen": shipped,
+        "selection_reason": m["selection_reason"],
+        "split": m["split"],
+        "no_reading": {"model": t["no_reading"][shipped], "fleet_prior": t["no_reading"]["fleet_prior"],
+                       "gradient_boosting": t["no_reading"]["gradient_boosting"], "age_bins": t["no_reading"]["age_bin_percentiles"]},
+        "with_reading": {"model": t["with_reading"]["model_plus_learned_reading"],
+                         "previous": t["with_reading"]["app_v1_fleet_prior_plus_reading"]},
+        "by_age_group": {"model": t["by_age_group"][shipped], "with_reading": t["by_age_group"]["with_reading"],
+                         "previous_with_reading": t["by_age_group"]["app_v1_with_reading"]},
+        "per_year": round(b_age, 2),
+        "per_10k_miles": round(b_km * 1.609344, 2),
+        "reading_bias": m["reading_model"]["bias"],
+        "reading_noise": m["reading_model"]["noise_sd"],
+    }
+
     return {
         "method": METHOD,
+        "health_model": model_summary,
         "cars": n,
         "median_age_years": round(median(ts), 1),
         "dashboard_to_independent": {
@@ -132,7 +156,7 @@ def validation():
         },
         "curve": curve,
         "source": SOURCE,
-        "note": "Independent data the model was never fitted on. Cars are European resale "
-        "tests, anonymised (no make or model), so treat this as a calibration check, not a "
-        "claim about any one model.",
+        "note": "Scores come from test cars held out of training. The cars are European resale "
+        "tests, anonymised (no make or model), so the model speaks for a typical EV of a given "
+        "age and mileage, not for any one model.",
     }

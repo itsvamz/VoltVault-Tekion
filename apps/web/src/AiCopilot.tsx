@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { How } from "./explain";
 import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, ResponsiveContainer } from "recharts";
 import { ArrowRight, Crosshair, Leaf, MessageCircle, Recycle, Sparkles, TrendingDown } from "lucide-react";
@@ -42,6 +43,7 @@ export function AiCopilot({ api, role }: { api: Api; role: string }) {
   const last = d.pipeline.at(-1);
   const canCapture = role !== "sales";
   const models = [
+    "Health model (trained on real EVs)",
     "Bayesian forecast",
     "Value of information",
     ai.data?.chat_model ? `${ai.data.chat_model} (chat)` : "MiniLM help search",
@@ -71,6 +73,7 @@ export function AiCopilot({ api, role }: { api: Api; role: string }) {
           <h3>
             <Crosshair size={16} /> Test these next
           </h3>
+          <span className="how-corner"><How k="value_of_reading" /></span>
           {queue.length === 0 ? (
             <p className="ai-muted">Every route is settled by current evidence.</p>
           ) : (
@@ -105,6 +108,7 @@ export function AiCopilot({ api, role }: { api: Api; role: string }) {
           <h3>
             <Recycle size={16} /> Circularity
           </h3>
+          <span className="how-corner"><How k="route" /></span>
           <div className="ai-big">
             <strong>
               {Math.round(d.embodied_t_co2e_in_use[0])}–{Math.round(d.embodied_t_co2e_in_use[1])} t
@@ -140,6 +144,7 @@ export function AiCopilot({ api, role }: { api: Api; role: string }) {
           <h3>
             <TrendingDown size={16} /> Second-life supply
           </h3>
+          <span className="how-corner"><How k="second_life" /></span>
           {last && (
             <div className="ai-big">
               <strong>≈{last.mwh} MWh</strong>

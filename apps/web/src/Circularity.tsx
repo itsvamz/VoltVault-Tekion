@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { How } from "./explain";
 import { useQuery } from "@tanstack/react-query";
 import {
   Area,
@@ -95,6 +96,7 @@ export function CircularityCard({ plan }: { plan?: PackPlan }) {
         <Recycle size={18} />
         <h2 id="circ-card-title">Next life for this pack</h2>
         <span className={"badge " + STATUS_TONE[plan.status]}>{plan.label}</span>
+        <How k="route" />
       </div>
       <ProbabilityBar p={plan.probabilities} />
       <p>{plan.reason}.</p>
@@ -171,7 +173,7 @@ export function CircularityPage({ api }: { api: Api }) {
           <span>MWh, retail-routed packs</span>
         </div>
         <div className="circ-kpi-green">
-          <small>Embodied CO₂e kept in use</small>
+          <small>Embodied CO₂e kept in use <How k="embodied_co2" /></small>
           <strong>{range(d.embodied_t_co2e_in_use)}</strong>
           <span>tonnes of manufacturing footprint</span>
         </div>
@@ -183,6 +185,7 @@ export function CircularityPage({ api }: { api: Api }) {
             <Crosshair size={18} />
             <h2 id="measure-next">Measure next</h2>
             <span className="badge mint">Value of information</span>
+            <How k="value_of_reading" />
           </div>
           <p className="muted">
             Ranked by how much one diagnostic reading today would firm up the routing decision. Testing these first
@@ -224,6 +227,7 @@ export function CircularityPage({ api }: { api: Api }) {
           <div className="circ-card-head">
             <BrainCircuit size={18} />
             <h2 id="pipeline">Second-life supply forecast</h2>
+            <How k="second_life" />
           </div>
           <p className="muted">
             Nominal capacity expected to fall below {d.thresholds.second_life}% (cumulative), with an 80% band. Use it
@@ -263,6 +267,7 @@ export function CircularityPage({ api }: { api: Api }) {
         <div className="circ-card-head">
           <Recycle size={18} />
           <h2 id="routes">Route for every pack</h2>
+          <How k="route" align="start" />
           <span className="circ-legend">
             {(Object.keys(ROUTE_NAME) as Route[]).map((k) => (
               <span key={k}>

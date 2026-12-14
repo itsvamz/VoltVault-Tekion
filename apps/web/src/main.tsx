@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { CalcMap, How } from "./explain";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -18,6 +19,7 @@ import {
 } from "@tanstack/react-query";
 import {
   BatteryCharging,
+  Cpu,
   Plug,
   LayoutList,
   Car,
@@ -54,6 +56,7 @@ import {
 import { ForecastBacktest, ForecastCard, type Forecast } from "./forecast";
 import { RealWorldCheck, SendToTekion, TekionConnector } from "./Integrations";
 import { HeroPack } from "./HeroBattery";
+import { TechPlan } from "./TechPlan";
 import { VinCheck } from "./vin";
 import { Assistant, VoiceButton } from "./Assistant";
 import { CircularityCard, CircularityPage, type PackPlan } from "./Circularity";
@@ -325,7 +328,7 @@ function LifeBlock({
       aria-label="Projected usable life"
     >
       <div className="life-head">
-        <small>Projected usable life</small>
+        <small>Projected usable life {variant === "staff" && <How k="remaining_life" align="start" />}</small>
         <Badge tone={life.status === "projected" ? "teal" : "amber"}>
           {life.status === "projected"
             ? `${life.annual_loss_pp} pts/yr observed`
@@ -750,15 +753,18 @@ function Dashboard() {
         <div className="dash-analytics">
           <div className="dash-chart-card">
             <h3>Fleet health</h3>
+            <p className="sr-only">{healthBuckets.map((b) => `${b.name}: ${b.value}`).join(", ")}</p>
+            <div aria-hidden="true">
             <ResponsiveContainer width="100%" height={220}>
-              <PieChart>
-                <Pie data={healthBuckets} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={3} dataKey="value">
+              <PieChart accessibilityLayer={false}>
+                <Pie rootTabIndex={-1} data={healthBuckets} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={3} dataKey="value">
                   {healthBuckets.map((_, i) => <Cell key={i} fill={HEALTH_COLORS[i]} />)}
                 </Pie>
                 <Tooltip />
                 <Legend verticalAlign="bottom" height={36} />
               </PieChart>
             </ResponsiveContainer>
+            </div>
           </div>
           <div className="dash-chart-card">
             <h3>Inventory by make</h3>
@@ -847,15 +853,18 @@ function Dashboard() {
         <div className="dash-analytics" style={{ gridTemplateColumns: "1fr 1fr" }}>
           <div className="dash-chart-card">
             <h3>Fleet health</h3>
+            <p className="sr-only">{healthBuckets.map((b) => `${b.name}: ${b.value}`).join(", ")}</p>
+            <div aria-hidden="true">
             <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
-                <Pie data={healthBuckets} cx="50%" cy="50%" innerRadius={50} outerRadius={78} paddingAngle={3} dataKey="value">
+              <PieChart accessibilityLayer={false}>
+                <Pie rootTabIndex={-1} data={healthBuckets} cx="50%" cy="50%" innerRadius={50} outerRadius={78} paddingAngle={3} dataKey="value">
                   {healthBuckets.map((_, i) => <Cell key={i} fill={HEALTH_COLORS[i]} />)}
                 </Pie>
                 <Tooltip />
                 <Legend verticalAlign="bottom" height={36} />
               </PieChart>
             </ResponsiveContainer>
+            </div>
           </div>
           <div className="dash-chart-card">
             <h3>Latest reading, by month</h3>
@@ -942,15 +951,18 @@ function Dashboard() {
       <div className="dash-analytics" style={{ gridTemplateColumns: "1fr 1fr" }}>
         <div className="dash-chart-card">
           <h3>Fleet health</h3>
+          <p className="sr-only">{healthBuckets.map((b) => `${b.name}: ${b.value}`).join(", ")}</p>
+          <div aria-hidden="true">
           <ResponsiveContainer width="100%" height={200}>
-            <PieChart>
-              <Pie data={healthBuckets} cx="50%" cy="50%" innerRadius={50} outerRadius={78} paddingAngle={3} dataKey="value">
+            <PieChart accessibilityLayer={false}>
+              <Pie rootTabIndex={-1} data={healthBuckets} cx="50%" cy="50%" innerRadius={50} outerRadius={78} paddingAngle={3} dataKey="value">
                 {healthBuckets.map((_, i) => <Cell key={i} fill={HEALTH_COLORS[i]} />)}
               </Pie>
               <Tooltip />
               <Legend verticalAlign="bottom" height={36} />
             </PieChart>
           </ResponsiveContainer>
+          </div>
         </div>
         <div className="dash-chart-card">
           <h3>Inventory by make</h3>
@@ -1035,6 +1047,16 @@ function App() {
     window.addEventListener("battery-session-expired", expire);
     return () => window.removeEventListener("battery-session-expired", expire);
   }, []);
+  if (loc.pathname === "/technology")
+    return (
+      <TechPlan
+        brand={
+          <Link className="lp-brand" to="/">
+            <VoltVaultLogo size={30} /> <span className="vv-word"><b>Volt</b>Vault</span>
+          </Link>
+        }
+      />
+    );
   if (loc.pathname.startsWith("/r/"))
     return (
       <Routes>
@@ -1067,6 +1089,7 @@ function App() {
     { p: "/reports", t: "Reports", Icon: FileText },
     { p: "/circularity", t: "Circularity", Icon: Recycle },
     { p: "/settings/sources", t: "Sources", Icon: Settings },
+    { p: "/technology", t: "Technology", Icon: Cpu },
   ];
   return (
     <div className="ws">
@@ -1508,7 +1531,7 @@ function Detail() {
           <section className="card summary">
             <div className="health-overview">
               <div className="summary-top">
-                <span>Estimated battery health</span>
+                <span>Battery health from readings <How k="measured_health" align="start" /></span>
                 <div className="badge-row">
                   {v.evidence_state === "baseline_only" && (
                     <Badge tone="amber">Baseline only</Badge>
@@ -1769,7 +1792,7 @@ function Detail() {
                 {date(v.base_effective_date || h.as_of)}
               </small>
               <div className="price-row">
-                <span>Battery adjustment</span>
+                <span>Battery adjustment <How k="battery_adjustment" align="start" /></span>
                 <strong>
                   {v.recommendation.adjustment
                     ? v.recommendation.adjustment.map(money).join(" to ")
@@ -1781,7 +1804,7 @@ function Detail() {
                 <strong>{money(v.recommendation.reserve)}</strong>
               </div>
               <div className="offer">
-                <small>Suggested appraisal</small>
+                <small>Suggested appraisal <How k="suggested_appraisal" align="start" /></small>
                 <strong>
                   {v.recommendation.interval
                     ? v.recommendation.interval.map(money).join(" – ")
@@ -2684,9 +2707,11 @@ function Reports() {
           <div className="dash-analytics">
             <div className="dash-chart-card">
               <h3>Report status</h3>
+              <p className="sr-only">{statusData.map((b) => `${b.name}: ${b.value}`).join(", ")}</p>
+              <div aria-hidden="true">
               <ResponsiveContainer width="100%" height={220}>
-                <PieChart>
-                  <Pie data={statusData} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={2} dataKey="value">
+                <PieChart accessibilityLayer={false}>
+                  <Pie rootTabIndex={-1} data={statusData} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={2} dataKey="value">
                     {statusData.map((d) => (
                       <Cell key={d.name} fill={d.color} />
                     ))}
@@ -2695,6 +2720,7 @@ function Reports() {
                   <Legend verticalAlign="bottom" height={36} />
                 </PieChart>
               </ResponsiveContainer>
+              </div>
             </div>
             <div className="dash-chart-card">
               <h3>Coverage by make</h3>
@@ -2896,7 +2922,7 @@ function ReportBody({ p, token }: { p: Payload; token?: string }) {
           </div>
         ))}
       </div>
-      <h2>Warranty information</h2>
+      <div className="how-title"><h2>Warranty information</h2><How k="warranty" /></div>
       <p>{p.warranty}</p>
       <h2>What this report tells you</h2>
       <p>{p.limitations}</p>
@@ -3072,6 +3098,7 @@ function Sources() {
         )}
         {q.data?.policy && <TekionConnector api={api} />}
         <ForecastBacktest api={api} />
+        <CalcMap />
         <section className="card">
           <h2>Demo dealership</h2>
           <Badge tone="amber">Synthetic inventory</Badge>
@@ -3439,6 +3466,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
             <a href="#sdgs">SDGs</a>
             <a href="#roles">Roles</a>
             <a href="#insights">Insights</a>
+            <Link to="/technology">Technology</Link>
           </nav>
           <button className="btn primary" onClick={go}>
             Launch demo <ArrowRight size={15} />
@@ -3477,7 +3505,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
             <ul className="lp-hero-proof" aria-label="Proof points">
               <li>
                 <ShieldCheck size={16} aria-hidden="true" />
-                <span><strong>81%</strong> on 2,742 real EVs</span>
+                <span>Trained on <strong>2,742</strong> real EVs</span>
               </li>
               <li>
                 <Plug size={16} aria-hidden="true" />
@@ -3485,7 +3513,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
               </li>
               <li>
                 <Check size={16} aria-hidden="true" />
-                <span><strong>93</strong> tests passing</span>
+                <span><strong>101</strong> tests passing</span>
               </li>
             </ul>
           </div>
@@ -3585,11 +3613,13 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
           </div>
           <div className="lp-theme-cards">
             {THEME.map((t) => (
-              <div className="lp-theme-chip" key={t.title}>
+              <div className={"lp-theme-chip" + (t.ours ? " ours" : "")} key={t.title}>
                 <span className="lp-theme-chip-icon">{React.createElement(t.icon as typeof Camera, { size: 18 })}</span>
                 <div className="lp-theme-chip-text">
                   <span>{t.title}</span>
+                  {t.ours && <small>{t.desc}</small>}
                 </div>
+                {t.ours && <span className="lp-theme-ours">Our build</span>}
               </div>
             ))}
           </div>
@@ -3622,30 +3652,30 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
                 <div
                   className="lp-ring"
                   role="img"
-                  aria-label="81% of independent battery tests on 2,742 real used EVs fell inside the forecast's 80% range; the target is 80%"
+                  aria-label="81% of 549 held-out real used EVs fell inside the health model's 80% range; the target is 80%"
                   style={{ "--p": 81 } as React.CSSProperties}
                 >
                   <span>81%</span>
                 </div>
                 <div>
                   <strong>Hits its range on real cars</strong>
-                  <p>2,742 used EVs, checked against an independent battery test (target 80%).</p>
+                  <p>549 real used EVs held out of training, scored against an independent battery test (target 80%).</p>
                 </div>
               </div>
               <div className="lp-proof-card">
-                <div className="lp-scale" role="img" aria-label="Average miss of 2 points on a 0 to 100 health scale">
+                <div className="lp-scale" role="img" aria-label="Average miss of 1.7 points on a 0 to 100 health scale">
                   <i />
                   <b />
-                  <span>±2.0</span>
+                  <span>±1.7</span>
                 </div>
                 <div>
-                  <strong>Misses by 2 points</strong>
-                  <p>Average error on cars it was never fitted on. Open data, CC BY 4.0.</p>
+                  <strong>Misses by 1.7 points</strong>
+                  <p>Average error with the car's own reading, on held-out cars (2.2 from age and mileage alone).</p>
                 </div>
               </div>
               <div className="lp-proof-card wide">
                 <span className="lp-pass">
-                  <Check size={16} aria-hidden="true" /> 93 tests passing
+                  <Check size={16} aria-hidden="true" /> 101 tests passing
                 </span>
                 <ul className="lp-chips" aria-label="What the tests cover">
                   {["Evidence", "Pricing", "Forecast", "Privacy", "Tekion import"].map((c) => (
@@ -3746,7 +3776,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
           <div className="lp-footer-brand">
             <VoltVaultLogo size={24} /> <span className="vv-word"><b>Volt</b>Vault</span>
           </div>
-          <p>Independent Tek-Qubit hackathon concept, not affiliated with or endorsed by Tekion. Forecasts are built on and checked against real EV battery data (Geotab fleet study; 2,742 used-EV tests on Zenodo). The Northline Motors demo inventory is synthetic.</p>
+          <p>Independent Tek-Qubit hackathon concept, not affiliated with or endorsed by Tekion. The health model is trained on 2,742 real used-EV battery tests (Zenodo, CC BY 4.0) and scored on cars it never saw; the Geotab fleet study is the fallback. The Northline Motors demo inventory is synthetic.</p>
         </div>
       </footer>
     </div>

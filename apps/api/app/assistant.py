@@ -133,6 +133,11 @@ def fleet_facts(plan):
             )
             + "."
         )
+    else:
+        lines.append(
+            "Batteries to measure next: none. Current evidence settles every pack's route over the "
+            f"{plan['horizon_years']}-year horizon, so another reading would not change a decision."
+        )
     last = plan["pipeline"][-1] if plan["pipeline"] else None
     if last:
         lines.append(

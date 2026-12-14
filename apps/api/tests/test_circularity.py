@@ -65,7 +65,11 @@ def test_fleet_endpoint_ranks_measure_next_and_projects_the_pipeline():
     assert sum(r["counts"].values()) == 26
     voi = {i["id"]: i["value_of_reading"] for i in r["items"]}
     queue = r["measure_next"]
-    assert queue and all(voi[a] >= voi[b] for a, b in zip(queue, queue[1:]))
+    # Ranked by value of a reading; an empty queue must mean every route is already settled.
+    assert all(voi[a] >= voi[b] for a, b in zip(queue, queue[1:]))
+    status = {i["id"]: i["status"] for i in r["items"]}
+    assert all(status[i] == "measure" for i in queue)
+    assert queue or "measure" not in status.values()
     cumulative = [row["mwh"] for row in r["pipeline"]]
     assert cumulative == sorted(cumulative) and len(cumulative) == 10
     assert all(row["low"] <= row["mwh"] <= row["high"] for row in r["pipeline"])

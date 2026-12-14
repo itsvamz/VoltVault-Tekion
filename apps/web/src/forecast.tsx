@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { How } from "./explain";
 import {
   Area,
   CartesianGrid,
@@ -36,7 +37,8 @@ export type Forecast = {
   now_age?: number;
   curve?: { age: number; mean: number; low: number; high: number }[];
   observations?: { age: number; value: number; date: string }[];
-  prior: { slope: number; source: string; url: string };
+  prior: { slope: number; source: string; url: string; kind?: "health_model" | "fleet"; km_per_year?: number };
+  model_estimate?: { estimate: number; interval: number[]; inside_training_range: boolean } | null;
   disclaimer?: string;
 };
 
@@ -82,7 +84,7 @@ export function ForecastCard({ f }: { f: Forecast }) {
       <div className="forecast-head">
         <div>
           <div className="eyebrow">
-            <BrainCircuit size={14} /> Battery forecast
+            <BrainCircuit size={14} /> Battery forecast <How k="model_health" align="start" />
           </div>
           <h2 id="forecast-title">
             {f.estimate}%{" "}
@@ -91,6 +93,12 @@ export function ForecastCard({ f }: { f: Forecast }) {
             </small>
           </h2>
           <p>{f.reason}</p>
+          {f.status === "updated" && f.model_estimate && (
+            <p className="forecast-model-only">
+              Age and mileage alone predicted {f.model_estimate.estimate}% ({f.model_estimate.interval.map(Math.round).join("–")}%)
+              {f.model_estimate.inside_training_range ? "" : ", outside the model's training range"}.
+            </p>
+          )}
         </div>
         <span className="badge teal">Bayesian model</span>
       </div>
@@ -113,7 +121,7 @@ export function ForecastCard({ f }: { f: Forecast }) {
             <i className="dot vehicle" /> This vehicle's readings {weight}%
           </span>
           <span>
-            <i className="dot fleet" /> Fleet average {100 - weight}%
+            <i className="dot fleet" /> {f.prior.kind === "health_model" ? "Health model" : "Fleet average"} {100 - weight}%
           </span>
         </div>
       </div>
@@ -213,26 +221,34 @@ export function ForecastCard({ f }: { f: Forecast }) {
         <div>
           <small>Capacity loss</small>
           <strong>{f.annual_loss}%/yr</strong>
-          <span>fleet average {-f.prior.slope}%/yr</span>
+          <span>
+            {f.prior.kind === "health_model" ? "expected for its mileage" : "fleet average"} {(-f.prior.slope).toFixed(1)}%/yr
+          </span>
         </div>
       </div>
 
       <details>
         <summary>How this forecast works</summary>
-        <p>
-          It starts from a published fleet average and updates it with every
-          confirmed reading from this pack (Bayesian linear regression). With no
-          readings it shows the fleet average for a pack of this age; each
-          reading pulls the estimate toward this vehicle's own history. Ranges
-          cover 80% of likely outcomes.
-        </p>
+        {f.prior.kind === "health_model" ? (
+          <p>
+            It starts from this car's own expected health: a model trained on real used EVs predicts it from age,
+            mileage and pack size. Every confirmed reading then updates that estimate (Bayesian linear regression).
+            Dashboard readings are corrected for the bias the model learned. Ranges cover 80% of likely outcomes.
+          </p>
+        ) : (
+          <p>
+            It starts from a published fleet average and updates it with every confirmed reading from this pack
+            (Bayesian linear regression). With no readings it shows the fleet average for a pack of this age. Ranges
+            cover 80% of likely outcomes.
+          </p>
+        )}
         <p>
           Pack age {f.age_years} years, from the {f.age_basis}.{" "}
           {f.readings_used} reading date
           {f.readings_used === 1 ? "" : "s"} used.
         </p>
         <p>
-          Fleet prior:{" "}
+          {f.prior.kind === "health_model" ? "Health model" : "Fleet prior"}:{" "}
           <a href={f.prior.url} target="_blank" rel="noreferrer">
             {f.prior.source}
           </a>
@@ -273,7 +289,7 @@ export function ForecastBacktest({ api }: { api: <T = any>(path: string) => Prom
   const misses = data.rows.filter((r) => !r.inside);
   return (
     <section className="card backtest-card" aria-labelledby="backtest-title">
-      <h2 id="backtest-title">How accurate is the forecast?</h2>
+      <div className="how-title"><h2 id="backtest-title">How accurate is the forecast?</h2><How k="backtest" /></div>
       {data.packs === 0 ? (
         <p className="muted">Needs packs with at least three reading dates.</p>
       ) : (

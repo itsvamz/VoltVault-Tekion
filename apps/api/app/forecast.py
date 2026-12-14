@@ -78,16 +78,29 @@ def fit(vehicle, readings, assessment, events, today):
     conflicts = [w for w in assessment.get("warnings", []) if w in CONFLICT_WARNINGS]
     noise = CONFLICT_NOISE if conflicts else MODEL_NOISE
 
-    # Same-day readings count once, matching the evidence engine's rule.
+    # Prior: this car's own expected line from the health model (age, mileage, pack size;
+    # trained on real used EVs) when it applies, otherwise the published fleet prior.
+    from . import health_model
+
+    prior = health_model.car_prior(vehicle, _years(today, anchor)) or dict(PRIOR, kind="fleet")
+    learned = prior["kind"] == "health_model"
+    bias, dash_sd = health_model.reading_correction()
+
+    # Same-day readings count once, matching the evidence engine's rule. With the health
+    # model, dashboard (BMS) readings use the bias and noise learned from real cars.
     obs = []
     for d, rs in sorted(by_date.items()):
         allowance = max(ALLOWANCE.get(r["source"], 4) for r in rs)
         sigma2 = (allowance / 2) ** 2 + noise**2
-        obs.append((_years(date.fromisoformat(d), anchor), median(r["value"] for r in rs), sigma2, d))
+        dashboard = learned and any(r["source"] == "OEM dashboard" for r in rs)
+        if dashboard:
+            sigma2 = max(sigma2, dash_sd**2 + (noise**2 - MODEL_NOISE**2))
+        values = [r["value"] - bias if learned and r["source"] == "OEM dashboard" else r["value"] for r in rs]
+        obs.append((_years(date.fromisoformat(d), anchor), median(values), sigma2, d))
 
-    p0a, p0b = 1 / PRIOR["start_sd"] ** 2, 1 / PRIOR["slope_sd"] ** 2
+    p0a, p0b = 1 / prior["start_sd"] ** 2, 1 / prior["slope_sd"] ** 2
     l11, l12, l22 = p0a, 0.0, p0b
-    e1, e2 = p0a * PRIOR["start"], p0b * PRIOR["slope"]
+    e1, e2 = p0a * prior["start"], p0b * prior["slope"]
     for t, y, s2, _ in obs:
         w = 1 / s2
         l11 += w
@@ -101,7 +114,7 @@ def fit(vehicle, readings, assessment, events, today):
     return {
         "anchor": anchor, "basis": basis, "conflicts": conflicts, "noise": noise, "obs": obs,
         "precision": (l11, l12, l22), "info": (e1, e2), "mean": mean, "cov": cov,
-        "now": _years(today, anchor),
+        "now": _years(today, anchor), "prior": prior,
     }
 
 
@@ -119,7 +132,8 @@ def forecast(vehicle, readings, assessment, events, today):
     est, sd = _band(mean, cov, now, noise)
     # Evidence weight compares trend uncertainty only; the scatter floor never shrinks.
     trend_sd = _band(mean, cov, now)[1]
-    prior_sd = (PRIOR["start_sd"] ** 2 + (now * PRIOR["slope_sd"]) ** 2) ** 0.5
+    prior = f["prior"]
+    prior_sd = (prior["start_sd"] ** 2 + (now * prior["slope_sd"]) ** 2) ** 0.5
 
     def interval(m, s):
         return [round(_clamp(m - Z * s)), round(_clamp(m + Z * s))]
@@ -160,8 +174,10 @@ def forecast(vehicle, readings, assessment, events, today):
         "reason": (
             "Readings conflict, so the range is widened until the conflict is reviewed"
             if conflicts
-            else f"Fleet prior updated with {len(obs)} reading date{'s' if len(obs) != 1 else ''} from this pack"
+            else f"{'Health model' if prior['kind'] == 'health_model' else 'Fleet prior'} updated with {len(obs)} reading date{'s' if len(obs) != 1 else ''} from this pack"
             if obs
+            else "No readings yet: estimated from this car's age, mileage and pack size by the health model trained on real used EVs"
+            if prior["kind"] == "health_model"
             else "No eligible readings yet: estimate is the fleet average for a pack of this age"
         ),
         "warnings": conflicts,
@@ -179,9 +195,14 @@ def forecast(vehicle, readings, assessment, events, today):
         "now_age": round(now, 2),
         "curve": curve,
         "observations": [{"age": round(t, 2), "value": y, "date": d} for t, y, _, d in obs],
-        "prior": PRIOR,
-        "disclaimer": "Statistical estimate from a published fleet average and this pack's confirmed "
-        "readings. Not an OEM determination, warranty test or failure prediction.",
+        "prior": {k: v for k, v in prior.items() if k != "estimate_now"},
+        "model_estimate": prior.get("estimate_now"),
+        "disclaimer": (
+            "Statistical estimate from a health model trained on real used EVs (European, no make or model) and this pack's confirmed readings."
+            if prior["kind"] == "health_model"
+            else "Statistical estimate from a published fleet average and this pack's confirmed readings."
+        )
+        + " Not an OEM determination, warranty test or failure prediction.",
     }
 
 
