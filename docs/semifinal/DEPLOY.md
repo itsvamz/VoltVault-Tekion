@@ -97,3 +97,7 @@ codes keep working. Reports published during a rehearsal stop working after a re
 
 It shows no secrets. `persistent: false` means the database variables did not reach this
 deployment: check step 1, then redeploy.
+
+## Nightly model checks (optional)
+
+`scripts/ml/nightly.py` checks Model H against confirmed diagnostic tests and re-runs the evaluation report. It is not a Vercel Cron job: run it from a machine with the repo, pointed at the production database (no new environment variables). Schedule and details: `docs/ml/README.md`.
