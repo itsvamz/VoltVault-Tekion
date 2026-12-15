@@ -446,7 +446,7 @@ const SCALE: string[] = [
   "Cron and Airflow run one shared list of 10 jobs.",
   "MLflow holds every model version; the JSON registry the app serves stays in step.",
   "ONNX Runtime model service: within 0.01 points of the in-process model on 546 of 549 held-out cars; 3 differ, by up to 0.37 points.",
-  "Appraisal response: p95 192 ms under load, against a 2 s target.",
+  "Appraisal response on PostgreSQL: p95 88 ms over 400 requests, 8 at a time, against a 2 s target.",
   "Security: dependency scans clean after upgrades, no high finding in static analysis, every staff read of VIN-level data logged. The external pen test is not done yet.",
 ];
 const LOOP = [

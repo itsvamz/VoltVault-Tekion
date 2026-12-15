@@ -107,5 +107,7 @@ the compose file uses Chainguard's build of the same server, pinned by digest.
 
 ## Results of the local run (15 Dec 2026)
 
-Recorded in docs/semifinal/PROGRESS.md (Turn 10). Trino and the OWASP ZAP image did not
-fit on the development machine's disk and were not run; both are under "Needs the team".
+Recorded in docs/semifinal/PROGRESS.md (Turn 10). Trino 479 read the Iceberg table
+pyiceberg wrote, through the same JDBC catalog: 132 rows in 2 partitions (66 each), 132
+distinct event IDs, 6 snapshots. Query:
+`SELECT dealer_id, received_date, count(*), count(DISTINCT event_id) FROM iceberg.voltvault.raw_events GROUP BY 1, 2`.

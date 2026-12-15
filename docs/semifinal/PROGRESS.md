@@ -989,3 +989,185 @@ The template is asserted never to trip the check, the same guard as for numbers.
 - TECH_PLAN's serving table no longer says LightGBM can't be exported to JSON.
 
 Checks: pytest 283 passed, 1 skipped; Playwright 18 passed, 1 skipped; ruff, typecheck, build and format:check pass.
+
+## Turn 10: scale profile, security, observability and release (15 Dec 2026, branch `semifinal`, not pushed)
+
+**Outcome:** the pilot stays the default (one database, one API, one worker). Every scale
+tool is a configuration change that ran locally against real containers. Security scans
+are recorded with the high findings fixed. The app has metrics, JSON logs, alert rules
+and a staff access log. `PLAN_COMPLETION.md` lists every TECH_PLAN item with status,
+evidence and the real metric. `origin/main` had no commits that `semifinal` lacks, so
+there was nothing to merge.
+
+### What changed
+- **10.1 Scale profile** (`docker-compose.scale.yml`, `docs/scale.md`, `requirements-scale.txt`):
+  - **Queue:** `platform/queue.py` uses Postgres by default and Kafka or Redpanda with
+    `QUEUE_BACKEND=kafka`. The raw events table stays the source of truth, and the
+    5-minute full drain catches a lost signal.
+  - **Lakehouse:** `scripts/platform/lakehouse_export.py` writes the Iceberg table
+    `voltvault.raw_events` (SQL catalog in Postgres, files on S3-compatible storage).
+  - **dbt** (`dbt/`): 9 models, with tests that mirror the mapping tests.
+    `scripts/scale/dbt_parity.py` compares dbt with the Python worker.
+  - **Jobs:** one list in `scripts/jobs.py`, run by cron (`crontab()`) or by Airflow DAGs
+    generated from that same list.
+  - **MLflow:** `scripts/ml/mlflow_sync.py` pushes the registry and checks it back.
+    `model_registry.json` stays the serving source.
+  - **ONNX:** `scripts/scale/export_onnx.py`. The model service in `apps/model_service/`
+    has the same band API and a bearer token.
+  - **Drift report:** `scripts/ml/drift_report.py` (Evidently).
+- **10.2 Security:**
+  - **Upgrades:** FastAPI 0.115 to 0.168.1, Starlette to 1.10.0, python-multipart 0.0.31,
+    pillow 13.0.0.
+  - **Fixes:** bandit high B324, B310, and a defensive check on the lock wait.
+  - **Staff access log:** an `access_log` row for every staff read of VIN-level data,
+    written in the request's own transaction.
+  - **Webhooks:** rejections are logged.
+  - **Docs:** `docs/security/` (README, secrets and rotation, pen-test scope, SOC 2
+    readiness, raw scan output). `scripts/security/run_scans.sh`, with `FUZZ=1` and
+    `ZAP=1` stages.
+- **10.3 Observability:**
+  - **Logs:** JSON lines with an `X-Request-ID` on every request.
+  - **Metrics:** `/api/metrics` in Prometheus format behind `METRICS_TOKEN` (404 without
+    it). It covers the request histogram, model H, L and P timings, agent runs and
+    platform gauges.
+  - **Alerts:** `deploy/monitoring/alerts.yml` (each threshold cites its source), with
+    runbook sections.
+  - **Load test:** `scripts/perf/appraisal_load.py`.
+- **10.4:** `docs/semifinal/PLAN_COMPLETION.md`.
+- **10.5 Release docs:**
+  - **Technology page:** a "Scale profile and production checks" list.
+  - **Demo script:** every figure re-read on the 17 Dec clock.
+  - **README:** a Turn 10 section.
+  - **Jury answers:** on scale and security.
+  - **Counts:** updated everywhere.
+  - **Handover:** `docs/semifinal/PR_DESCRIPTION.md`.
+
+### Results (real runs)
+
+**Queue and dbt**
+
+| Check | Result |
+| --- | --- |
+| Queue, Redpanda | Tests on Postgres and Redpanda: 6 passed |
+| dbt parity | `QUEUE_BACKEND=kafka`, 132 synthetic sandbox events. Identical on all 5 tables: vehicles 28, service_visits 84, battery_readings 46, deals 20, odometer_events 112 |
+| dbt build | 9 models, 28 tests passed |
+
+**Iceberg and Trino**
+
+| Check | Result |
+| --- | --- |
+| Iceberg export | 132 rows in 2 partitions. A rerun kept 132 rows and 132 distinct IDs (6 snapshots) |
+| Trino 479 | Read the same table through the JDBC catalog: parity-a 66, parity-b 66, no duplicate event IDs, 6 snapshots |
+
+**Models and jobs**
+
+| Check | Result |
+| --- | --- |
+| MLflow 3.6 | 15 registered models pushed. `pull --check` found 0 differences. One training run logged 20 metrics |
+| Airflow 3.1.5 | All 10 DAGs loaded, no import errors |
+| ONNX model service | Within 0.01 points of in-process Model H on 546 of 549 held-out cars. 3 differ, worst 0.374 (float32 inputs). p50 3.5 ms, p95 4.5 ms. No token gives 401 |
+| Evidently | 0 real tests in the demo store, so "Not yet evaluated". Synthetic pipeline test (106 rows) labelled not performance |
+
+**Load test**
+
+`appraisal_load.py`, 400 requests, 8 concurrent, 38 vehicles, 0 errors in every run.
+
+| Setup | p50 | p95 | p99 |
+| --- | --- | --- | --- |
+| PostgreSQL 16.2, current code (access log included; 407 access rows written) | 68.4 ms | 88.2 ms | 201.2 ms |
+| Earlier code: SQLite | — | 191.7 ms | — |
+| Earlier code: PostgreSQL in Docker | — | 192.3 ms | — |
+
+The current-code PostgreSQL run is the figure the app and README quote.
+
+**Security**
+
+| Scan | Result |
+| --- | --- |
+| pip-audit | First run: 3 advisories. After the upgrades: none |
+| npm audit | 0 |
+| bandit | 0 high after the fix |
+| semgrep | 29 findings, all reviewed |
+| schemathesis | 55 of 62 operations, 2,291 requests. No crash, no auth bypass |
+| OWASP ZAP 2.17.1 baseline, production build | 0 failures, 0 high, 60 passed. 2 medium and 4 low, all missing security headers (see Decisions) |
+
+### Tests
+- **New (35):**
+  - `test_scale_queue.py` (6)
+  - `test_model_service.py` (5)
+  - `test_scale_profile.py` (9)
+  - `test_access_log.py` (9)
+  - `test_observability.py` (6)
+- **Changed:**
+  - `test_reliability.py`: clears cookies before setting an expired one (Starlette 1.x
+    TestClient).
+  - `tests/plan.spec.ts`: checks the new Technology page list.
+- **Final verification after the dependency upgrade:**
+
+| Check | Result |
+| --- | --- |
+| pytest, SQLite | 316 passed, 3 skipped: row-level security (PostgreSQL only), ONNX parity and Redpanda (scale environment only) |
+| pytest, PostgreSQL 16.2 | 317 passed, 2 skipped (ONNX, Redpanda; both passed in the scale environment) |
+| Playwright, Chromium | 18 passed, 1 skipped (OCR) |
+| Playwright, WebKit mobile | 1 passed |
+| axe | 0 violations on 7 views |
+| App on PostgreSQL via `./scripts/start.sh` | `/api/health` showed `"database": "postgresql"` and `"persistent": true` |
+| `smoke_deploy.py --write --reset` | 13 passed, 0 failed |
+| Demo script click-through in Playwright on the 17 Dec clock | Every figure in `docs/demo-script.md` was shown, plus VIN match, charge screen rejected, health OCR 84, appraisal saved, Send to Tekion, public report with no prices, a masked VIN and a PDF |
+| ruff, typecheck, build, format check | Pass |
+| Function size | 136.6 MB of 400 MB (was 129.1 MB after Turn 9; the upgrades added about 7.5 MB) |
+| TECH_PLAN rule 13, `facts.ts`, README | 316 + 18 = 334 |
+
+### Decisions
+- **Demo clock:** the demo script now uses 17 Dec 2026. That is what production runs
+  (`ASSESSMENT_DATE=2026-12-17` in DEPLOY.md) and what the local `.env` uses. The old
+  figures were from a 16 Nov clock and no longer matched the screen. The seed dates move
+  with the clock, but the sample health photo stays dated 16 Nov, so the reading span is
+  389 days. EV-2505 now drops to the bottom of "Test these next" (+5 pts) rather than
+  leaving the queue. No model or rule changed.
+- **MinIO image:** the upstream `minio/minio` images are no longer pullable, so the
+  compose file uses Chainguard's MinIO build pinned by digest. Buckets are created with
+  pyarrow (`scripts/scale/buckets.py`).
+- **ONNX precision:** the model service takes float32, the only input onnxmltools 1.17
+  emits for LightGBM. The parity test allows at most 1% of rows to differ by more than
+  0.01 points. The in-process JSON model stays the serving default.
+- **Model service limit:** the `bms` input limit is 120, because training data reaches
+  103.3.
+- **Evidently** needs pandas below 3, so it is pinned to 2.3.3 in `requirements-scale.txt`.
+  Nothing in `api/requirements.txt` changed for it.
+- **Access log:** written inside the request's own database transaction, only when the
+  route returns normally. A separate connection deadlocked on SQLite (5.3 s per view)
+  during development; that was caught by the browser suite and fixed before commit.
+- **Security headers:** not changed before the demo. A Content-Security-Policy must allow
+  in-browser OCR, model downloads and the camera, and it can only be checked on a Vercel
+  deployment. The proposed headers are in `docs/security/README.md`.
+- **ZAP target:** ZAP scanned `vite preview` of the production build. A Host-header
+  rewrite was needed because Vite only answers `localhost`. The dev-server run is not
+  recorded because its extra findings were dev-only.
+- **Load test figure:** re-measured after the access-log change. The app and README quote
+  the current code on PostgreSQL.
+- **`apps/api/requirements.lock`** had not been updated since Turn 4. It lacked the agent
+  and platform packages (langgraph, langchain, psycopg, tzdata) and still pinned the
+  vulnerable versions, so the README's fresh setup could not run the app. It is now the
+  full dependency set of `api/requirements.txt` plus pytest, pinned to the tested
+  versions. A clean install from `requirements-dev.txt` passed `pip check`, gave 316
+  passed and 3 skipped on SQLite, and 317 passed and 2 skipped on PostgreSQL.
+- **Local demo clock:** the code default stays 16 Nov, because the browser tests use it.
+  The checklist, demo script and README say to set `ASSESSMENT_DATE=2026-12-17` in `.env`
+  for a local demo and to load `.env` before a local reset.
+
+### Needs the team
+- **Vamika:**
+  - Add `sneharc16` as a collaborator; then Sneha pushes `semifinal`.
+  - Open the PR with `docs/semifinal/PR_DESCRIPTION.md`, follow its Vercel steps
+    (`pip install -r api/requirements.txt` is fresh: FastAPI and Starlette changed), and
+    reset production.
+- **Security headers:** after the demo, add the proposed `vercel.json` headers on a
+  preview first, starting with the CSP in report-only mode.
+- **External pen test:** `docs/security/pen-test-scope.md`. SOC 2 is readiness only
+  (`soc2-readiness.md`); no audit has been done.
+- **Tekion APC:** partner application and agreement (build task 7). Shadow mode needs a
+  pilot dealer (task 10).
+- **Metrics:** optional `METRICS_TOKEN` in Vercel, plus a Prometheus scraper or Grafana
+  Cloud to load `deploy/monitoring/alerts.yml`.
+- **Scale profile hosting:** only when a trigger in `docs/scale.md` is hit.

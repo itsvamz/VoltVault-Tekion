@@ -51,7 +51,7 @@ recorded in `PROGRESS.md`.
 | Queue (scale: Kafka or Redpanda) | Done (scale profile) | `platform/queue.py`, `test_scale_queue.py` incl. a real Redpanda round trip | |
 | Backfill and reconcile | Done on our sandbox; Tekion's sandbox waits (task 7) | `test_backfill_pages_with_cursors_and_honours_retry_after`, `test_reconcile_runs_off_peak_in_the_dealers_time_zone` | |
 | Storage (pilot: Postgres plus nightly raw copy) | Done | `platform/archive.py`; `test_nightly_copy_of_raw_events_goes_to_the_object_store` | |
-| Storage (scale: Iceberg on S3, Trino) | Done for Iceberg; Trino recorded in PROGRESS | `scripts/platform/lakehouse_export.py` | 132 raw events written twice, 132 rows after the rerun (idempotent) |
+| Storage (scale: Iceberg on S3, Trino) | Done | `scripts/platform/lakehouse_export.py` | 132 raw events written twice, 132 rows after the rerun (idempotent). Trino 479 reads the same table: 132 rows, 2 partitions, 132 distinct event IDs |
 | Transforms (scale: dbt) | Done | `dbt/`, `scripts/scale/dbt_parity.py` | 9 models, 28 dbt tests passed; dbt and the Python worker identical on all 5 tables |
 | Scheduling (cron and Airflow) | Done | `scripts/jobs.py`, `airflow/dags/voltvault_jobs.py`, `test_scale_profile.py` | 10 DAGs loaded in Airflow 3.1.5 with no import errors |
 | Model versions (JSON registry and MLflow) | Done | `scripts/ml/mlflow_sync.py`, `scripts/ml/tracking.py` | 15 registered models pushed; `pull --check` found 0 differences |
@@ -95,7 +95,7 @@ recorded in `PROGRESS.md`.
 | Dataset licences | Done | `docs/data-licences.md`, `test_data_licences.py` | |
 | Audit trail | Done | Agent traces and decisions (`test_agent.py`), audit rows, staff `access_log` (`test_access_log.py`) | |
 | Event-to-app delay under 5 minutes | Done (alerting) | Alert `VoltVaultEventDelay`, in-app `event_delay` | Not yet measured on live Tekion events |
-| Appraisal response under 2 s, models only | Done | `scripts/perf/appraisal_load.py` | SQLite: p50 77.9 ms, p95 191.7 ms; PostgreSQL in Docker: p50 139.9 ms, p95 192.3 ms (400 requests, 8 concurrent, 0 errors) |
+| Appraisal response under 2 s, models only | Done | `scripts/perf/appraisal_load.py` | PostgreSQL 16.2, current code (staff access log included): p50 68.4 ms, p95 88.2 ms, p99 201.2 ms; 400 requests, 8 concurrent, 38 vehicles, 0 errors. Earlier runs before the access-log change: SQLite p95 191.7 ms, PostgreSQL in Docker p95 192.3 ms |
 
 ## Build order
 
@@ -122,9 +122,19 @@ recorded in `PROGRESS.md`.
 | --- | --- | --- |
 | Scale profile, staged Docker compose | Done | `docker-compose.scale.yml`, `docs/scale.md`; run results in PROGRESS |
 | Security scans | Done | `docs/security/README.md`: pip-audit and npm audit clean after the upgrades; bandit 0 high; semgrep and schemathesis reviewed |
-| OWASP ZAP baseline | See PROGRESS (run last, after the release steps) | `scripts/security/run_scans.sh` |
+| OWASP ZAP baseline | Done; header findings open | `docs/security/scans/zap-baseline.json`: production build, 0 failures, 0 high, 60 passed; 2 medium and 4 low, all missing security headers, deferred until after the demo (`docs/security/README.md`) |
 | SOC 2 readiness, pen-test scope | Written, not claimed complete | `docs/security/soc2-readiness.md`, `pen-test-scope.md` |
 
-## Test results
+## Test results (15 Dec 2026, after the FastAPI 0.168 / Starlette 1.x upgrade)
 
-Recorded in PROGRESS.md (Turn 10) and TECH_PLAN rule 13 after the final verification.
+| Check | Result |
+| --- | --- |
+| pytest, SQLite | 316 passed, 3 skipped (row-level security needs PostgreSQL; ONNX parity and Redpanda need the scale environment) |
+| pytest, PostgreSQL 16.2 | 317 passed, 2 skipped (ONNX parity, Redpanda; both passed in the scale environment) |
+| Playwright, Chromium | 18 passed, 1 skipped (OCR journey needs a local OCR provider) |
+| Playwright, WebKit mobile | 1 passed |
+| axe WCAG A/AA | 0 violations on the 7 scanned views |
+| `smoke_deploy.py --write --reset` on PostgreSQL | 13 passed, 0 failed |
+| Demo script click-through (17 Dec clock) | Every figure matched the screen |
+| ruff, typecheck, build, format check | Pass |
+| Vercel function size (`check_function_size.py`) | 136.6 MB of 400 MB |
