@@ -17,10 +17,25 @@ test("technology page shows the plan with live registry status", async ({
     "549 held-out cars from Czechia, Slovakia and Poland",
   );
   await expect(h).toContainText("95% CI");
-  await expect(page.getByText("Lost the selection rule")).toBeVisible();
-  // Model L has no real-data evaluation yet, and says so.
+  await expect(
+    page.getByText("Lost the selection rule", { exact: true }),
+  ).toBeVisible();
+  // Turn 7: Model L is tested on labelled fleet cars; the in-use line and the Kalman
+  // challenger both show those held-out numbers, and the knee track says why it did not run.
   await page.getByRole("tab", { name: /Remaining life/ }).click();
-  await expect(page.getByTestId("held-out-L")).toHaveText("Not yet evaluated.");
+  await expect(page.getByTestId("held-out-L")).toContainText(
+    "fleet vehicles in Germany with dynamometer capacity tests",
+  );
+  await expect(page.getByTestId("held-out-L-kalman")).toContainText("95% CI");
+  await expect(page.getByTestId("held-out-L-knee")).toContainText(
+    "licence is not cleared",
+  );
+  await expect(page.getByTestId("life-results-label")).toContainText(
+    "Noise learned from 9 labelled vehicles",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Where remaining life stands" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("heading", {
       name: "Robustness rules (apply to H, L and P)",

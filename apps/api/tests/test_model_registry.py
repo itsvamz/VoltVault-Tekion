@@ -16,7 +16,7 @@ def test_registry_lists_h_l_p_and_the_reading_correction_with_held_out_metrics()
     models = {m["id"]: m for m in registry.registry()["models"]}
     assert {"H", "L", "P", "reading_correction"} <= set(models)
     for m in models.values():
-        assert m["status"] in {"in_use", "challenger", "retired"}
+        assert m["status"] in {"in_use", "challenger", "retired", "research"}
         assert m["version"] and m["training"] and m["domain"]
     h = models["H"]["held_out"]
     assert h["label"] == "549 held-out cars from Czechia, Slovakia and Poland"
@@ -24,8 +24,16 @@ def test_registry_lists_h_l_p_and_the_reading_correction_with_held_out_metrics()
     report = json.loads(open(models["H"]["report"]).read())
     assert report["dev_test"]["mean_abs_error"] == h["mean_abs_error"]
     assert models["H"]["domain"]["odometer_km"] == [0, 163600]
-    # Not evaluated means not evaluated: no numbers are invented for L or P.
-    assert models["L"]["held_out"] is None and models["P"]["held_out"] is None
+    # Not evaluated means not evaluated: no numbers are invented for P or the knee track.
+    assert models["P"]["held_out"] is None and models["L-knee"]["held_out"] is None
+    assert models["L-knee"]["status"] == "research"
+    # Turn 7: L's numbers come from the leave-one-vehicle-out test on labelled fleet cars.
+    life = json.loads(open(models["L-kalman"]["report"]).read())
+    assert models["L"]["held_out"]["mean_abs_error"] == life["methods"]["bayes_line"]["mean_abs_error"]
+    assert models["L-kalman"]["held_out"]["coverage"] == life["methods"]["model_l"]["coverage"]
+    expected = "in_use" if life["selection"]["passes"] else "challenger"
+    assert models["L-kalman"]["status"] == expected and models["L-kalman"]["selection"] == life["selection"]
+    assert "Noise learned from 9 labelled vehicles" == models["L-kalman"]["training"]["note"]
     assert models["H-gbm"]["status"] == "retired" and models["H-gbm"]["selection"]["passes"] is False
     assert registry.versions() == {"H": "health-model-v1", "reading_correction": "reading-model-v1",
                                    "L": "bayes-v1 / remaining-life-v2", "P": "forecast-pricing-v2",

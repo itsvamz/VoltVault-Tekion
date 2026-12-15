@@ -627,7 +627,7 @@
     "datasets": [
      "zenodo-22643868"
     ],
-    "note": "The prior comes from Model H. No real repeat-test trajectories yet."
+    "note": "The prior comes from Model H. Held-out test on the fleet cars is anchored at each car's first test, because their in-service dates are not in the data"
    },
    "domain": {
     "ages_years": [
@@ -646,13 +646,352 @@
     "models": "Not recorded in the data (no make or model column)",
     "powertrain": "Battery-electric only"
    },
+   "report": "docs/ml/reports/model_l.json",
+   "held_out": {
+    "label": "9 fleet vehicles in Germany with dynamometer capacity tests, 2014 to 2016",
+    "kind": "leave one vehicle out, each car's last test hidden (not a locked test)",
+    "target_coverage": 0.8,
+    "mean_abs_error": 4.375,
+    "mean_abs_error_ci": [
+     2.231,
+     7.142
+    ],
+    "coverage": 0.444,
+    "coverage_ci": [
+     0.111,
+     0.778
+    ],
+    "mean_width": 5.855,
+    "mean_width_ci": [
+     5.667,
+     6.042
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 9,
+      "coverage": 0.444,
+      "coverage_ci": [
+       0.111,
+       0.778
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 0,
+      "coverage": null,
+      "coverage_ci": null
+     },
+     {
+      "from_years": 4,
+      "cars": 0,
+      "coverage": null,
+      "coverage_ci": null
+     },
+     {
+      "from_years": 5,
+      "cars": 0,
+      "coverage": null,
+      "coverage_ci": null
+     },
+     {
+      "from_years": 7,
+      "cars": 0,
+      "coverage": null,
+      "coverage_ci": null
+     }
+    ]
+   },
+   "cross_validation": null,
+   "selection": null,
+   "baselines": [
+    {
+     "model": "model_l",
+     "label": "Model L (Kalman filter)",
+     "in_use": false,
+     "mean_abs_error": 5.428,
+     "mean_abs_error_ci": [
+      2.427,
+      8.996
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 17.285,
+     "mean_width_ci": [
+      16.101,
+      18.436
+     ]
+    },
+    {
+     "model": "model_l_usage",
+     "label": "Model L with the usage adjuster",
+     "in_use": false,
+     "mean_abs_error": 5.86,
+     "mean_abs_error_ci": [
+      3.345,
+      9.024
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 17.285,
+     "mean_width_ci": [
+      16.101,
+      18.436
+     ]
+    },
+    {
+     "model": "fleet_slope",
+     "label": "Fleet-average slope",
+     "in_use": false,
+     "mean_abs_error": 4.964,
+     "mean_abs_error_ci": [
+      2.367,
+      7.963
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 14.189,
+     "mean_width_ci": [
+      13.405,
+      14.925
+     ]
+    },
+    {
+     "model": "car_line",
+     "label": "Per-car straight line",
+     "in_use": false,
+     "mean_abs_error": 7.325,
+     "mean_abs_error_ci": [
+      3.049,
+      12.449
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 23.052,
+     "mean_width_ci": [
+      19.138,
+      25.674
+     ]
+    }
+   ],
+   "note": "Its 80% range held only part of the held-out tests: on this data it is too narrow",
+   "planned": "Model L (Kalman filter) is a challenger; it did not pass rule 9 on the labelled fleet cars"
+  },
+  {
+   "id": "L-kalman",
+   "name": "Remaining life: Kalman filter challenger",
+   "role": "Challenger to the Bayesian line: years and miles to 80% and 70%, route chances",
+   "version": "model-l-v1",
+   "status": "challenger",
+   "method": "Two-state Kalman filter (health, ageing rate). Reading and process noise learned with OKF on labelled capacity tests; prior ageing rate from the same cars",
+   "training": {
+    "datasets": [
+     "bev-commercial-fleets"
+    ],
+    "cars": 9,
+    "note": "Noise learned from 9 labelled vehicles"
+   },
+   "domain": {
+    "readings_span_years": [
+     0.0,
+     1.94
+    ],
+    "odometer_km": [
+     56.0,
+     27318.0
+    ],
+    "models": [
+     "Smart",
+     "iMiEV",
+     "iOn"
+    ],
+    "markets": [
+     "Germany (care-service fleet, 2014 to 2016)"
+    ]
+   },
+   "report": "docs/ml/reports/model_l.json",
+   "held_out": {
+    "label": "9 fleet vehicles in Germany with dynamometer capacity tests, 2014 to 2016",
+    "kind": "leave one vehicle out, each car's last test hidden (not a locked test)",
+    "target_coverage": 0.8,
+    "mean_abs_error": 5.428,
+    "mean_abs_error_ci": [
+     2.427,
+     8.996
+    ],
+    "coverage": 0.778,
+    "coverage_ci": [
+     0.444,
+     1.0
+    ],
+    "mean_width": 17.285,
+    "mean_width_ci": [
+     16.101,
+     18.436
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 9,
+      "coverage": 0.778,
+      "coverage_ci": [
+       0.444,
+       1.0
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 0,
+      "coverage": null,
+      "coverage_ci": null
+     },
+     {
+      "from_years": 4,
+      "cars": 0,
+      "coverage": null,
+      "coverage_ci": null
+     },
+     {
+      "from_years": 5,
+      "cars": 0,
+      "coverage": null,
+      "coverage_ci": null
+     },
+     {
+      "from_years": 7,
+      "cars": 0,
+      "coverage": null,
+      "coverage_ci": null
+     }
+    ]
+   },
+   "cross_validation": null,
+   "selection": {
+    "incumbent": "bayes_line",
+    "passes": false,
+    "reasons": [
+     "Average error 5.428 is not at least 5% below 4.375",
+     "The improvement's 95% interval [-3.387, 0.659] does not exclude zero",
+     "The range is wider (17.285 vs 5.855)",
+     "Coverage is no lower overall"
+    ]
+   },
+   "baselines": [
+    {
+     "model": "model_l_usage",
+     "label": "Model L with the usage adjuster",
+     "in_use": false,
+     "mean_abs_error": 5.86,
+     "mean_abs_error_ci": [
+      3.345,
+      9.024
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 17.285,
+     "mean_width_ci": [
+      16.101,
+      18.436
+     ]
+    },
+    {
+     "model": "bayes_line",
+     "label": "Today's Bayesian line (in use)",
+     "in_use": true,
+     "mean_abs_error": 4.375,
+     "mean_abs_error_ci": [
+      2.231,
+      7.142
+     ],
+     "coverage": 0.444,
+     "coverage_ci": [
+      0.111,
+      0.778
+     ],
+     "mean_width": 5.855,
+     "mean_width_ci": [
+      5.667,
+      6.042
+     ]
+    },
+    {
+     "model": "fleet_slope",
+     "label": "Fleet-average slope",
+     "in_use": false,
+     "mean_abs_error": 4.964,
+     "mean_abs_error_ci": [
+      2.367,
+      7.963
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 14.189,
+     "mean_width_ci": [
+      13.405,
+      14.925
+     ]
+    },
+    {
+     "model": "car_line",
+     "label": "Per-car straight line",
+     "in_use": false,
+     "mean_abs_error": 7.325,
+     "mean_abs_error_ci": [
+      3.049,
+      12.449
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 23.052,
+     "mean_width_ci": [
+      19.138,
+      25.674
+     ]
+    }
+   ],
+   "planned": "Re-test on Tekion repeat service tests; the usage adjuster (LightGBM) was not kept"
+  },
+  {
+   "id": "L-knee",
+   "name": "Remaining life: knee prior (research)",
+   "role": "Late-life capacity drop from lab cells",
+   "version": "knee-research",
+   "status": "research",
+   "method": "BatteryML baselines and a PBT/BatteryLife knee prior, compared on the field data",
+   "training": {
+    "datasets": [],
+    "note": "Lab data licence not cleared, so nothing was run"
+   },
+   "domain": {
+    "note": "Lab cells, not road vehicles"
+   },
    "baselines": null,
    "report": null,
    "held_out": null,
    "cross_validation": null,
    "selection": null,
-   "note": "Not yet evaluated",
-   "planned": "State-space degradation model (Turn 7), tested on held-out vehicles with real repeat capacity tests"
+   "note": "Not run: the lab data's licence is not cleared (batterylife, pbt). Nothing was downloaded or evaluated."
   },
   {
    "id": "P",
