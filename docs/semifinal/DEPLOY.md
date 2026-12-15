@@ -124,3 +124,31 @@ Function size after Turn 6: run `scripts/check_function_size.py` (figures in PRO
 ## Nightly model checks (optional)
 
 `scripts/ml/nightly.py` checks Model H against confirmed diagnostic tests and re-runs the evaluation report. It is not a Vercel Cron job: run it from a machine with the repo, pointed at the production database (no new environment variables). Schedule and details: `docs/ml/README.md`.
+
+## Metrics, logs and staff access (Turn 10, recommended)
+
+- `METRICS_TOKEN` (Vercel env, Production): enables `GET /api/metrics` for a Prometheus
+  scraper with `Authorization: Bearer <token>`. Unset, the route answers 404. Dealer IDs
+  appear as labels, so the token is required and never shared publicly.
+- `LOG_FORMAT` (default `json`) and `LOG_LEVEL` (default `INFO`). Every response carries
+  `X-Request-ID`; the same ID is on its log lines in Vercel's log view.
+- Alert rules for a Prometheus server: `deploy/monitoring/alerts.yml`; runbook: `docs/runbook.md`.
+- Staff reads of VIN-level data each write an `access_log` row (no new variable).
+- Secrets and rotation steps: `docs/security/secrets.md`.
+
+On Vercel each function instance keeps its own request and model timing counts; the
+backlog and delay gauges are read from the database on each scrape and are exact.
+
+## Dependency upgrade (Turn 10)
+
+`api/requirements.txt` now pins fastapi 0.168.1 with starlette 1.10.0, python-multipart
+0.0.31 and pillow 13.0.0 (security fixes, `docs/security/README.md`). No new variables;
+redeploy to pick them up.
+
+## Scale profile (Turn 10, optional, not on Vercel)
+
+The scale profile (Kafka or Redpanda queue, Iceberg lakehouse with Trino, dbt, Airflow,
+MLflow, ONNX model service, Evidently) runs beside the app, never inside the Vercel
+function. Each swap is a configuration change; leaving the variables unset keeps the pilot
+path. Variables: `.env.example` (Turn 10 scale block). How to start it and when to flip
+each part: `docs/scale.md`.

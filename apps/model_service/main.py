@@ -13,12 +13,12 @@ import hmac
 import json
 import os
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="VoltVault model service", version="1.0.0")
 MODELS = {}
 STATS = {"requests": 0, "seconds": 0.0}
 
@@ -60,9 +60,13 @@ def load(model_dir=None):
     return list(MODELS)
 
 
-@app.on_event("startup")
-def _startup():
+@asynccontextmanager
+async def lifespan(_app):
     load()
+    yield
+
+
+app = FastAPI(title="VoltVault model service", version="1.0.0", lifespan=lifespan)
 
 
 class Features(BaseModel):

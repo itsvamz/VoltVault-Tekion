@@ -1,0 +1,31 @@
+=================================== SUMMARY ====================================
+
+API Operations:
+  Selected: 55/62
+  Tested: 55
+
+Test Phases:
+  ⏭  Examples
+  ❌ Coverage
+  ❌ Fuzzing
+  ❌ Stateful
+
+Failures:
+  ❌ ST101 Server error: 1
+  ❌ ST108 Response violates schema: 6
+  ❌ ST202 Schema-valid request rejected: 6
+  ❌ ST201 Schema-violating request accepted: 6
+  ❌ ST105 Undocumented Content-Type: 1
+  ❌ ST103 Undocumented status code: 49
+
+For more information, run `st explain <code>` for ST101, ST103, ST105, ST108, ST201, ST202.
+
+Test cases:
+  2291 generated, 62 found 69 unique failures
+
+Reports:
+  - JUnit: <tmp>/junit-20261215T172503Z.xml
+
+Seed: 84383567039274123439852033662983825203
+
+============================ 69 failures in 43.29s =============================
