@@ -375,3 +375,63 @@ In this order:
 ### What's left
 
 Turns 5 to 10 (`docs/semifinal/TURN_5_…` to `TURN_10_…`).
+
+## Turn 5: appraisal agent (15 Dec 2026, branch `semifinal`, not pushed)
+
+### Review fixes from Turn 4 (before Turn 5)
+
+- **`bev-commercial-fleets` cleared to train.** The RWTH record page shows a bot check to scripts, so the terms were read from the repository's own OAI-PMH metadata (marcxml and oai_dc) for record 979878: DOI 10.18154/RWTH-2024-01907, open access, "Creative Commons Attribution CC BY 4.0", file `Electric_Vehicle_and_Battery_Data.zip`, 9 vehicles, field test 2014 to 2016, periodic chassis dynamometer capacity tests. `docs/data-licences.md`, the TECH_PLAN links and `test_data_licences.py` are updated. `osti-1876633` stays `not-cleared`, and the test checks it.
+- **Model health counts real tests only.** `ml/drift.py` now drops any reading whose reading or vehicle carries demo or synthetic provenance (demo fixture, demo technician, DEMO VIN, `synthetic: true`). The card headline is "Monitoring ready: N of 200 real diagnostic tests", with no coverage figure or alert until real tests exist (0 of 200 on the demo store). The synthetic run sits in a collapsed "Pipeline test on demo data (synthetic, not model performance)" section with no alert styling. The nightly job only exits 1 on real alerts.
+
+### What changed
+
+- **`apps/api/app/agent/`** (LangGraph 1.3.3, LangChain core 1.9.4, pinned in `api/requirements.txt`):
+  - `graph.py`: gather → read_screen → health → life → price → explain → approve (`interrupt()`) → send. Branches: no confirmed reading → `capture_requested` (a capture task on the work queue); no offer possible (battery inclusion unknown) → `blocked`; edit or reject → back to `price` with the manager's amount and reason, then explain and approve again. Out-of-domain cars use the fleet prior, and the explanation quotes the domain message.
+  - `tools.py`: LangChain tools that call the existing functions directly (assessment, `life()`, `_pricing()` and `appraisal()`, vPIC decode, the reader chain). Model L and Model P are not shipped, so life uses the forecast and price uses the pricing rule; both say so.
+  - `explain.py`: a fixed template, or an LLM draft (Anthropic via `langchain-anthropic` when `ANTHROPIC_API_KEY` is set, else any OpenAI-compatible endpoint). The prompt holds only tool outputs. Every number in a draft must equal, after rounding, a number in those outputs; otherwise the template is used and the reason is stored on the step.
+  - `checkpoint.py`: LangGraph's SQLite saver on the app's SQLite file, or its Postgres saver when `DATABASE_URL` is PostgreSQL. A connection per call; nothing about a run stays in memory.
+  - `trace.py`: `agent_runs` and `agent_steps` tables (dealer-scoped) with inputs, outputs, tool calls (with their "How?" panel), model versions, approver, reason and timestamps.
+- **Routes** (managers only, as on the appraisal desk): `POST /api/vehicles/{id}/agent-appraisals`, `GET /api/agent-appraisals/{run}`, `POST /api/agent-appraisals/{run}/decision`, plus `GET /api/agent-appraisals?status=awaiting_approval` for the drafts list. `GET /api/tasks` (managers and technicians) lists capture tasks; a confirmed reading closes the task.
+- **Accept** writes an immutable decision (`agent-<run>`, with model versions, inputs, ranges, the explanation and the edit/reject history), then the Tekion outbox entry (`agent-<run>`, payload v1 plus an optional `decision` field). Both ids come from the run, so a second accept writes nothing new. Edit or reject needs a reason of 10+ characters. New evidence after the draft returns 409.
+- **UI:** "AI appraisal" panel on the appraisal desk (step timeline, each figure with its "How?" link, the draft, Approve / Edit / Reject, "Sent to Tekion outbox"); "Drafts waiting for approval" in the manager's dashboard copilot; "Capture requested" on the work queue; the Technology page shows the agent from the registry and marks build-order task 6 done.
+- **Registry:** `scripts/ml/build_registry.py` adds `agent` (`appraisal-agent-v1`, "Not a model … computes no numbers", no held-out numbers). Re-run, so `as_of` is 2026-12-15; the model entries are otherwise unchanged. The agent version is now stored on every offer.
+- The demo reset deletes the dealer's agent runs, steps and checkpoints.
+
+### Verification run (15 Dec 2026)
+
+| Check | Result |
+| --- | --- |
+| `.venv/bin/python -m pytest apps/api/tests -q` (SQLite) | **191 passed** (17 new in `test_agent.py`, 2 new drift tests, 1 new registry test, reset test extended) |
+| `ruff check apps/api scripts` | pass |
+| `npm run typecheck` / `build` / `format:check` | pass / pass / pass |
+| `npm run test:e2e` (Chromium, with axe scans) | **15 passed, 1 skipped** (photo OCR journey, as before); new `tests/agent.spec.ts`: start → approve → outbox |
+| PostgreSQL run with `TEST_DATABASE_URL` | **Not run.** No PostgreSQL here. The Postgres conninfo is unit-tested; the Postgres saver itself is not. |
+| Agent packages in the Vercel function | Installed with the API pins in a clean venv: no numpy; site-packages 82 MiB before, 200 MiB after. |
+
+`facts.ts` now holds 191 + 15 = 206; TECH_PLAN rule 13 and the README say the same.
+
+Agent tests cover: happy path, no reading, out of domain, reject → re-run, edit, double approval, a restart mid-pause (the decision is made from a fresh Python process on the same database), the number-match check (a fake LLM that injects a wrong number, one that quotes only tool numbers, one that times out), model choice from env, role checks, dealer scoping, the stale-evidence guard and that the outbox is never written before approval.
+
+### Decisions
+
+- **The agent runs in the API**, not a separate service: the packages install without numpy (TECH_PLAN serving constraint holds).
+- **Agent routes do not hold the request-wide write lock.** On SQLite the checkpointer has its own connection and would wait on that lock, so each graph step writes in its own short transaction instead. A run moves `awaiting_approval → deciding` atomically, so two decisions cannot both resume it.
+- **Default Anthropic model `claude-haiku-5-5`** for short explanation drafts; override with `AGENT_ANTHROPIC_MODEL`.
+- **The manager's own reason never goes into the LLM prompt** (TECH_PLAN: the prompt receives only tool outputs). The template says "the manager's edit"; the reason is kept on the decision and the trace.
+- **Draft offer = midpoint of the suggested range**, the same rule as "Accept appraisal" on the desk.
+- **Read screen uses an existing extraction** on the attachment when there is one, else runs the reader chain; the technician-confirmed value is always the one used, and the reader value is only recorded.
+- **Capture tasks** are a new `task` record. They show on the work queue (dashboard) for managers and technicians.
+- **`registry.versions()` now includes `agent`**, so desk decisions and outbox payloads carry it too; `test_model_registry` is updated for that.
+- **Agent tests use their own dealer** (`agent-test`) so fleet-wide demo counts in other tests do not change.
+
+### Needs the team
+
+1. **PostgreSQL:** run `TEST_DATABASE_URL=postgresql+psycopg://... .venv/bin/python -m pytest apps/api/tests -q` against a scratch database, to exercise the Postgres checkpointer (`test_a_paused_run_resumes_after_a_restart` covers it).
+2. **Preview deploy:** push `semifinal` and check the preview builds with the larger function, then start and approve one AI appraisal there and run the smoke check.
+3. **Optional:** set `ANTHROPIC_API_KEY` (or the existing `AI_BASE_URL` / `AI_CHAT_MODEL`) in Vercel to have explanations drafted by a model; without it the template is used. Leave LangSmith off for the demo.
+4. **Licences still open:** `changan-natcomms` (read the data statement in a browser) and `osti-1876633` (ask OSTI or INL). `bev-commercial-fleets` is done.
+5. **Rehearse** the AI appraisal on the desk (e.g. EV-2508) after a demo reset.
+
+### What's left
+
+Turns 6 to 10.

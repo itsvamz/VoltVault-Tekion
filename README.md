@@ -109,7 +109,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Last full run (14 Dec 2026, Turn 4): 171 backend tests passed (one of them checks the original Zenodo file and is skipped until `scripts.ml.prepare_zenodo` has downloaded it); 14 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider). The landing page counts 185 (171 + 14).
+Last full run (15 Dec 2026, Turn 5): 191 backend tests passed (one of them checks the original Zenodo file and is skipped until `scripts.ml.prepare_zenodo` has downloaded it); 15 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider). The landing page counts 206 (191 + 15).
 
 Landing-page product screenshots come from the real app: `node --experimental-strip-types scripts/capture_screenshots.ts [vehicle-id]` starts the e2e server, captures the dashboard and a vehicle appraisal at 1440 px, and prints the pin positions for `PREVIEWS` in `main.tsx`.
 
