@@ -563,3 +563,11 @@ PostgreSQL **16.2** from the `pgserver` wheel, run from a scratch folder outside
 - After that fix: **237 passed, 2 failed.** Both failures were test assumptions that only held on SQLite. `test_checkpointer_uses_the_app_database` asserted the SQLite saver, and `test_simultaneous_cold_starts...` repeated the psycopg2 URL problem. The app code needed no change.
 - After the fixes: **239 passed, 0 skipped.** That includes `test_a_paused_run_resumes_after_a_restart` on the Postgres checkpointer, `test_skip_locked_claims_never_overlap` and `test_row_level_security_blocks_cross_dealer_reads_and_writes`. The role `voltvault_dealer` was created as a non-superuser, and the test reads without a dealer filter and sees only its own dealer, so the policy binds even though the app user is a superuser.
 - SQLite is unchanged: 238 passed, 1 skipped.
+
+### App on a fresh PostgreSQL database
+
+`createdb voltvault` (empty), then `DATABASE_URL=postgresql://localhost/voltvault ADMIN_TOKEN=<random> ./scripts/start.sh`:
+- **Health:** `/api/health` reported `database: postgresql, persistent: true`. A cold start migrated and seeded the empty database.
+- **Reset:** the admin reset returned 38 vehicles and 6 reports.
+- **Smoke check:** `scripts/smoke_deploy.py http://127.0.0.1:5173 --write --reset` gave **13 passed, 0 failed**. That covers health, the three sign-ins, 38 vehicles, the circularity plan, the seeded public report and PDF, capturing and confirming a reading (EV-2401, 91.4%, present on 10 of 10 reads), a photo upload (46,199 bytes on 10 of 10 reads), creating and publishing a report, and the admin reset.
+- **AI appraisal:** one AI appraisal on EV-2508 (sf-08) through the Postgres checkpointer. It paused at `awaiting_approval` with a draft offer of $16,624. After approval it was `sent`, and the outbox state was `held` because APC is not configured. The run left 10 rows in LangGraph's `checkpoints` table. The demo was reset afterwards.
