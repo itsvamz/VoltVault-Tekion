@@ -1,0 +1,51 @@
+{
+ "caveat": "The rule parser and the note templates were written together, so rule-parser scores are an upper bound. Real performance needs the 500 hand-labelled real repair orders TECH_PLAN asks for.",
+ "charge_level_accepted_as_health": 0,
+ "dataset": "data/sandbox/ro_notes_labelled.jsonl",
+ "extractor": "rules",
+ "extractors": {
+  "rules": 500
+ },
+ "health_candidates": 251,
+ "health_labelled": 263,
+ "label": "Synthetic templated notes. Not real-world performance.",
+ "notes": 500,
+ "per_field": {
+  "date": {
+   "correct": 146,
+   "extracted": 146,
+   "labelled": 146,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "measurement_type": {
+   "correct": 398,
+   "extracted": 398,
+   "labelled": 410,
+   "precision": 1.0,
+   "recall": 0.971
+  },
+  "tool": {
+   "correct": 257,
+   "extracted": 257,
+   "labelled": 257,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "unit": {
+   "correct": 398,
+   "extracted": 398,
+   "labelled": 410,
+   "precision": 1.0,
+   "recall": 0.971
+  },
+  "value": {
+   "correct": 398,
+   "extracted": 398,
+   "labelled": 410,
+   "precision": 1.0,
+   "recall": 0.971
+  }
+ },
+ "synthetic": true
+}

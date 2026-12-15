@@ -7,6 +7,8 @@
    demo readings are reported separately as a pipeline test and never alert.
 2. Evaluation: re-run the evaluation report for the models in use and rebuild the model
    registry, so the held-out numbers stay reproducible.
+3. Repair-order extraction: re-run the extraction evaluation on the labelled note set
+   (synthetic) and rewrite docs/ml/reports/ro_extraction.json (scripts/platform/ro_eval.py).
 
 Writes data/ml/nightly-<date>.json (gitignored) and exits with status 1 when any drift
 alert fires, so a scheduler (cron) can email the result.
@@ -60,6 +62,14 @@ def run_evaluation():
     return summary
 
 
+def run_ro_extraction():
+    from scripts.platform import ro_eval
+
+    report = ro_eval.evaluate()
+    ro_eval.REPORT.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    return {f: {k: s[k] for k in ("precision", "recall")} for f, s in report["per_field"].items()}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Nightly drift check and evaluation report")
     ap.add_argument("--skip-eval", action="store_true", help="Drift only")
@@ -67,6 +77,7 @@ def main(argv=None):
     result = {"date": str(date.today()), "drift": run_drift()}
     if not args.skip_eval:
         result["evaluation"] = run_evaluation()
+        result["ro_extraction"] = run_ro_extraction()
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"nightly-{result['date']}.json"
     path.write_text(json.dumps(result, indent=1) + "\n")
