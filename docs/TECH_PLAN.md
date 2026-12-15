@@ -97,7 +97,7 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
 
 11. **Held-out numbers only.** The UI's "How?" panels and the Sources page quote held-out results, never training accuracy. Until the US locked test exists, they quote the European development test and label it as such ("549 held-out cars from Czechia, Slovakia and Poland").
 12. **Failures are reported.** A model that loses the selection rule is still listed in the results, as gradient boosting is today.
-13. **Tests stay green.** All 280 backend tests and 18 browser tests pass (Turn 9 run, 15 Dec 2026, SQLite; the PostgreSQL-only row-level security test and the OCR journey are skipped):
+13. **Tests stay green.** All 282 backend tests and 18 browser tests pass (after Turn 9, 15 Dec 2026, SQLite; the PostgreSQL-only row-level security test and the OCR journey are skipped):
 
     ```
     .venv/bin/python -m pytest -q apps/api/tests
@@ -290,6 +290,7 @@ The LLM is used only for drafting text and extracting data from notes, never for
 
 **Rules:**
 - **No LLM in the number path.** Every number comes from a call to H, L or P, and the LLM drafts text only. A test checks that each number in the explanation matches a tool output.
+- **No false claims about the source.** A draft that says Model P priced the car when the rule did (or the reverse), says the fleet prior was used for a car inside the training range, or quotes internal field names falls back to the template. Added 15 Dec 2026 after a real qwen3-vl 2B draft on EV-2508 passed the number check while saying Model P set the price.
 - **A person approves every offer** before it reaches Tekion.
 - **Every run is traced:** inputs, tool calls, model versions, approver and timestamp.
 

@@ -3,6 +3,9 @@
 The LLM writes text only. Its prompt holds nothing but the tool outputs (`facts`). Every
 number in its draft must equal, after formatting, a number in those outputs; otherwise
 the run uses the template and records why (TECH_PLAN "No LLM in the number path").
+A claim check then rejects drafts that misstate which model priced the car or which
+prior the health estimate used, or that leak raw tool field names: a real qwen3-vl 2B
+draft on EV-2508 passed the number check while saying Model P set the price.
 
 Model choice, by environment only:
 - ANTHROPIC_API_KEY set: Anthropic through langchain-anthropic (model AGENT_ANTHROPIC_MODEL).
@@ -124,6 +127,29 @@ def unmatched_numbers(text, facts):
     return [n for n in numbers_in_text(text) if round(n, 6) not in allowed]
 
 
+# --- claims ----------------------------------------------------------------------------
+
+_FIELD_NAMES = re.compile(r"\bmodel_p\b|\bmodel_l\b|\"applied\"|\binside_training_range\b|\bprice_model\b", re.I)
+_SAYS_MODEL_P_PRICED = re.compile(r"(?:price|offer)[^.]*\b(?:comes|come|is|are)\s+(?:from|by)\s+model p\b|\bmodel p\b[^.]*\b(?:sets|set|priced|prices)\b", re.I)
+_SAYS_RULE_PRICED = re.compile(r"(?:dealer )?pricing rule because model p is not shipped", re.I)
+_SAYS_FLEET_PRIOR = re.compile(r"\bfleet prior\b[^.]*\b(?:is|was|are)\s+used\b|\buses? the fleet prior\b", re.I)
+
+
+def contradictions(text, facts):
+    """Statements in the draft that the tool outputs contradict. Numbers are checked elsewhere."""
+    out = []
+    applied = (facts.get("price") or {}).get("applied", "rule")
+    if _FIELD_NAMES.search(text):
+        out.append("it quotes internal field names")
+    if applied != "model_p" and _SAYS_MODEL_P_PRICED.search(text):
+        out.append("it says Model P set the price, but the pricing rule did")
+    if applied == "model_p" and _SAYS_RULE_PRICED.search(text):
+        out.append("it says the pricing rule set the price, but Model P did")
+    if (facts.get("health") or {}).get("inside_training_range") is not False and _SAYS_FLEET_PRIOR.search(text):
+        out.append("it says the fleet prior is used, but the car is inside the model's training range")
+    return out
+
+
 # --- text ------------------------------------------------------------------------------
 
 
@@ -192,6 +218,8 @@ def draft(state, llm=None):
     problems = unmatched_numbers(text, facts)
     if problems:  # the template only formats tool numbers; this guards future edits to it
         raise AssertionError(f"Template produced numbers outside the tool outputs: {problems}")
+    if contradictions(text, facts):
+        raise AssertionError(f"Template contradicts the tool outputs: {contradictions(text, facts)}")
     model = llm if llm is not None else chat_model()
     if model is None:
         return {"text": text, "source": "template", "model": None, "fallback_reason": None}
@@ -209,8 +237,13 @@ def draft(state, llm=None):
         log.warning("Agent LLM draft failed (%s); template used", type(e).__name__)
         return {"text": text, "source": "template", "model": label, "fallback_reason": f"LLM call failed: {type(e).__name__}"}
     bad = unmatched_numbers(written, facts)
-    if not written or bad:
-        reason = "LLM draft was empty" if not written else f"LLM draft had numbers not in the tool outputs: {bad}"
+    wrong = contradictions(written, facts) if written and not bad else []
+    if not written or bad or wrong:
+        reason = (
+            "LLM draft was empty" if not written
+            else f"LLM draft had numbers not in the tool outputs: {bad}" if bad
+            else "LLM draft contradicted the tool outputs: " + "; ".join(wrong)
+        )
         log.warning("Agent explanation fell back to the template: %s", reason)
         return {"text": text, "source": "template", "model": label, "fallback_reason": reason, "rejected_draft": written}
     return {"text": written, "source": "llm", "model": label, "fallback_reason": None}

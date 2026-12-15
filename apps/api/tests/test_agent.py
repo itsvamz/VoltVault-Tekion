@@ -293,6 +293,7 @@ def test_drafts_waiting_for_approval_are_listed_and_runs_are_dealer_scoped():
     assert graph.view("demo", run["id"]) is None
     client.post("/api/session", json={"role": "manager"})  # the demo dealer's manager
     assert client.get(f"/api/agent-appraisals/{run['id']}").status_code == 404
+    client.cookies.clear()  # the server set its own session cookie; drop it so later tests sign in afresh
     login()
     assert client.get("/api/agent-appraisals/not-a-run").status_code == 404
 
@@ -348,3 +349,37 @@ def test_a_slow_or_missing_local_model_falls_back_within_the_timeout(monkeypatch
         assert Silent.hits == 1
     finally:
         server.shutdown()
+
+
+# A real draft from qwen3-vl:2b-instruct (Ollama, temperature 0) on EV-2508, 15 Dec 2026:
+# every number matched the tool outputs, but it said Model P priced the car.
+QWEN_EV_2508 = (
+    "The vehicle is a 2021 Chevrolet Bolt EV Premier with 47,600 miles and original pack. It is within the model's "
+    "training range, so the fleet prior is used. Remaining life comes from the forecast because Model L is not shipped "
+    'yet. The price comes from Model P since the "applied" is "model_p". The offer is $16,624, based on the forecast '
+    "pricing rule. The manager approves the offer."
+)
+
+
+def test_a_draft_with_matching_numbers_but_false_claims_falls_back(monkeypatch):
+    monkeypatch.setattr(explain, "chat_model", lambda: FakeListChatModel(responses=[QWEN_EV_2508]))
+    run = start(clone("sf-08"))
+    e = run["explanation"]
+    # The numbers all matched: the claim check runs only after the number check passes.
+    assert e["fallback_reason"].startswith("LLM draft contradicted the tool outputs: ")
+    assert e["source"] == "template" and e["rejected_draft"] == QWEN_EV_2508
+    assert "Model P set the price, but the pricing rule did" in e["fallback_reason"]
+    assert "internal field names" in e["fallback_reason"] and "fleet prior" in e["fallback_reason"]
+    assert "dealer pricing rule because Model P is not shipped yet" in e["text"]
+
+
+def test_claim_check_follows_the_tool_outputs():
+    rule = {"price": {"applied": "rule"}, "health": {"inside_training_range": True}}
+    learned = {"price": {"applied": "model_p"}, "health": {"inside_training_range": False}}
+    assert explain.contradictions("The price comes from the dealer pricing rule because Model P is not shipped yet.", rule) == []
+    assert explain.contradictions("The price comes from Model P, learned from measured trade-ins.", learned) == []
+    assert explain.contradictions("Outside the training range, so the fleet prior is used.", learned) == []
+    assert explain.contradictions("The price comes from Model P.", rule) == ["it says Model P set the price, but the pricing rule did"]
+    assert explain.contradictions("The price comes from the dealer pricing rule because Model P is not shipped yet.", learned)
+    assert explain.contradictions("Health uses the fleet prior.", rule)
+    assert explain.contradictions('Here "applied" is rule.', rule) == ["it quotes internal field names"]
