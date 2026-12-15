@@ -8574,3 +8574,13 @@ a.tp-chip:focus-visible {
   display: block;
   margin: 6px 0;
 }
+
+.tp-held-sample {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.tp-watch {
+  border-left: 3px solid #b7791f;
+  padding: 0.4rem 0.7rem;
+  background: #fffaf0;
+}

@@ -123,3 +123,29 @@ print(out["thresholds"][0]["percent"], round(m.predict_trees(f["model"], f["inpu
     assert r.returncode == 0, r.stderr
     expected = round(json.loads(FIXTURE.read_text())["lightgbm_predictions"][0], 6)
     assert r.stdout.split() == ["80", str(expected)]
+
+
+def test_wilson_interval_matches_the_closed_form():
+    from apps.api.app.ml.metrics import wilson
+
+    # 4 of 9 and 7 of 9 at z = 1.96, from the Wilson score formula.
+    assert wilson(4, 9) == [0.189, 0.733]
+    assert wilson(7, 9) == [0.453, 0.937]
+    assert wilson(0, 5)[0] == 0.0 and wilson(5, 5)[1] == 1.0 and wilson(0, 0) is None
+
+
+def test_fleet_results_carry_counts_wilson_intervals_and_the_watch_item():
+    """Decision 15 Dec 2026: no model change on 9 cars; show counts and a watch item."""
+    from apps.api.app import registry
+    from apps.api.app.ml.metrics import wilson
+
+    for method, entry in (("bayes_line", "L"), ("model_l", "L-kalman")):
+        m = REPORT["methods"][method]
+        assert m["coverage_wilson"] == wilson(m["inside"], m["rows"])
+        assert round(m["inside"] / m["rows"], 3) == m["coverage"]
+        model = next(x for x in registry.public()["models"] if x["id"] == entry)
+        assert model["held_out"]["inside"] == m["inside"] and model["held_out"]["rows"] == 9
+        assert model["held_out"]["sample"] == "9 cars, 2014 to 2016 European fleet"
+        assert "200 real diagnostic tests" in model["watch"] and "plan change" in model["watch"]
+    plan = (ROOT / "docs/TECH_PLAN.md").read_text()
+    assert "**Watch item (decided 15 Dec 2026):**" in plan and "18.9% to 73.3%" in plan and "45.3% to 93.7%" in plan

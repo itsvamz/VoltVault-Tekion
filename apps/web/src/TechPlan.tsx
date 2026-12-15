@@ -16,6 +16,9 @@ import * as F from "./facts";
  * numbers come from GET /api/public/model-registry; the rest mirrors the plan's text. */
 
 type Metric = {
+  inside?: number;
+  rows?: number;
+  coverage_wilson?: number[] | null;
   mean_abs_error: number;
   mean_abs_error_ci: number[] | null;
   coverage: number;
@@ -36,6 +39,7 @@ type RegistryModel = {
     | (Metric & {
         label: string;
         kind: string;
+        sample?: string;
         by_age_group: {
           from_years: number;
           cars: number;
@@ -46,6 +50,7 @@ type RegistryModel = {
     | null;
   baselines: (Metric & { model: string; label: string; in_use: boolean })[];
   planned?: string;
+  watch?: string;
   note?: string;
 };
 type Registry = { as_of: string; models: RegistryModel[] };
@@ -445,6 +450,27 @@ const STATUS_LABEL: Record<RegistryModel["status"], string> = {
 const ci = (x: number[] | null, digits = 2) =>
   x ? ` (95% CI ${x[0].toFixed(digits)}–${x[1].toFixed(digits)})` : "";
 const pct = (x: number) => `${Math.round(x * 100)}%`;
+const wilson = (x: number[]) =>
+  ` (95% Wilson interval ${(x[0] * 100).toFixed(1)}–${(x[1] * 100).toFixed(1)}%)`;
+/** Coverage as a count when the sample is small enough that a count is clearer. */
+function Coverage({ m, rows }: { m: Metric; rows?: number }) {
+  const n = m.rows ?? rows;
+  if (m.inside != null && n && m.coverage_wilson)
+    return (
+      <>
+        <strong>
+          {m.inside} of {n}
+        </strong>
+        <small>{wilson(m.coverage_wilson)}</small>
+      </>
+    );
+  return (
+    <>
+      {pct(m.coverage)}
+      <small>{ci(m.coverage_ci?.map((x) => x * 100) ?? null, 0)}</small>
+    </>
+  );
+}
 
 function Chip({ r }: { r: Ref }) {
   return (
@@ -471,12 +497,28 @@ function Held({ m }: { m: RegistryModel }) {
         {ci(h.mean_abs_error_ci)}
       </li>
       <li>
-        <strong>{pct(h.coverage)}</strong> inside the 80% range
-        {ci(h.coverage_ci?.map((x) => x * 100) ?? null, 0)}
+        {h.inside != null && h.coverage_wilson ? (
+          <>
+            <strong>
+              {h.inside} of {h.rows}
+            </strong>{" "}
+            hidden tests inside the 80% range{wilson(h.coverage_wilson)}
+          </>
+        ) : (
+          <>
+            <strong>{pct(h.coverage)}</strong> inside the 80% range
+            {ci(h.coverage_ci?.map((x) => x * 100) ?? null, 0)}
+          </>
+        )}
       </li>
       <li>
         <strong>{h.mean_width.toFixed(1)} points</strong> range width
       </li>
+      {h.sample && (
+        <li className="tp-held-sample" data-testid={`sample-${m.id}`}>
+          {h.sample}
+        </li>
+      )}
       <li className="tp-held-label">
         On {h.label}: {h.kind}.
       </li>
@@ -555,6 +597,11 @@ function ModelPanel({ p, reg }: { p: Pillar; reg?: Registry }) {
                 {m.training.note ? `. ${m.training.note}` : ""}
               </p>
               <Held m={m} />
+              {m.watch && m.status === "in_use" && (
+                <p className="tp-watch small">
+                  <strong>Watch item:</strong> {m.watch}.
+                </p>
+              )}
               {m.held_out && m.note && <p className="muted small">{m.note}.</p>}
               {m.planned && <p className="muted small">Next: {m.planned}.</p>}
             </section>
@@ -579,6 +626,11 @@ function LifeResults({ reg }: { reg?: Registry }) {
   return (
     <section className="tp-section" aria-labelledby="tp-life-results">
       <h2 id="tp-life-results">Where remaining life stands</h2>
+      {h.sample && (
+        <p className="tp-held-sample" data-testid="life-sample">
+          {h.sample}
+        </p>
+      )}
       <p data-testid="life-results-label">
         Results on {h.label}: {h.kind}. 80% range target. {k.training.note}.
       </p>
@@ -586,8 +638,8 @@ function LifeResults({ reg }: { reg?: Registry }) {
         {k.status === "in_use"
           ? "Model L passed the selection rule and is in use."
           : "Model L did not pass the selection rule, so the Bayesian line stays in use."}
-        {inUse && inUse.coverage < 0.8
-          ? ` The line's 80% range held ${pct(inUse.coverage)} of the hidden tests, so its ranges are too narrow on this data.`
+        {inUse && inUse.coverage < 0.8 && inUse.inside != null
+          ? ` The line's 80% range held ${inUse.inside} of ${h.rows} hidden tests; with 9 cars that cannot justify a model change.`
           : ""}{" "}
         No car's tests fall below 80%, so the years-to-80% range cannot be
         checked yet.
@@ -614,10 +666,7 @@ function LifeResults({ reg }: { reg?: Registry }) {
                   <small>{ci(m.mean_abs_error_ci)}</small>
                 </td>
                 <td>
-                  {pct(m.coverage)}
-                  <small>
-                    {ci(m.coverage_ci?.map((x) => x * 100) ?? null, 0)}
-                  </small>
+                  <Coverage m={m} rows={h.rows} />
                 </td>
                 <td>{m.mean_width.toFixed(1)}</td>
               </tr>
@@ -625,6 +674,11 @@ function LifeResults({ reg }: { reg?: Registry }) {
           </tbody>
         </table>
       </div>
+      {k.watch && (
+        <p className="tp-watch" data-testid="life-watch">
+          <strong>Watch item:</strong> {k.watch}.
+        </p>
+      )}
     </section>
   );
 }

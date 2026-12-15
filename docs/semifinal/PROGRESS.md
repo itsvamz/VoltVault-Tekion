@@ -699,3 +699,13 @@ Results:
 - **Other datasets.** To add labelled or prior data: an IEEE DataPort subscription, the Changan data statement, and the OSTI 1876633 terms.
 - **Rebuilding locally.** The RWTH data lives only on this Mac. To rebuild elsewhere, download it by hand (`data/raw/field/README.md`), then run `fetch_field_data` to check it.
 - **PostgreSQL rerun.** The bundled PostgreSQL ran from a scratch folder for this session and has been stopped. Rerun with `pip install pgserver` in a scratch venv, then `initdb` and `pg_ctl start`, as above.
+
+## After Turn 7: narrow-range decision (15 Dec 2026)
+
+**Decision (team): no model change.** Nine cars cannot support one (rule 9 and the small-group rule). What changed instead:
+- **Counts and intervals.** `metrics.wilson()` computes 95% Wilson score intervals. `evaluate_model_l.py` now reports each method's count inside the 80% range with that interval. The rerun reproduced every earlier number exactly.
+  - In use: **4 of 9 (18.9% to 73.3%)**.
+  - Model L: **7 of 9 (45.3% to 93.7%)**. The fleet-average slope and the per-car line are also 7 of 9.
+- **Where they appear.** The registry (in-use L and the Kalman challenger), the Technology page (L tab and "Where remaining life stands") and the README show these counts and intervals. The page shows "9 cars, 2014 to 2016 European fleet" next to them.
+- **Watch item.** Added to TECH_PLAN's Model L section, the registry (`watch`, public) and the Technology page: the forecast's ranges may be too narrow on real repeat tests; re-check when the drift monitor has 200 real diagnostic tests; widening them needs a plan change.
+- **Tests.** Two new backend tests (the Wilson closed form, and registry and plan consistency), plus browser assertions. pytest: 250 passed, 1 skipped.

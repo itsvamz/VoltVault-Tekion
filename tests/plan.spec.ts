@@ -27,6 +27,23 @@ test("technology page shows the plan with live registry status", async ({
     "fleet vehicles in Germany with dynamometer capacity tests",
   );
   await expect(page.getByTestId("held-out-L-kalman")).toContainText("95% CI");
+  // Small sample: coverage as counts with Wilson intervals, the sample next to them,
+  // and the watch item instead of a model change.
+  await expect(page.getByTestId("held-out-L")).toContainText(
+    "4 of 9 hidden tests inside the 80% range (95% Wilson interval 18.9–73.3%)",
+  );
+  await expect(page.getByTestId("held-out-L-kalman")).toContainText(
+    "7 of 9 hidden tests inside the 80% range (95% Wilson interval 45.3–93.7%)",
+  );
+  await expect(page.getByTestId("sample-L")).toHaveText(
+    "9 cars, 2014 to 2016 European fleet",
+  );
+  await expect(page.getByTestId("life-sample")).toHaveText(
+    "9 cars, 2014 to 2016 European fleet",
+  );
+  await expect(page.getByTestId("life-watch")).toContainText(
+    "200 real diagnostic tests",
+  );
   await expect(page.getByTestId("held-out-L-knee")).toContainText(
     "licence is not cleared",
   );

@@ -58,16 +58,16 @@ Without an AI endpoint the app still runs end to end: capture, assessment, forec
 
 The appraisal and buyer report also project how long the pack is expected to stay above **80% (retail confidence)** and **70% (warranty floor reference)**, with a mileage range from the observed annual mileage. The times come from the Bayesian forecast, which weighs the pack's confirmed readings against what its age and mileage predict. The pack's own slope appears only as an "observed trend" line, once its readings span at least 2 years with no conflicts. Without a current reading it says "insufficient evidence". A dealer-only 90% pricing reference appears solely in the manager appraisal, never in the buyer report or PDF. It is an illustrative estimate, not a failure prediction or warranty determination.
 
-**Tested on real repeat capacity tests (Turn 7).** The only open labelled trajectories are 9 fleet cars in Germany with chassis-dynamometer capacity tests, 2014 to 2016 (RWTH Aachen, CC BY 4.0). Each car's last test was hidden and predicted from its earlier tests, leaving that car out of all fitting. On those 9 cars:
+**Tested on real repeat capacity tests (Turn 7).** The only open labelled trajectories are 9 fleet cars in Germany with chassis-dynamometer capacity tests, 2014 to 2016 (RWTH Aachen, CC BY 4.0). Each car's last test was hidden and predicted from its earlier tests, leaving that car out of all fitting. On those 9 cars (9 cars, 2014 to 2016 European fleet; coverage as a count with its 95% Wilson interval):
 
-| Method | Average error | Inside the 80% range | Range width |
+| Method | Average error | Hidden tests inside the 80% range | Range width |
 |---|---|---|---|
-| Bayesian line (in use) | 4.38 pts | 44% | 5.9 pts |
-| Kalman filter, noise learned with OKF (challenger) | 5.43 pts | 78% | 17.3 pts |
-| Fleet-average slope | 4.96 pts | 78% | 14.2 pts |
-| Per-car straight line | 7.33 pts | 78% | 23.1 pts |
+| Bayesian line (in use) | 4.38 pts | 4 of 9 (18.9–73.3%) | 5.9 pts |
+| Kalman filter, noise learned with OKF (challenger) | 5.43 pts | 7 of 9 (45.3–93.7%) | 17.3 pts |
+| Fleet-average slope | 4.96 pts | 7 of 9 (45.3–93.7%) | 14.2 pts |
+| Per-car straight line | 7.33 pts | 7 of 9 (45.3–93.7%) | 23.1 pts |
 
-The Kalman filter did not pass the selection rule, so the Bayesian line stays in use. The line's 80% range held only 44% of the hidden tests, so its ranges are too narrow on this data. With 9 cars every interval is wide (see `docs/ml/reports/model_l.json`), and no car fell below 80%, so years-to-80% could not be checked. Trajectories and the label rule: `docs/ml/trajectories.md`.
+The Kalman filter did not pass the selection rule, so the Bayesian line stays in use. Nine cars cannot support a model change (rule 9 and the small-group rule), so the forecast is unchanged. **Watch item:** its ranges may be too narrow on real repeat tests; this is re-checked when the drift monitor has 200 real diagnostic tests, and widening them needs a plan change. No car fell below 80%, so years-to-80% could not be checked. Details: `docs/ml/reports/model_l.json`; trajectories and the label rule: `docs/ml/trajectories.md`.
 
 ## Setup and start
 

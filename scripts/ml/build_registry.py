@@ -16,6 +16,7 @@ REPORTS = ROOT / "docs/ml/reports"
 HEALTH = ROOT / "apps/api/app/data/health_model.json"
 OUT = ROOT / "apps/api/app/data/model_registry.json"
 AGENT_VERSION = "appraisal-agent-v1"  # apps/api/app/agent/__init__.py VERSION; a test keeps them equal
+WILSON = ("inside", "coverage_wilson")
 KEYS = ("mean_abs_error", "mean_abs_error_ci", "coverage", "coverage_ci", "mean_width", "mean_width_ci")
 
 
@@ -46,7 +47,7 @@ def life(method):
     m = r["methods"][method]
     ho = r["held_out"]
     baselines = [
-        {"model": k, "label": b["name"], "in_use": k == r["selection"]["incumbent"], **{x: b[x] for x in KEYS}}
+        {"model": k, "label": b["name"], "in_use": k == r["selection"]["incumbent"], **{x: b[x] for x in KEYS + WILSON}}
         for k, b in r["methods"].items()
         if k != method
     ]
@@ -54,11 +55,14 @@ def life(method):
         "report": str(path.relative_to(ROOT)),
         "held_out": {
             "label": f"{ho['vehicles']} fleet vehicles in Germany with dynamometer capacity tests, 2014 to 2016",
+            "sample": f"{ho['vehicles']} cars, 2014 to 2016 European fleet",
+            "rows": m["rows"],
             "kind": "leave one vehicle out, each car's last test hidden (not a locked test)",
             "target_coverage": 0.8,
-            **{k: m[k] for k in KEYS},
+            **{k: m[k] for k in KEYS + WILSON},
             "by_age_group": [{k: g.get(k) for k in ("from_years", "cars", "coverage", "coverage_ci")} for g in m["by_age_group"]],
         },
+        "watch": r["watch"],
         "cross_validation": None,
         "selection": r["selection"] if method == "model_l" else None,
         "baselines": baselines,
@@ -107,7 +111,8 @@ def main():
             "training": {"datasets": ["zenodo-22643868"], "note": "The prior comes from Model H. Held-out test on the fleet cars is anchored at each car's first test, because their in-service dates are not in the data"},
             "domain": domain,
             **life("bayes_line"),
-            "note": "Its 80% range held only part of the held-out tests: on this data it is too narrow",
+            "note": "{inside} of {rows} held-out tests fell inside its 80% range. Nine cars cannot support a model change".format(
+                inside=life_report["methods"]["bayes_line"]["inside"], rows=life_report["methods"]["bayes_line"]["rows"]),
             "planned": "Model L (Kalman filter) is a challenger; it did not pass rule 9 on the labelled fleet cars",
         },
         {

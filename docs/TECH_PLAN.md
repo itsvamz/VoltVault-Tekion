@@ -199,6 +199,8 @@ Only 9 vehicles have real capacity tests today, so Model L's noise settings rest
 - years-to-80% coverage is within 5 points of target;
 - the model is validated on Tekion repeat readings.
 
+**Watch item (decided 15 Dec 2026):** the forecast's ranges may be too narrow on real repeat tests. On the RWTH held-out test (9 cars, 2014 to 2016 European fleet; `docs/ml/reports/model_l.json`), the forecast in use put 4 of 9 hidden tests inside its 80% range (95% Wilson interval 18.9% to 73.3%); Model L put 7 of 9 (45.3% to 93.7%). Nine cars cannot support a model change (rule 9 and the small-group rule), so nothing changes now. Re-check when the drift monitor has 200 real diagnostic tests. Widening the ranges needs a plan change recorded here.
+
 ## Model P: fair trade-in price
 
 **Output:** the value of one health point for this car, the battery adjustment and a 90% offer range.
