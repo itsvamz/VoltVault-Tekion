@@ -916,3 +916,41 @@ Results:
 - **Dealer country:** record each dealer's country at onboarding, to replace the time-zone stand-in.
 - **US tests:** get pilot dealers capturing diagnostic tests on every EV, so the locked US test fills (200 cars). Then run `python -m scripts.ml.locked_test --release <version>` once.
 - **Rerun:** run `./scripts/ml/run_h_challengers.sh` again when Tekion VIN-linked tests add make and model. That is the information the plan says can beat the linear model.
+
+## After Turn 9: real local-model run on EV-2508 (15 Dec 2026)
+
+Ollama 0.40.22 is now installed with `qwen3-vl:2b-instruct`. `.env` (gitignored) sets `AI_BASE_URL=http://127.0.0.1:11434/v1`, `AI_CHAT_MODEL=qwen3-vl:2b-instruct` and `AI_TIMEOUT_SECONDS=25`, with no Anthropic key. The run was one agent appraisal on EV-2508 (sf-08) through the API, on a disposable copy of the demo database.
+
+**First run: the number-match check accepted the draft. That acceptance was wrong.**
+- **Run:** 11.4 s; the run paused at `awaiting_approval` with a draft offer of $16,624 (range $16,435 to $16,813). `source: llm`, no fallback.
+- **The draft:**
+  > The vehicle is a 2021 Chevrolet Bolt EV Premier with 47,600 miles and original pack. It is within the model's training range, so the fleet prior is used. Remaining life comes from the forecast because Model L is not shipped yet. The price comes from Model P since the "applied" is "model_p". The offer is $16,624, based on the forecast pricing rule. The manager approves the offer.
+- **Every number matched a tool output, but three statements were false:**
+  - Model P did not set the price; the dealer pricing rule did.
+  - "Inside the training range, so the fleet prior is used" contradicts itself.
+  - Internal field names leak into the text.
+
+**Fix: a claim check after the number check** (`explain.contradictions`). A draft falls back to the template if it:
+- says Model P priced the car when the rule did, or the reverse;
+- says the fleet prior is used for a car inside the training range;
+- quotes internal field names (`model_p`, `"applied"`, `price_model`, ...).
+
+The template is asserted never to trip the check, the same guard as for numbers.
+
+**Second run, same model and settings (temperature 0):**
+- qwen produced the identical draft.
+- It was rejected in 6.2 s with "LLM draft contradicted the tool outputs: it quotes internal field names; it says Model P set the price, but the pricing rule did; it says the fleet prior is used, but the car is inside the model's training range".
+- The manager sees the template, which says "The price comes from the dealer pricing rule because Model P is not shipped yet."
+- The run stays at `awaiting_approval` with the same $16,624 draft offer. The offer never depended on the LLM.
+
+**Tests** (in `test_agent.py`):
+- `test_a_draft_with_matching_numbers_but_false_claims_falls_back`, using the real draft verbatim.
+- `test_claim_check_follows_the_tool_outputs`.
+- A test isolation fix: the dealer-scoping test signed in through `/api/session`, which set a second session cookie. That broke the next test to start a run, so it now clears cookies first.
+- **Results:** pytest 282 passed, 1 skipped. Playwright 18 passed, 1 skipped. ruff, typecheck, build and format:check pass.
+
+**Decisions:**
+- The claim check covers only the statements the prompt requires (price source, prior, Model L). Free-form wording is not judged.
+- A 2B model at temperature 0 repeats itself, so on this car the explanation will be the template. A larger local text model (for example `qwen3:4b`, which `.env.example` already suggests) may pass. That is untested here.
+
+**Needs the team:** optionally pull a larger text model for the chat and agent, and repeat this run before the presentation. The outcome shows in the run's explain step.
