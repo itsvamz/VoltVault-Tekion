@@ -97,7 +97,7 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
 
 11. **Held-out numbers only.** The UI's "How?" panels and the Sources page quote held-out results, never training accuracy. Until the US locked test exists, they quote the European development test and label it as such ("549 held-out cars from Czechia, Slovakia and Poland").
 12. **Failures are reported.** A model that loses the selection rule is still listed in the results, as gradient boosting is today.
-13. **Tests stay green.** All 282 backend tests and 18 browser tests pass (after Turn 9, 15 Dec 2026, SQLite; the PostgreSQL-only row-level security test and the OCR journey are skipped):
+13. **Tests stay green.** All 283 backend tests and 18 browser tests pass (after Turn 9, 15 Dec 2026, SQLite; the PostgreSQL-only row-level security test and the OCR journey are skipped):
 
     ```
     .venv/bin/python -m pytest -q apps/api/tests
@@ -365,7 +365,7 @@ The pilot uses as few systems as possible. Every pilot piece maps one-to-one ont
 | Transforms and data tests | Python mapping code with tests in `apps/api/tests` | [dbt](https://github.com/dbt-labs/dbt-core) with dbt tests | More than about 20 clean tables, or analysts join |
 | Scheduling | Scheduled container jobs (cron) | [Apache Airflow](https://github.com/apache/airflow) | More than about 10 jobs with dependencies |
 | Model versions | Model files in git plus a JSON test report, as today | [MLflow](https://github.com/mlflow/mlflow) registry | Several models retrained on a schedule |
-| Model serving | Pure-Python models inside the API (JSON coefficients) | FastAPI + [ONNX Runtime](https://github.com/microsoft/onnxruntime) service; batch scoring for whole inventories | A model that can't be exported to JSON (e.g. LightGBM) |
+| Model serving | Pure-Python models inside the API (JSON coefficients) | FastAPI + [ONNX Runtime](https://github.com/microsoft/onnxruntime) service; batch scoring for whole inventories | A model that can't be exported to JSON (LightGBM trees and PyMC posterior summaries already are) |
 | Drift monitoring | A nightly job comparing predictions with confirmed tests; email alert | [Evidently](https://github.com/evidentlyai/evidently) reports | Many models and dealers |
 | Write-back | Outbox table + worker: retries with backoff, one idempotency key per appraisal version | Same | Always the same |
 

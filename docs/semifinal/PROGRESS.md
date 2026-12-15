@@ -954,3 +954,38 @@ The template is asserted never to trip the check, the same guard as for numbers.
 - A 2B model at temperature 0 repeats itself, so on this car the explanation will be the template. A larger local text model (for example `qwen3:4b`, which `.env.example` already suggests) may pass. That is untested here.
 
 **Needs the team:** optionally pull a larger text model for the chat and agent, and repeat this run before the presentation. The outcome shows in the run's explain step.
+
+## After Turn 9: real-LLM check with qwen3:4b on EV-2508 (15 Dec 2026)
+
+`.env`: `AI_CHAT_MODEL=qwen3:4b`, vision stays on `qwen3-vl:2b-instruct`, `AI_TIMEOUT_SECONDS=25`. Each run was one agent appraisal on EV-2508 (sf-08) through the API, on a throwaway copy of the demo database.
+
+**Thinking.**
+- Ollama's `qwen3:4b` is Qwen3-4B-Thinking-2507 (`/api/show`: finetune "Thinking", version 2507), so thinking cannot be turned off:
+  - `/no_think` in the prompt still produced 240 reasoning tokens;
+  - `think: false` is ignored on the OpenAI-compatible endpoint;
+  - `reasoning_effort: "none"` only moves the reasoning into the answer text.
+- Ollama returns the reasoning in a separate `reasoning` field, which the client does not put in the answer.
+- **New:** `explain.strip_reasoning` removes inline `<think>...</think>` (and anything after an unclosed `<think>`) before both checks, for servers that inline it. Tested.
+
+**Real run with the real settings: timed out, template kept.**
+- 26.6 s in total; "LLM call failed: OpenAITimeoutError" at the 25 s timeout. No draft came back.
+- The manager sees the template ("The price comes from the dealer pricing rule because Model P is not shipped yet").
+- Offer $16,624, range $16,435 to $16,813, `awaiting_approval`.
+
+**Diagnostic only (not the app's settings): the same path with a 300 s timeout and 3,000 tokens.**
+- 245.0 s; 2,076 output tokens, almost all reasoning; finish "stop"; no `<think>` tags in the answer.
+- Draft:
+  > 2021 Chevrolet Bolt EV Premier (47600 miles) health range 78-84%. Remaining life forecast (Model L not shipped). Price from dealer rule: $16624. Offer amount $16624. Manager approves the offer.
+- **Both checks accepted it.** Every number matches a tool output and no claim contradicts them.
+- One weakness neither check catches: it calls the $16,624 midpoint "Price from dealer rule", where the rule gives a range.
+
+**Result:** neither check was weakened, and the timeout was not raised. On this machine qwen3:4b cannot answer inside 25 s, so the template stays.
+
+**Needs the team:** for an AI-written explanation in the demo, try a non-thinking model such as `qwen3:4b-instruct-2507` (not tested here; pulling it is the team's call). Then repeat this check.
+
+**Turn 9 wording, brought up to date with its results.**
+- The Technology page called Model H "quantile health model, with a hierarchical Bayesian challenger". It now reads "linear health model; quantile LightGBM and hierarchical Bayesian challengers".
+- Build task 12 was "planned". It now says "waits", with "Turn 9: six challengers ran and lost the selection rule; the locked US test is built and waits for 200 Tekion tests".
+- TECH_PLAN's serving table no longer says LightGBM can't be exported to JSON.
+
+Checks: pytest 283 passed, 1 skipped; Playwright 18 passed, 1 skipped; ruff, typecheck, build and format:check pass.

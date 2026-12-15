@@ -127,6 +127,22 @@ def unmatched_numbers(text, facts):
     return [n for n in numbers_in_text(text) if round(n, 6) not in allowed]
 
 
+# --- reasoning -------------------------------------------------------------------------
+
+_THINK = re.compile(r"<think>.*?</think>", re.S | re.I)
+_OPEN_THINK = re.compile(r"<think>", re.I)
+
+
+def strip_reasoning(text):
+    """Remove a reasoning model's <think>...</think> blocks before any check. An unclosed
+    <think> means the reasoning was cut off before an answer, so nothing after it counts.
+    (Ollama returns qwen3's reasoning in a separate field the client ignores; other
+    servers put it inline.)"""
+    text = _THINK.sub("", text)
+    m = _OPEN_THINK.search(text)
+    return (text[: m.start()] if m else text).strip()
+
+
 # --- claims ----------------------------------------------------------------------------
 
 _FIELD_NAMES = re.compile(r"\bmodel_p\b|\bmodel_l\b|\"applied\"|\binside_training_range\b|\bprice_model\b", re.I)
@@ -232,7 +248,7 @@ def draft(state, llm=None):
         written = reply.content if isinstance(reply.content, str) else " ".join(
             c.get("text", "") for c in reply.content if isinstance(c, dict)
         )
-        written = written.strip()
+        written = strip_reasoning(written)
     except Exception as e:  # network, quota, timeout: the template is always available
         log.warning("Agent LLM draft failed (%s); template used", type(e).__name__)
         return {"text": text, "source": "template", "model": label, "fallback_reason": f"LLM call failed: {type(e).__name__}"}

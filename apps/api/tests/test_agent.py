@@ -383,3 +383,19 @@ def test_claim_check_follows_the_tool_outputs():
     assert explain.contradictions("The price comes from the dealer pricing rule because Model P is not shipped yet.", learned)
     assert explain.contradictions("Health uses the fleet prior.", rule)
     assert explain.contradictions('Here "applied" is rule.', rule) == ["it quotes internal field names"]
+
+
+def test_reasoning_is_stripped_before_both_checks(monkeypatch):
+    assert explain.strip_reasoning("<think>Offer 999,999?</think>\nA manager approves it.") == "A manager approves it."
+    assert explain.strip_reasoning("<THINK>a</THINK>Yes<think>cut off mid-thought") == "Yes"
+    assert explain.strip_reasoning("<think>still thinking when the token limit hit") == ""
+    vid = clone("sf-01")
+    run = start(vid)
+    lo, hi = run["price"]["interval"]
+    answer = f"The suggested offer is ${lo:,} to ${hi:,}, a {run['price']['range_level']}% range. A manager approves it."
+    monkeypatch.setattr(explain, "chat_model", lambda: FakeListChatModel(responses=[f"<think>Maybe $1,234,567 or $5?</think>{answer}"]))
+    e = decide(run["id"], action="reject", reason="Rerun with a reasoning model").json()["explanation"]
+    assert e["source"] == "llm" and e["text"] == answer  # the numbers inside <think> are never checked or shown
+    monkeypatch.setattr(explain, "chat_model", lambda: FakeListChatModel(responses=["<think>ran out of tokens"]))
+    e = decide(run["id"], action="reject", reason="Rerun again").json()["explanation"]
+    assert e["source"] == "template" and e["fallback_reason"] == "LLM draft was empty"

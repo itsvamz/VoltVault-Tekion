@@ -119,7 +119,8 @@ const PILLARS: Pillar[] = [
     id: "H",
     icon: BatteryCharging,
     name: "Battery health",
-    model: "H: quantile health model, with a hierarchical Bayesian challenger",
+    model:
+      "H: linear health model; quantile LightGBM and hierarchical Bayesian challengers",
     output: "Health % with an 80% range (90% for pricing)",
     inputs: [
       ["Age, odometer", "VIN decode, dealer record", "Yes"],
@@ -383,8 +384,8 @@ const BUILD: [number, string, string, Step, string][] = [
     12,
     "Models",
     "Locked US test of Model H; challengers if the data allows",
-    "planned",
-    "Challengers in Turn 9; US test needs 200+ Tekion tests",
+    "waits",
+    "Turn 9: six challengers ran and lost the selection rule; the locked US test is built and waits for 200 Tekion tests",
   ],
   [
     13,
