@@ -58,6 +58,17 @@ Without an AI endpoint the app still runs end to end: capture, assessment, forec
 
 The appraisal and buyer report also project how long the pack is expected to stay above **80% (retail confidence)** and **70% (warranty floor reference)**, with a mileage range from the observed annual mileage. The times come from the Bayesian forecast, which weighs the pack's confirmed readings against what its age and mileage predict. The pack's own slope appears only as an "observed trend" line, once its readings span at least 2 years with no conflicts. Without a current reading it says "insufficient evidence". A dealer-only 90% pricing reference appears solely in the manager appraisal, never in the buyer report or PDF. It is an illustrative estimate, not a failure prediction or warranty determination.
 
+**Tested on real repeat capacity tests (Turn 7).** The only open labelled trajectories are 9 fleet cars in Germany with chassis-dynamometer capacity tests, 2014 to 2016 (RWTH Aachen, CC BY 4.0). Each car's last test was hidden and predicted from its earlier tests, leaving that car out of all fitting. On those 9 cars:
+
+| Method | Average error | Inside the 80% range | Range width |
+|---|---|---|---|
+| Bayesian line (in use) | 4.38 pts | 44% | 5.9 pts |
+| Kalman filter, noise learned with OKF (challenger) | 5.43 pts | 78% | 17.3 pts |
+| Fleet-average slope | 4.96 pts | 78% | 14.2 pts |
+| Per-car straight line | 7.33 pts | 78% | 23.1 pts |
+
+The Kalman filter did not pass the selection rule, so the Bayesian line stays in use. The line's 80% range held only 44% of the hidden tests, so its ranges are too narrow on this data. With 9 cars every interval is wide (see `docs/ml/reports/model_l.json`), and no car fell below 80%, so years-to-80% could not be checked. Trajectories and the label rule: `docs/ml/trajectories.md`.
+
 ## Setup and start
 
 Python 3.13 and Node 22 are the tested versions.
@@ -110,7 +121,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Last full run (15 Dec 2026, Turn 6): 238 backend tests passed on SQLite. One more, the row-level security test, runs only against PostgreSQL and was skipped; the Zenodo file check is also skipped until `scripts.ml.prepare_zenodo` has downloaded it. 17 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider). The landing page counts 255 (238 + 17).
+Last full run (15 Dec 2026, Turn 7): 248 backend tests passed on SQLite (249 on PostgreSQL 16, where the row-level security test also runs). One more, the row-level security test, runs only against PostgreSQL and was skipped; the Zenodo file check is also skipped until `scripts.ml.prepare_zenodo` has downloaded it. 17 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider). The landing page counts 265 (248 + 17).
 
 Landing-page product screenshots come from the real app: `node --experimental-strip-types scripts/capture_screenshots.ts [vehicle-id]` starts the e2e server, captures the dashboard and a vehicle appraisal at 1440 px, and prints the pin positions for `PREVIEWS` in `main.tsx`.
 

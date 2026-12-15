@@ -580,3 +580,122 @@ The repair-order extraction scores appeared in three places: the report JSON, th
 - The registry text names no file path, because the public registry must not expose internal paths (an existing test caught this).
 - New test `test_every_place_the_scores_appear_carries_the_synthetic_label` checks the report, the registry, and any of the Technology page, Tekion sync page, README, data-platform doc and TECH_PLAN that cites the scores.
 - SQLite suite: 239 passed, 1 skipped.
+
+## Turn 7: Model L, remaining life (15 Dec 2026, branch `semifinal`, not pushed)
+
+### What changed
+
+**7.1 Field data (task 4)**
+- `scripts/ml/fetch_field_data.py` checks every Model L dataset (the TECH_PLAN table plus OSTI 1876633) against `docs/data-licences.md`. `require_train()` is the runtime licence guard.
+- The RWTH record serves its zip behind a JavaScript bot check, so the team downloaded it by hand (steps in `data/raw/field/README.md`, the only committed file in that folder). `scripts/ml/field_manifest.json` records the size and SHA-256 of each of its 42 files (199,275,120 bytes), because the repository publishes no checksum.
+- TUMFTM and EVBattery (non-commercial, no capacity labels) are not downloaded. IEEE, Changan and OSTI are not cleared; their manual steps are written down.
+- `scripts/ml/build_trajectories.py` writes `docs/ml/trajectories.csv` (`vehicle_id, dataset, date, km, value, kind, chemistry, model`), `docs/ml/trajectories_usage.csv` and `docs/ml/trajectories.md` (counts per dataset, the label rule and every excluded test).
+- **Result: 27 capacity-test readings from 9 vehicles** (6 Smart, 1 iMiEV, 2 iOn), 2 to 4 tests each, spanning 0.6 to 2.0 years. 5 test directions were excluded for a partial window. Every other dataset has 0 rows, with the reason recorded.
+
+**7.2 Model (task 5)**
+- `apps/api/app/ml/model_l.py`: a two-state Kalman filter (health, ageing rate), pure Python.
+  - It gives years and km to 80% and 70% with 80% ranges, route chances (reusing the circularity thresholds), readings span and evidence weight.
+  - Its note reads "Noise learned from 9 labelled vehicles".
+  - A reading marked as the first on a replacement pack restarts the state.
+  - A range end not reached within 20 years is `None`, not a number.
+  - It also walks LightGBM trees exported to JSON.
+- `scripts/ml/train_model_l.py` learns R and Q with OKF's model class and Adam, and writes `apps/api/app/data/model_l.json`:
+  - capacity-test noise sd **4.235 points**;
+  - Q = diag(0.00098, 0.00134) a year;
+  - prior ageing rate **-2.0252 ± 5.3426 points a year** from 9 cars;
+  - converged in 2152 steps.
+- Reading kinds with no labelled data keep the app's documented noise, labelled "not learned".
+- **Usage adjuster** (LightGBM on km a year, fast-charge share and mean temperature; parameters fixed before the run): **not kept**, because it made Model L worse (rule 9).
+- `requirements-ml.txt` is new: numpy, pandas, pyarrow, LightGBM, OKF, torch, plus matplotlib and seaborn, which OKF imports without declaring. Use it in `.venv-ml/` (gitignored). `api/requirements.txt` is unchanged.
+
+**7.3 Testing**
+`scripts/ml/evaluate_model_l.py` writes `docs/ml/reports/model_l.json`.
+- **Method:** each car is left out in turn, and its last test is hidden. Every parameter, including OKF's noise, the priors, the adjuster and the baseline error quantiles, is refitted on the other 8 cars. Model L's predictions come from the serving code itself.
+- **Real run on the 9 cars** (80% ranges; error, coverage and width with 95% bootstrap intervals):
+
+| Method | Average error [95% CI] | Coverage [95% CI] | Width |
+| --- | --- | --- | --- |
+| Model L (Kalman filter) | 5.428 [2.427, 8.996] | 0.778 [0.444, 1.0] | 17.285 |
+| Model L with the usage adjuster | 5.86 [3.345, 9.024] | 0.778 [0.444, 1.0] | 17.285 |
+| Today's Bayesian line (in use) | 4.375 [2.231, 7.142] | 0.444 [0.111, 0.778] | 5.855 |
+| Fleet-average slope | 4.964 [2.367, 7.963] | 0.778 [0.444, 1.0] | 14.189 |
+| Per-car straight line | 7.325 [3.049, 12.449] | 0.778 [0.444, 1.0] | 23.052 |
+
+- **Rule 9 for Model L vs the Bayesian line in use: fails.**
+  - Average error 5.428 is not at least 5% below 4.375
+  - The improvement's 95% interval [-3.387, 0.659] does not exclude zero
+  - The range is wider (17.285 vs 5.855)
+  - Coverage is no lower overall
+- **Usage adjuster vs Model L: fails.**
+  - Average error 5.86 is not at least 5% below 5.428
+  - The improvement's 95% interval [-1.56, 0.886] does not exclude zero
+  - The range is no wider
+  - Coverage is no lower overall
+- **Baselines:** Model L beats only the per-car straight line ({'bayes_line': False, 'fleet_slope': False, 'car_line': True}).
+- **Years-to-80% coverage:** not evaluable. No labelled car's tests fall below 80%.
+- **Secondary check** (every reading after the first, one step ahead; not used for selection):
+
+| Method | Average error [95% CI] | Coverage [95% CI] | Width |
+| --- | --- | --- | --- |
+| Model L (Kalman filter) | 4.991 [2.762, 7.84] | 0.833 [0.579, 1.0] | 17.508 |
+| Model L with the usage adjuster | 5.628 [3.461, 8.359] | 0.778 [0.467, 1.0] | 17.508 |
+| Today's Bayesian line (in use) | 4.39 [2.856, 6.277] | 0.444 [0.2, 0.625] | 5.93 |
+| Fleet-average slope | 4.657 [3.375, 6.266] | 0.833 [0.615, 1.0] | 14.353 |
+| Per-car straight line | 6.626 [3.516, 10.47] | 0.833 [0.579, 1.0] | 23.056 |
+
+**Outcome:**
+- Model L is registered as a **challenger** and shown on the Technology page with these results ("Where remaining life stands", plus the L tab).
+- The Bayesian forecast stays in use (rule 12). The vehicle page, buyer report, PDF, circularity planner and agent `life` node are unchanged.
+- Registry: the in-use L entry now carries its first real held-out numbers. `L-kalman` (challenger) and `L-knee` (research) are new.
+- **Finding:** the line in use held only 44% of the hidden tests inside its 80% range, so its ranges are too narrow on this data. This was not changed (see Decisions).
+
+**7.4 Knee research track**
+- `scripts/ml/research/knee_benchmark.py` checks licences first. BatteryLife and PBT are `not-cleared`, so nothing was downloaded or run.
+- `docs/ml/reports/knee_research.json` records `not_run`, the reason and how to unblock it. The registry lists it as research.
+
+### Tests
+
+New tests:
+- `test_model_l.py` (9):
+  - the hand-computed Kalman case;
+  - a noisy reading moving the estimate less than a clean one;
+  - a replacement pack restarting the state;
+  - ranges, routes and the note;
+  - range ends beyond the horizon;
+  - trained parameters matching the evaluation verdict;
+  - tree-walker parity with LightGBM on a synthetic fixture;
+  - the licence guard;
+  - serving in a bare interpreter with numpy blocked.
+- The static licence check now also covers `build_trajectories.py`.
+- The registry and Technology page tests were updated, because L now has real numbers.
+
+Results:
+- **pytest (SQLite): 248 passed, 1 skipped** (row-level security, PostgreSQL only).
+- **pytest (PostgreSQL 16.2): 249 passed.**
+- **Playwright: 17 passed, 1 skipped** (OCR).
+- ruff, typecheck, build and format:check pass.
+- **Function size: 128.8 MB** of 400 MB (`scripts/check_function_size.py`).
+
+### Decisions
+- **Label rule mixes test directions.** It was fixed before any model was fitted: discharge first, recharge if the discharge is partial, with an 85-point window. Some cars switch between charge and discharge references, which adds label noise (iOn-1: 90.6, 86.0, 100.0). It was kept unchanged, because changing it after seeing values would be tuning. The learned noise (4.2 points) reflects it.
+- **Health unit.** Health is "% of the best tested pack of that model in the dataset". The dataset gives no nameplate capacity, so none was invented.
+- **Diagonal Q.** With a full 2×2 Q, the likelihood on 18 transitions was flat along an anti-correlated ridge and never settled. Q is diagonal (process noise on both states, as the plan asks).
+- **Likelihood loss.** The loss is the Gaussian likelihood of each next reading, not OKF's default MSE, so the learned noise also sets calibrated ranges.
+- **Custom training loop.** It uses OKF's parameters, because readings are irregularly spaced.
+- **Leave-one-car-out.** With 9 cars, 5×3 grouped cross-validation would leave folds of 1 or 2 cars. Leave-one-out is the same idea at this size, and the turn file asks for held-out-by-vehicle.
+- **Baseline anchor.** The in-use line is anchored at each car's first test, because the in-service dates are not in the data.
+- **Narrow ranges left alone.** The line's undercoverage on fleet data (44%) is reported but not fixed. Changing its noise would be a model change the plan does not yet call for (rule 2), and 9 cars from 2014 are not the US cars it serves.
+- **Fixed settings.** LightGBM parameters were fixed before the run: 4 leaves, 3 per leaf, 50 rounds, learning rate 0.1. "Fast charging" means above 11 kW.
+- **OpenMP.** LightGBM and torch in one process crash on macOS (exit 139) unless OpenMP is single-threaded. The scripts set `OMP_NUM_THREADS=1`.
+
+### What's left
+- Model L ships only after it passes rule 9, gets within 5 points on years-to-80% coverage, and is validated on Tekion repeat service tests (TECH_PLAN "Ship when").
+- The knee track is blocked on licences.
+- The domain.py trend rule was already tightened in Turn 4 (build task 3).
+
+### Needs the team
+- **Range calibration.** Decide whether the in-use line's 80% range should widen, given 44% coverage on the RWTH cars. It would be a TECH_PLAN change, recorded under rule 2.
+- **BatteryLife licences.** Confirm the terms of BatteryLife's 16 source datasets to unblock the knee track.
+- **Other datasets.** To add labelled or prior data: an IEEE DataPort subscription, the Changan data statement, and the OSTI 1876633 terms.
+- **Rebuilding locally.** The RWTH data lives only on this Mac. To rebuild elsewhere, download it by hand (`data/raw/field/README.md`), then run `fetch_field_data` to check it.
+- **PostgreSQL rerun.** The bundled PostgreSQL ran from a scratch folder for this session and has been stopped. Rerun with `pip install pgserver` in a scratch venv, then `initdb` and `pg_ctl start`, as above.

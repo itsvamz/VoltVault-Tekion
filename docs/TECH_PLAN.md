@@ -97,7 +97,7 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
 
 11. **Held-out numbers only.** The UI's "How?" panels and the Sources page quote held-out results, never training accuracy. Until the US locked test exists, they quote the European development test and label it as such ("549 held-out cars from Czechia, Slovakia and Poland").
 12. **Failures are reported.** A model that loses the selection rule is still listed in the results, as gradient boosting is today.
-13. **Tests stay green.** All 238 backend tests and 17 browser tests pass (Turn 6 run, 15 Dec 2026, SQLite; the PostgreSQL-only row-level security test and the OCR journey are skipped):
+13. **Tests stay green.** All 248 backend tests and 17 browser tests pass (Turn 7 run, 15 Dec 2026, SQLite; the PostgreSQL-only row-level security test and the OCR journey are skipped):
 
     ```
     .venv/bin/python -m pytest -q apps/api/tests
