@@ -1,10 +1,17 @@
 # Model evaluation and monitoring
 
+Model L scripts need the training environment: `python3 -m venv .venv-ml && .venv-ml/bin/pip install -r requirements-ml.txt` (numpy, pandas, LightGBM, OKF and torch; never in `api/requirements.txt`).
+
 | Command | What it does |
 | --- | --- |
 | `.venv/bin/python -m scripts.ml.evaluate --model <name>` | Every metric for one candidate: the development test (reproduces `health_model.json`) with 95% bootstrap intervals, 5x3 grouped cross-validation, the baseline table and the rule 9 selection check. Writes `docs/ml/reports/<name>.json`. Candidates: `fleet_average`, `age_bins`, `linear`, `gradient_boosting`, `linear_reading`. |
 | `.venv/bin/python -m scripts.ml.build_registry` | Rebuilds `apps/api/app/data/model_registry.json` from those reports. |
 | `.venv/bin/python -m scripts.ml.prepare_zenodo` | Downloads and checks the original Zenodo file (`docs/ml/zenodo-columns.md`). |
+| `.venv-ml/bin/python -m scripts.ml.fetch_field_data` | Checks every Model L field dataset: licence, and the RWTH files against `scripts/ml/field_manifest.json`. Download steps: `data/raw/field/README.md`. |
+| `.venv-ml/bin/python -m scripts.ml.build_trajectories` | Builds `docs/ml/trajectories.csv` (and `.md`, `_usage.csv`) from the labelled capacity tests. |
+| `.venv-ml/bin/python -m scripts.ml.evaluate_model_l` | Model L, leave one vehicle out, last test hidden: three baselines, bootstrap intervals, rule 9. Writes `docs/ml/reports/model_l.json`. Run before training. |
+| `.venv-ml/bin/python -m scripts.ml.train_model_l` | Fits Model L on all labelled cars and writes `apps/api/app/data/model_l.json` (status from the evaluation) and the tree-walker parity fixture. |
+| `.venv/bin/python -m scripts.ml.research.knee_benchmark` | Knee research track. Writes `docs/ml/reports/knee_research.json`; runs nothing while the lab data is not cleared. |
 | `DATABASE_URL=<app db> .venv/bin/python -m scripts.ml.nightly` | Drift check for every dealer, then the evaluation of the models in use and the registry. Exits 1 when a drift alert fires. |
 
 ## Schedule
