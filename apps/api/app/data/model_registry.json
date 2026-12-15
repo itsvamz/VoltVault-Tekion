@@ -617,6 +617,1524 @@
    ]
   },
   {
+   "id": "H-lgbm",
+   "name": "Battery health: quantile LightGBM",
+   "role": "Challenger to Model H, no reading",
+   "version": "h_lgbm-v1",
+   "status": "challenger",
+   "method": "Quantile LightGBM (10/50/90), monotonic in age and odometer; age, odometer, pack band, registration year; conformal margin per age group",
+   "training": {
+    "datasets": [
+     "zenodo-22643868"
+    ],
+    "cars": 2742,
+    "rows_used": "train split, seed 20261204; consented Tekion service tests when they exist"
+   },
+   "domain": {
+    "ages_years": [
+     0.0,
+     8.28
+    ],
+    "odometer_km": [
+     0,
+     163600
+    ],
+    "markets": [
+     "Czechia",
+     "Slovakia",
+     "Poland"
+    ],
+    "models": "Not recorded in the data (no make or model column)",
+    "powertrain": "Battery-electric only"
+   },
+   "report": "docs/ml/reports/h_lgbm.json",
+   "held_out": {
+    "label": "549 held-out cars from Czechia, Slovakia and Poland",
+    "kind": "development test (already used to choose a model; not a locked test)",
+    "target_coverage": 0.8,
+    "mean_abs_error": 2.071,
+    "mean_abs_error_ci": [
+     1.889,
+     2.272
+    ],
+    "coverage": 0.814,
+    "coverage_ci": [
+     0.783,
+     0.847
+    ],
+    "mean_width": 7.167,
+    "mean_width_ci": [
+     6.828,
+     7.524
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 62,
+      "coverage": 0.887,
+      "coverage_ci": [
+       0.806,
+       0.952
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 133,
+      "coverage": 0.857,
+      "coverage_ci": [
+       0.797,
+       0.91
+      ]
+     },
+     {
+      "from_years": 4,
+      "cars": 148,
+      "coverage": 0.818,
+      "coverage_ci": [
+       0.75,
+       0.878
+      ]
+     },
+     {
+      "from_years": 5,
+      "cars": 182,
+      "coverage": 0.742,
+      "coverage_ci": [
+       0.681,
+       0.808
+      ]
+     },
+     {
+      "from_years": 7,
+      "cars": 24,
+      "coverage": 0.917,
+      "coverage_ci": [
+       0.792,
+       1.0
+      ]
+     }
+    ]
+   },
+   "cross_validation": {
+    "folds": 5,
+    "repeats": 3,
+    "mean_abs_error": 2.05,
+    "mean_abs_error_ci": [
+     1.966,
+     2.132
+    ],
+    "coverage": 0.808,
+    "coverage_ci": [
+     0.796,
+     0.821
+    ],
+    "mean_width": 6.789,
+    "mean_width_ci": [
+     6.662,
+     6.907
+    ]
+   },
+   "selection": {
+    "against": "linear",
+    "on": "dev_test",
+    "improvement": {
+     "improvement": 0.149,
+     "ci": [
+      0.042,
+      0.246
+     ]
+    },
+    "passes": false,
+    "reasons": [
+     "Average error 2.071 is at least 5% below 2.22",
+     "The improvement's 95% interval [0.042, 0.246] excludes zero",
+     "The range is wider (7.167 vs 7.071)",
+     "Coverage is no lower overall"
+    ]
+   },
+   "baselines": [
+    {
+     "model": "fleet_average",
+     "label": "Fleet-average curve",
+     "in_use": false,
+     "mean_abs_error": 3.751,
+     "mean_abs_error_ci": [
+      3.493,
+      4.026
+     ],
+     "coverage": 0.902,
+     "coverage_ci": [
+      0.876,
+      0.923
+     ],
+     "mean_width": 14.555,
+     "mean_width_ci": [
+      14.288,
+      14.851
+     ]
+    },
+    {
+     "model": "age_bins",
+     "label": "Age bins",
+     "in_use": false,
+     "mean_abs_error": 2.608,
+     "mean_abs_error_ci": [
+      2.402,
+      2.824
+     ],
+     "coverage": 0.812,
+     "coverage_ci": [
+      0.778,
+      0.842
+     ],
+     "mean_width": 7.908,
+     "mean_width_ci": [
+      7.699,
+      8.128
+     ]
+    },
+    {
+     "model": "linear",
+     "label": "Linear, no reading",
+     "in_use": true,
+     "mean_abs_error": 2.22,
+     "mean_abs_error_ci": [
+      2.039,
+      2.411
+     ],
+     "coverage": 0.809,
+     "coverage_ci": [
+      0.778,
+      0.838
+     ],
+     "mean_width": 7.071,
+     "mean_width_ci": [
+      6.842,
+      7.332
+     ]
+    },
+    {
+     "model": "h_lgbm",
+     "label": "Quantile LightGBM, no reading",
+     "in_use": false,
+     "mean_abs_error": 2.071,
+     "mean_abs_error_ci": [
+      1.889,
+      2.272
+     ],
+     "coverage": 0.814,
+     "coverage_ci": [
+      0.783,
+      0.847
+     ],
+     "mean_width": 7.167,
+     "mean_width_ci": [
+      6.828,
+      7.524
+     ]
+    }
+   ],
+   "selection_cv": {
+    "against": "linear",
+    "improvement": {
+     "improvement": 0.119,
+     "ci": [
+      0.084,
+      0.152
+     ]
+    },
+    "passes": false,
+    "reasons": [
+     "Average error 2.05 is at least 5% below 2.169",
+     "The improvement's 95% interval [0.084, 0.152] excludes zero",
+     "The range is no wider",
+     "Coverage is lower overall (0.808 vs 0.812)",
+     "Coverage is lower in age 0+ (369 cars): 0.803 vs 0.816",
+     "Coverage is lower in age 3+ (615 cars): 0.799 vs 0.804",
+     "Coverage is lower in age 4+ (768 cars): 0.811 vs 0.813",
+     "Coverage is lower in age 7+ (111 cars): 0.832 vs 0.835"
+    ]
+   },
+   "note": "Lost rule 9: Coverage is lower overall (0.808 vs 0.812); Coverage is lower in age 0+ (369 cars): 0.803 vs 0.816; Coverage is lower in age 3+ (615 cars): 0.799 vs 0.804; Coverage is lower in age 4+ (768 cars): 0.811 vs 0.813; Coverage is lower in age 7+ (111 cars): 0.832 vs 0.835"
+  },
+  {
+   "id": "H-lgbm-reading",
+   "name": "Battery health: quantile LightGBM with reading",
+   "role": "Challenger to the reading correction",
+   "version": "h_lgbm_reading-v1",
+   "status": "challenger",
+   "method": "Quantile LightGBM with the BMS reading as a fifth input (monotonic: a higher reading never lowers health); conformal margin per age group",
+   "training": {
+    "datasets": [
+     "zenodo-22643868"
+    ],
+    "cars": 2742,
+    "rows_used": "train split, seed 20261204"
+   },
+   "domain": {
+    "ages_years": [
+     0.0,
+     8.28
+    ],
+    "odometer_km": [
+     0,
+     163600
+    ],
+    "markets": [
+     "Czechia",
+     "Slovakia",
+     "Poland"
+    ],
+    "models": "Not recorded in the data (no make or model column)",
+    "powertrain": "Battery-electric only"
+   },
+   "report": "docs/ml/reports/h_lgbm_reading.json",
+   "held_out": {
+    "label": "549 held-out cars from Czechia, Slovakia and Poland",
+    "kind": "development test (already used to choose a model; not a locked test)",
+    "target_coverage": 0.8,
+    "mean_abs_error": 1.352,
+    "mean_abs_error_ci": [
+     1.221,
+     1.499
+    ],
+    "coverage": 0.816,
+    "coverage_ci": [
+     0.783,
+     0.849
+    ],
+    "mean_width": 4.366,
+    "mean_width_ci": [
+     4.154,
+     4.615
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 62,
+      "coverage": 0.758,
+      "coverage_ci": [
+       0.645,
+       0.871
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 133,
+      "coverage": 0.812,
+      "coverage_ci": [
+       0.744,
+       0.88
+      ]
+     },
+     {
+      "from_years": 4,
+      "cars": 148,
+      "coverage": 0.838,
+      "coverage_ci": [
+       0.77,
+       0.899
+      ]
+     },
+     {
+      "from_years": 5,
+      "cars": 182,
+      "coverage": 0.824,
+      "coverage_ci": [
+       0.769,
+       0.879
+      ]
+     },
+     {
+      "from_years": 7,
+      "cars": 24,
+      "coverage": 0.792,
+      "coverage_ci": [
+       0.625,
+       0.958
+      ]
+     }
+    ]
+   },
+   "cross_validation": {
+    "folds": 5,
+    "repeats": 3,
+    "mean_abs_error": 1.302,
+    "mean_abs_error_ci": [
+     1.236,
+     1.364
+    ],
+    "coverage": 0.802,
+    "coverage_ci": [
+     0.791,
+     0.815
+    ],
+    "mean_width": 4.242,
+    "mean_width_ci": [
+     4.134,
+     4.356
+    ]
+   },
+   "selection": {
+    "against": "linear_reading",
+    "on": "dev_test",
+    "improvement": {
+     "improvement": 0.333,
+     "ci": [
+      0.236,
+      0.431
+     ]
+    },
+    "passes": false,
+    "reasons": [
+     "Average error 1.352 is at least 5% below 1.685",
+     "The improvement's 95% interval [0.236, 0.431] excludes zero",
+     "The range is no wider",
+     "Coverage is no lower overall",
+     "Coverage drops more than 5 points in age 7+ (24 cars): 0.792 vs 0.875 (95% interval [0.625, 0.958])"
+    ]
+   },
+   "baselines": [
+    {
+     "model": "fleet_average",
+     "label": "Fleet-average curve",
+     "in_use": false,
+     "mean_abs_error": 3.751,
+     "mean_abs_error_ci": [
+      3.493,
+      4.026
+     ],
+     "coverage": 0.902,
+     "coverage_ci": [
+      0.876,
+      0.923
+     ],
+     "mean_width": 14.555,
+     "mean_width_ci": [
+      14.288,
+      14.851
+     ]
+    },
+    {
+     "model": "age_bins",
+     "label": "Age bins",
+     "in_use": false,
+     "mean_abs_error": 2.608,
+     "mean_abs_error_ci": [
+      2.402,
+      2.824
+     ],
+     "coverage": 0.812,
+     "coverage_ci": [
+      0.778,
+      0.842
+     ],
+     "mean_width": 7.908,
+     "mean_width_ci": [
+      7.699,
+      8.128
+     ]
+    },
+    {
+     "model": "linear",
+     "label": "Linear, no reading",
+     "in_use": true,
+     "mean_abs_error": 2.22,
+     "mean_abs_error_ci": [
+      2.039,
+      2.411
+     ],
+     "coverage": 0.809,
+     "coverage_ci": [
+      0.778,
+      0.838
+     ],
+     "mean_width": 7.071,
+     "mean_width_ci": [
+      6.842,
+      7.332
+     ]
+    },
+    {
+     "model": "linear_reading",
+     "label": "Linear + learned reading correction",
+     "in_use": true,
+     "mean_abs_error": 1.685,
+     "mean_abs_error_ci": [
+      1.545,
+      1.819
+     ],
+     "coverage": 0.77,
+     "coverage_ci": [
+      0.736,
+      0.807
+     ],
+     "mean_width": 4.786,
+     "mean_width_ci": [
+      4.576,
+      5.01
+     ]
+    },
+    {
+     "model": "h_lgbm_reading",
+     "label": "Quantile LightGBM with the BMS reading",
+     "in_use": false,
+     "mean_abs_error": 1.352,
+     "mean_abs_error_ci": [
+      1.221,
+      1.499
+     ],
+     "coverage": 0.816,
+     "coverage_ci": [
+      0.783,
+      0.849
+     ],
+     "mean_width": 4.366,
+     "mean_width_ci": [
+      4.154,
+      4.615
+     ]
+    }
+   ],
+   "selection_cv": {
+    "against": "linear_reading",
+    "improvement": {
+     "improvement": 0.286,
+     "ci": [
+      0.245,
+      0.328
+     ]
+    },
+    "passes": false,
+    "reasons": [
+     "Average error 1.302 is at least 5% below 1.587",
+     "The improvement's 95% interval [0.245, 0.328] excludes zero",
+     "The range is no wider",
+     "Coverage is lower overall (0.802 vs 0.804)",
+     "Coverage is lower in age 0+ (369 cars): 0.783 vs 0.799",
+     "Coverage is lower in age 3+ (615 cars): 0.795 vs 0.81",
+     "Coverage is lower in age 4+ (768 cars): 0.803 vs 0.806"
+    ]
+   },
+   "note": "Lost rule 9: Coverage is lower overall (0.802 vs 0.804); Coverage is lower in age 0+ (369 cars): 0.783 vs 0.799; Coverage is lower in age 3+ (615 cars): 0.795 vs 0.81; Coverage is lower in age 4+ (768 cars): 0.803 vs 0.806"
+  },
+  {
+   "id": "H-bayes",
+   "name": "Battery health: hierarchical Bayesian",
+   "role": "Challenger to Model H, no reading",
+   "version": "h_bayes-v1",
+   "status": "challenger",
+   "method": "PyMC hierarchy fleet, powertrain (BEV, PHEV), pack band (no make or model in the data); noise per age group; posterior predictive 80% range",
+   "training": {
+    "datasets": [
+     "zenodo-22643868"
+    ],
+    "cars": 2742,
+    "rows_used": "train split, seed 20261204, plus the file's 429 PHEV cars for training only"
+   },
+   "domain": {
+    "ages_years": [
+     0.0,
+     8.28
+    ],
+    "odometer_km": [
+     0,
+     163600
+    ],
+    "markets": [
+     "Czechia",
+     "Slovakia",
+     "Poland"
+    ],
+    "models": "Not recorded in the data (no make or model column)",
+    "powertrain": "Battery-electric only"
+   },
+   "report": "docs/ml/reports/h_bayes.json",
+   "held_out": {
+    "label": "549 held-out cars from Czechia, Slovakia and Poland",
+    "kind": "development test (already used to choose a model; not a locked test)",
+    "target_coverage": 0.8,
+    "mean_abs_error": 2.167,
+    "mean_abs_error_ci": [
+     1.981,
+     2.365
+    ],
+    "coverage": 0.882,
+    "coverage_ci": [
+     0.856,
+     0.909
+    ],
+    "mean_width": 8.649,
+    "mean_width_ci": [
+     8.406,
+     8.92
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 62,
+      "coverage": 0.887,
+      "coverage_ci": [
+       0.806,
+       0.952
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 133,
+      "coverage": 0.91,
+      "coverage_ci": [
+       0.857,
+       0.955
+      ]
+     },
+     {
+      "from_years": 4,
+      "cars": 148,
+      "coverage": 0.885,
+      "coverage_ci": [
+       0.831,
+       0.932
+      ]
+     },
+     {
+      "from_years": 5,
+      "cars": 182,
+      "coverage": 0.852,
+      "coverage_ci": [
+       0.802,
+       0.907
+      ]
+     },
+     {
+      "from_years": 7,
+      "cars": 24,
+      "coverage": 0.917,
+      "coverage_ci": [
+       0.792,
+       1.0
+      ]
+     }
+    ]
+   },
+   "cross_validation": {
+    "folds": 5,
+    "repeats": 3,
+    "mean_abs_error": 2.129,
+    "mean_abs_error_ci": [
+     2.045,
+     2.208
+    ],
+    "coverage": 0.87,
+    "coverage_ci": [
+     0.858,
+     0.882
+    ],
+    "mean_width": 8.473,
+    "mean_width_ci": [
+     8.368,
+     8.58
+    ]
+   },
+   "selection": {
+    "against": "linear",
+    "on": "dev_test",
+    "improvement": {
+     "improvement": 0.053,
+     "ci": [
+      0.024,
+      0.082
+     ]
+    },
+    "passes": false,
+    "reasons": [
+     "Average error 2.167 is not at least 5% below 2.22",
+     "The improvement's 95% interval [0.024, 0.082] excludes zero",
+     "The range is wider (8.649 vs 7.071)",
+     "Coverage is no lower overall"
+    ]
+   },
+   "baselines": [
+    {
+     "model": "fleet_average",
+     "label": "Fleet-average curve",
+     "in_use": false,
+     "mean_abs_error": 3.751,
+     "mean_abs_error_ci": [
+      3.493,
+      4.026
+     ],
+     "coverage": 0.902,
+     "coverage_ci": [
+      0.876,
+      0.923
+     ],
+     "mean_width": 14.555,
+     "mean_width_ci": [
+      14.288,
+      14.851
+     ]
+    },
+    {
+     "model": "age_bins",
+     "label": "Age bins",
+     "in_use": false,
+     "mean_abs_error": 2.608,
+     "mean_abs_error_ci": [
+      2.402,
+      2.824
+     ],
+     "coverage": 0.812,
+     "coverage_ci": [
+      0.778,
+      0.842
+     ],
+     "mean_width": 7.908,
+     "mean_width_ci": [
+      7.699,
+      8.128
+     ]
+    },
+    {
+     "model": "linear",
+     "label": "Linear, no reading",
+     "in_use": true,
+     "mean_abs_error": 2.22,
+     "mean_abs_error_ci": [
+      2.039,
+      2.411
+     ],
+     "coverage": 0.809,
+     "coverage_ci": [
+      0.778,
+      0.838
+     ],
+     "mean_width": 7.071,
+     "mean_width_ci": [
+      6.842,
+      7.332
+     ]
+    },
+    {
+     "model": "h_bayes",
+     "label": "Hierarchical Bayesian (powertrain, pack band), no reading",
+     "in_use": false,
+     "mean_abs_error": 2.167,
+     "mean_abs_error_ci": [
+      1.981,
+      2.365
+     ],
+     "coverage": 0.882,
+     "coverage_ci": [
+      0.856,
+      0.909
+     ],
+     "mean_width": 8.649,
+     "mean_width_ci": [
+      8.406,
+      8.92
+     ]
+    }
+   ],
+   "selection_cv": {
+    "against": "linear",
+    "improvement": {
+     "improvement": 0.04,
+     "ci": [
+      0.023,
+      0.056
+     ]
+    },
+    "passes": false,
+    "reasons": [
+     "Average error 2.129 is not at least 5% below 2.169",
+     "The improvement's 95% interval [0.023, 0.056] excludes zero",
+     "The range is wider (8.473 vs 7.098)",
+     "Coverage is no lower overall"
+    ]
+   },
+   "note": "Lost rule 9: Average error 2.129 is not at least 5% below 2.169; The range is wider (8.473 vs 7.098)"
+  },
+  {
+   "id": "H-bayes-reading",
+   "name": "Battery health: hierarchical Bayesian with reading",
+   "role": "Challenger to the reading correction",
+   "version": "h_bayes_reading-v1",
+   "status": "challenger",
+   "method": "The Bayesian estimate fused with the BMS reading by a learned bias and noise; posterior 80% range",
+   "training": {
+    "datasets": [
+     "zenodo-22643868"
+    ],
+    "cars": 2742,
+    "rows_used": "train split, seed 20261204"
+   },
+   "domain": {
+    "ages_years": [
+     0.0,
+     8.28
+    ],
+    "odometer_km": [
+     0,
+     163600
+    ],
+    "markets": [
+     "Czechia",
+     "Slovakia",
+     "Poland"
+    ],
+    "models": "Not recorded in the data (no make or model column)",
+    "powertrain": "Battery-electric only"
+   },
+   "report": "docs/ml/reports/h_bayes_reading.json",
+   "held_out": {
+    "label": "549 held-out cars from Czechia, Slovakia and Poland",
+    "kind": "development test (already used to choose a model; not a locked test)",
+    "target_coverage": 0.8,
+    "mean_abs_error": 1.66,
+    "mean_abs_error_ci": [
+     1.524,
+     1.788
+    ],
+    "coverage": 0.867,
+    "coverage_ci": [
+     0.838,
+     0.894
+    ],
+    "mean_width": 5.862,
+    "mean_width_ci": [
+     5.801,
+     5.928
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 62,
+      "coverage": 0.935,
+      "coverage_ci": [
+       0.871,
+       0.984
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 133,
+      "coverage": 0.962,
+      "coverage_ci": [
+       0.925,
+       0.992
+      ]
+     },
+     {
+      "from_years": 4,
+      "cars": 148,
+      "coverage": 0.865,
+      "coverage_ci": [
+       0.811,
+       0.919
+      ]
+     },
+     {
+      "from_years": 5,
+      "cars": 182,
+      "coverage": 0.791,
+      "coverage_ci": [
+       0.725,
+       0.846
+      ]
+     },
+     {
+      "from_years": 7,
+      "cars": 24,
+      "coverage": 0.75,
+      "coverage_ci": [
+       0.583,
+       0.917
+      ]
+     }
+    ]
+   },
+   "cross_validation": {
+    "folds": 5,
+    "repeats": 3,
+    "mean_abs_error": 1.533,
+    "mean_abs_error_ci": [
+     1.48,
+     1.586
+    ],
+    "coverage": 0.9,
+    "coverage_ci": [
+     0.889,
+     0.911
+    ],
+    "mean_width": 5.953,
+    "mean_width_ci": [
+     5.925,
+     5.982
+    ]
+   },
+   "selection": {
+    "against": "linear_reading",
+    "on": "dev_test",
+    "improvement": {
+     "improvement": 0.025,
+     "ci": [
+      0.005,
+      0.045
+     ]
+    },
+    "passes": false,
+    "reasons": [
+     "Average error 1.66 is not at least 5% below 1.685",
+     "The improvement's 95% interval [0.005, 0.045] excludes zero",
+     "The range is wider (5.862 vs 4.786)",
+     "Coverage is no lower overall",
+     "Coverage is lower in age 5+ (182 cars): 0.791 vs 0.797",
+     "Coverage drops more than 5 points in age 7+ (24 cars): 0.75 vs 0.875 (95% interval [0.583, 0.917])"
+    ]
+   },
+   "baselines": [
+    {
+     "model": "fleet_average",
+     "label": "Fleet-average curve",
+     "in_use": false,
+     "mean_abs_error": 3.751,
+     "mean_abs_error_ci": [
+      3.493,
+      4.026
+     ],
+     "coverage": 0.902,
+     "coverage_ci": [
+      0.876,
+      0.923
+     ],
+     "mean_width": 14.555,
+     "mean_width_ci": [
+      14.288,
+      14.851
+     ]
+    },
+    {
+     "model": "age_bins",
+     "label": "Age bins",
+     "in_use": false,
+     "mean_abs_error": 2.608,
+     "mean_abs_error_ci": [
+      2.402,
+      2.824
+     ],
+     "coverage": 0.812,
+     "coverage_ci": [
+      0.778,
+      0.842
+     ],
+     "mean_width": 7.908,
+     "mean_width_ci": [
+      7.699,
+      8.128
+     ]
+    },
+    {
+     "model": "linear",
+     "label": "Linear, no reading",
+     "in_use": true,
+     "mean_abs_error": 2.22,
+     "mean_abs_error_ci": [
+      2.039,
+      2.411
+     ],
+     "coverage": 0.809,
+     "coverage_ci": [
+      0.778,
+      0.838
+     ],
+     "mean_width": 7.071,
+     "mean_width_ci": [
+      6.842,
+      7.332
+     ]
+    },
+    {
+     "model": "linear_reading",
+     "label": "Linear + learned reading correction",
+     "in_use": true,
+     "mean_abs_error": 1.685,
+     "mean_abs_error_ci": [
+      1.545,
+      1.819
+     ],
+     "coverage": 0.77,
+     "coverage_ci": [
+      0.736,
+      0.807
+     ],
+     "mean_width": 4.786,
+     "mean_width_ci": [
+      4.576,
+      5.01
+     ]
+    },
+    {
+     "model": "h_bayes_reading",
+     "label": "Hierarchical Bayesian with the BMS reading",
+     "in_use": false,
+     "mean_abs_error": 1.66,
+     "mean_abs_error_ci": [
+      1.524,
+      1.788
+     ],
+     "coverage": 0.867,
+     "coverage_ci": [
+      0.838,
+      0.894
+     ],
+     "mean_width": 5.862,
+     "mean_width_ci": [
+      5.801,
+      5.928
+     ]
+    }
+   ],
+   "selection_cv": {
+    "against": "linear_reading",
+    "improvement": {
+     "improvement": 0.055,
+     "ci": [
+      0.044,
+      0.066
+     ]
+    },
+    "passes": false,
+    "reasons": [
+     "Average error 1.533 is not at least 5% below 1.587",
+     "The improvement's 95% interval [0.044, 0.066] excludes zero",
+     "The range is wider (5.953 vs 4.866)",
+     "Coverage is no lower overall",
+     "Coverage is lower in age 7+ (111 cars): 0.742 vs 0.811"
+    ]
+   },
+   "note": "Lost rule 9: Average error 1.533 is not at least 5% below 1.587; The range is wider (5.953 vs 4.866); Coverage is lower in age 7+ (111 cars): 0.742 vs 0.811"
+  },
+  {
+   "id": "reading-by-band",
+   "name": "Reading correction per pack band",
+   "role": "Challenger to the reading correction",
+   "version": "reading_by_band-v1",
+   "status": "challenger",
+   "method": "Learned bias and noise of the BMS reading per pack band (OKF objective, Model L's Kalman update), pooled below 100 cars",
+   "training": {
+    "datasets": [
+     "zenodo-22643868"
+    ],
+    "cars": 2742,
+    "rows_used": "train split, seed 20261204"
+   },
+   "domain": {
+    "ages_years": [
+     0.0,
+     8.28
+    ],
+    "odometer_km": [
+     0,
+     163600
+    ],
+    "markets": [
+     "Czechia",
+     "Slovakia",
+     "Poland"
+    ],
+    "models": "Not recorded in the data (no make or model column)",
+    "powertrain": "Battery-electric only"
+   },
+   "report": "docs/ml/reports/reading_by_band.json",
+   "held_out": {
+    "label": "549 held-out cars from Czechia, Slovakia and Poland",
+    "kind": "development test (already used to choose a model; not a locked test)",
+    "target_coverage": 0.8,
+    "mean_abs_error": 1.582,
+    "mean_abs_error_ci": [
+     1.448,
+     1.72
+    ],
+    "coverage": 0.803,
+    "coverage_ci": [
+     0.769,
+     0.836
+    ],
+    "mean_width": 4.743,
+    "mean_width_ci": [
+     4.567,
+     4.936
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 62,
+      "coverage": 0.742,
+      "coverage_ci": [
+       0.629,
+       0.855
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 133,
+      "coverage": 0.774,
+      "coverage_ci": [
+       0.699,
+       0.842
+      ]
+     },
+     {
+      "from_years": 4,
+      "cars": 148,
+      "coverage": 0.858,
+      "coverage_ci": [
+       0.797,
+       0.912
+      ]
+     },
+     {
+      "from_years": 5,
+      "cars": 182,
+      "coverage": 0.797,
+      "coverage_ci": [
+       0.742,
+       0.852
+      ]
+     },
+     {
+      "from_years": 7,
+      "cars": 24,
+      "coverage": 0.833,
+      "coverage_ci": [
+       0.667,
+       0.958
+      ]
+     }
+    ]
+   },
+   "cross_validation": {
+    "folds": 5,
+    "repeats": 3,
+    "mean_abs_error": 1.507,
+    "mean_abs_error_ci": [
+     1.453,
+     1.563
+    ],
+    "coverage": 0.806,
+    "coverage_ci": [
+     0.793,
+     0.821
+    ],
+    "mean_width": 4.773,
+    "mean_width_ci": [
+     4.703,
+     4.847
+    ]
+   },
+   "selection": {
+    "against": "linear_reading",
+    "on": "dev_test",
+    "improvement": {
+     "improvement": 0.103,
+     "ci": [
+      0.067,
+      0.137
+     ]
+    },
+    "passes": true,
+    "reasons": [
+     "Average error 1.582 is at least 5% below 1.685",
+     "The improvement's 95% interval [0.067, 0.137] excludes zero",
+     "The range is no wider",
+     "Coverage is no lower overall"
+    ]
+   },
+   "baselines": [
+    {
+     "model": "fleet_average",
+     "label": "Fleet-average curve",
+     "in_use": false,
+     "mean_abs_error": 3.751,
+     "mean_abs_error_ci": [
+      3.493,
+      4.026
+     ],
+     "coverage": 0.902,
+     "coverage_ci": [
+      0.876,
+      0.923
+     ],
+     "mean_width": 14.555,
+     "mean_width_ci": [
+      14.288,
+      14.851
+     ]
+    },
+    {
+     "model": "age_bins",
+     "label": "Age bins",
+     "in_use": false,
+     "mean_abs_error": 2.608,
+     "mean_abs_error_ci": [
+      2.402,
+      2.824
+     ],
+     "coverage": 0.812,
+     "coverage_ci": [
+      0.778,
+      0.842
+     ],
+     "mean_width": 7.908,
+     "mean_width_ci": [
+      7.699,
+      8.128
+     ]
+    },
+    {
+     "model": "linear",
+     "label": "Linear, no reading",
+     "in_use": true,
+     "mean_abs_error": 2.22,
+     "mean_abs_error_ci": [
+      2.039,
+      2.411
+     ],
+     "coverage": 0.809,
+     "coverage_ci": [
+      0.778,
+      0.838
+     ],
+     "mean_width": 7.071,
+     "mean_width_ci": [
+      6.842,
+      7.332
+     ]
+    },
+    {
+     "model": "linear_reading",
+     "label": "Linear + learned reading correction",
+     "in_use": true,
+     "mean_abs_error": 1.685,
+     "mean_abs_error_ci": [
+      1.545,
+      1.819
+     ],
+     "coverage": 0.77,
+     "coverage_ci": [
+      0.736,
+      0.807
+     ],
+     "mean_width": 4.786,
+     "mean_width_ci": [
+      4.576,
+      5.01
+     ]
+    },
+    {
+     "model": "reading_by_band",
+     "label": "Linear + reading correction per pack band",
+     "in_use": false,
+     "mean_abs_error": 1.582,
+     "mean_abs_error_ci": [
+      1.448,
+      1.72
+     ],
+     "coverage": 0.803,
+     "coverage_ci": [
+      0.769,
+      0.836
+     ],
+     "mean_width": 4.743,
+     "mean_width_ci": [
+      4.567,
+      4.936
+     ]
+    }
+   ],
+   "selection_cv": {
+    "against": "linear_reading",
+    "improvement": {
+     "improvement": 0.08,
+     "ci": [
+      0.062,
+      0.098
+     ]
+    },
+    "passes": false,
+    "reasons": [
+     "Average error 1.507 is at least 5% below 1.587",
+     "The improvement's 95% interval [0.062, 0.098] excludes zero",
+     "The range is no wider",
+     "Coverage is no lower overall",
+     "Coverage is lower in age 3+ (615 cars): 0.802 vs 0.81",
+     "Coverage is lower in age 4+ (768 cars): 0.804 vs 0.806"
+    ]
+   },
+   "note": "Lost rule 9: Coverage is lower in age 3+ (615 cars): 0.802 vs 0.81; Coverage is lower in age 4+ (768 cars): 0.804 vs 0.806"
+  },
+  {
+   "id": "reading-by-age",
+   "name": "Reading correction per age group",
+   "role": "Challenger to the reading correction",
+   "version": "reading_by_age-v1",
+   "status": "challenger",
+   "method": "Learned bias and noise of the BMS reading per age group (OKF objective, Model L's Kalman update), pooled below 100 cars",
+   "training": {
+    "datasets": [
+     "zenodo-22643868"
+    ],
+    "cars": 2742,
+    "rows_used": "train split, seed 20261204"
+   },
+   "domain": {
+    "ages_years": [
+     0.0,
+     8.28
+    ],
+    "odometer_km": [
+     0,
+     163600
+    ],
+    "markets": [
+     "Czechia",
+     "Slovakia",
+     "Poland"
+    ],
+    "models": "Not recorded in the data (no make or model column)",
+    "powertrain": "Battery-electric only"
+   },
+   "report": "docs/ml/reports/reading_by_age.json",
+   "held_out": {
+    "label": "549 held-out cars from Czechia, Slovakia and Poland",
+    "kind": "development test (already used to choose a model; not a locked test)",
+    "target_coverage": 0.8,
+    "mean_abs_error": 1.597,
+    "mean_abs_error_ci": [
+     1.462,
+     1.734
+    ],
+    "coverage": 0.776,
+    "coverage_ci": [
+     0.741,
+     0.809
+    ],
+    "mean_width": 4.473,
+    "mean_width_ci": [
+     4.274,
+     4.694
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 62,
+      "coverage": 0.726,
+      "coverage_ci": [
+       0.613,
+       0.839
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 133,
+      "coverage": 0.812,
+      "coverage_ci": [
+       0.744,
+       0.88
+      ]
+     },
+     {
+      "from_years": 4,
+      "cars": 148,
+      "coverage": 0.784,
+      "coverage_ci": [
+       0.716,
+       0.845
+      ]
+     },
+     {
+      "from_years": 5,
+      "cars": 182,
+      "coverage": 0.747,
+      "coverage_ci": [
+       0.681,
+       0.808
+      ]
+     },
+     {
+      "from_years": 7,
+      "cars": 24,
+      "coverage": 0.875,
+      "coverage_ci": [
+       0.708,
+       1.0
+      ]
+     }
+    ]
+   },
+   "cross_validation": {
+    "folds": 5,
+    "repeats": 3,
+    "mean_abs_error": 1.455,
+    "mean_abs_error_ci": [
+     1.401,
+     1.51
+    ],
+    "coverage": 0.801,
+    "coverage_ci": [
+     0.785,
+     0.815
+    ],
+    "mean_width": 4.486,
+    "mean_width_ci": [
+     4.413,
+     4.559
+    ]
+   },
+   "selection": {
+    "against": "linear_reading",
+    "on": "dev_test",
+    "improvement": {
+     "improvement": 0.088,
+     "ci": [
+      0.055,
+      0.122
+     ]
+    },
+    "passes": false,
+    "reasons": [
+     "Average error 1.597 is at least 5% below 1.685",
+     "The improvement's 95% interval [0.055, 0.122] excludes zero",
+     "The range is no wider",
+     "Coverage is no lower overall",
+     "Coverage is lower in age 5+ (182 cars): 0.747 vs 0.797"
+    ]
+   },
+   "baselines": [
+    {
+     "model": "fleet_average",
+     "label": "Fleet-average curve",
+     "in_use": false,
+     "mean_abs_error": 3.751,
+     "mean_abs_error_ci": [
+      3.493,
+      4.026
+     ],
+     "coverage": 0.902,
+     "coverage_ci": [
+      0.876,
+      0.923
+     ],
+     "mean_width": 14.555,
+     "mean_width_ci": [
+      14.288,
+      14.851
+     ]
+    },
+    {
+     "model": "age_bins",
+     "label": "Age bins",
+     "in_use": false,
+     "mean_abs_error": 2.608,
+     "mean_abs_error_ci": [
+      2.402,
+      2.824
+     ],
+     "coverage": 0.812,
+     "coverage_ci": [
+      0.778,
+      0.842
+     ],
+     "mean_width": 7.908,
+     "mean_width_ci": [
+      7.699,
+      8.128
+     ]
+    },
+    {
+     "model": "linear",
+     "label": "Linear, no reading",
+     "in_use": true,
+     "mean_abs_error": 2.22,
+     "mean_abs_error_ci": [
+      2.039,
+      2.411
+     ],
+     "coverage": 0.809,
+     "coverage_ci": [
+      0.778,
+      0.838
+     ],
+     "mean_width": 7.071,
+     "mean_width_ci": [
+      6.842,
+      7.332
+     ]
+    },
+    {
+     "model": "linear_reading",
+     "label": "Linear + learned reading correction",
+     "in_use": true,
+     "mean_abs_error": 1.685,
+     "mean_abs_error_ci": [
+      1.545,
+      1.819
+     ],
+     "coverage": 0.77,
+     "coverage_ci": [
+      0.736,
+      0.807
+     ],
+     "mean_width": 4.786,
+     "mean_width_ci": [
+      4.576,
+      5.01
+     ]
+    },
+    {
+     "model": "reading_by_age",
+     "label": "Linear + reading correction per age group",
+     "in_use": false,
+     "mean_abs_error": 1.597,
+     "mean_abs_error_ci": [
+      1.462,
+      1.734
+     ],
+     "coverage": 0.776,
+     "coverage_ci": [
+      0.741,
+      0.809
+     ],
+     "mean_width": 4.473,
+     "mean_width_ci": [
+      4.274,
+      4.694
+     ]
+    }
+   ],
+   "selection_cv": {
+    "against": "linear_reading",
+    "improvement": {
+     "improvement": 0.132,
+     "ci": [
+      0.112,
+      0.152
+     ]
+    },
+    "passes": false,
+    "reasons": [
+     "Average error 1.455 is at least 5% below 1.587",
+     "The improvement's 95% interval [0.112, 0.152] excludes zero",
+     "The range is no wider",
+     "Coverage is lower overall (0.801 vs 0.804)",
+     "Coverage is lower in age 3+ (615 cars): 0.796 vs 0.81",
+     "Coverage is lower in age 4+ (768 cars): 0.803 vs 0.806"
+    ]
+   },
+   "note": "Lost rule 9: Coverage is lower overall (0.801 vs 0.804); Coverage is lower in age 3+ (615 cars): 0.796 vs 0.81; Coverage is lower in age 4+ (768 cars): 0.803 vs 0.806"
+  },
+  {
    "id": "L",
    "name": "Remaining life",
    "role": "Years and miles to 80% and 70%, with ranges",

@@ -28,6 +28,19 @@ The working loop: service capture → pack-aware evidence history → health ran
 | Fleet prior + reading (previous) | 2.10 pts | 6.3 pts | 79% (57% for 5–7 yr cars) |
 | **Health model + learned reading** | **1.69 pts** | **4.8 pts** | 77% (71–88% by age group) |
 
+**Challengers (Turn 9), all on the same 549 cars plus 5×3 grouped cross-validation, judged by rule 9:** `./scripts/ml/run_h_challengers.sh` runs them. None passed, so the models above stay in use.
+
+| Challenger | Cross-validated error (in use) | Range width | Coverage (in use) | Why it lost |
+|---|---|---|---|---|
+| Quantile LightGBM, no reading | 2.05 (2.17) | 6.8 | 80.8% (81.2%) | Coverage lower overall and in 4 age groups |
+| Quantile LightGBM + reading | 1.30 (1.59) | 4.2 | 80.2% (80.4%) | Coverage lower overall and in 3 age groups |
+| Hierarchical Bayesian (PyMC), no reading | 2.13 (2.17) | 8.5 | 87.0% | Under 5% better; range wider |
+| Hierarchical Bayesian + reading | 1.53 (1.59) | 6.0 | 90.0% | Under 5% better; range wider; 7+ yrs lower |
+| Reading correction per pack band | 1.51 (1.59) | 4.8 | 80.6% | Coverage lower at 3–5 yrs |
+| Reading correction per age group | 1.46 (1.59) | 4.5 | 80.1% | Coverage lower overall and at 3–5 yrs |
+
+The data has no make or model, so the Bayesian hierarchy is fleet, powertrain (BEV/PHEV), pack band. The 0–4 year with-reading gap (71–73% on the 549 cars) is not closed. In cross-validation over all 2,742 cars the model in use covers those groups at 79.9% and 81.0%, so the gap mostly belongs to that split (`docs/ml/reports/h_challengers.json`). **US validation: 0 of 200 tests.** The locked US test fills from the first 200 consented US diagnostic tests and opens once per release (`python -m scripts.ml.locked_test`).
+
 Limits: the cars are European and anonymised (no make or model), mostly under 8 years and 160,000 km. Estimates outside that range are flagged. The model describes a typical EV of a given age and mileage, not a specific model.
 
 Data: Zuvala, Bucsuhazy, Kadula & Dedek (2026), *State of Health of used EVs in Czechia, Slovakia and Poland: Aviloo test and BMS values*, Zenodo, [doi:10.5281/zenodo.22643868](https://doi.org/10.5281/zenodo.22643868), CC BY 4.0. The processed subset (age, odometer, both health values) is in `apps/api/app/data/used_ev_soh_cz_sk_pl.csv`.
@@ -131,7 +144,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Last full run (15 Dec 2026, Turn 8): 267 backend tests passed on SQLite (the row-level security test also runs on PostgreSQL 16). One more, the row-level security test, runs only against PostgreSQL and was skipped; the Zenodo file check is also skipped until `scripts.ml.prepare_zenodo` has downloaded it. 18 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider). The landing page counts 285 (267 + 18).
+Last full run (15 Dec 2026, Turn 9): 280 backend tests passed on SQLite (the row-level security test also runs on PostgreSQL 16). One more, the row-level security test, runs only against PostgreSQL and was skipped; the Zenodo file check is also skipped until `scripts.ml.prepare_zenodo` has downloaded it. 18 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider). The landing page counts 298 (280 + 18).
 
 Landing-page product screenshots come from the real app: `node --experimental-strip-types scripts/capture_screenshots.ts [vehicle-id]` starts the e2e server, captures the dashboard and a vehicle appraisal at 1440 px, and prints the pin positions for `PREVIEWS` in `main.tsx`.
 

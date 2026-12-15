@@ -40,6 +40,25 @@ def held_out(name):
     }
 
 
+def failed(reasons):
+    bad = ("not at least", "does not exclude", "is wider", "is lower", "drops more")
+    return [r for r in reasons if any(b in r for b in bad)]
+
+
+def challenger(model_id, name, role, report, method, training, domain):
+    """A Turn 9 Model H challenger, judged by rule 9 on the development test and in 5x3 CV."""
+    r = json.loads((REPORTS / f"{report}.json").read_text())
+    cv = r["selection_cv"]
+    why = failed(cv["reasons"]) or failed(r["selection"]["reasons"])
+    note = ("Passed rule 9 on the development test and in cross-validation" if r["passes_rule_9"]
+            else "Lost rule 9: " + "; ".join(why))
+    return {
+        "id": model_id, "name": name, "role": role, "version": f"{report}-v1",
+        "status": "in_use" if r["passes_rule_9"] else "challenger", "method": method,
+        "training": training, "domain": domain, **held_out(report), "selection_cv": cv, "note": note,
+    }
+
+
 def life(method):
     """Held-out block for a remaining-life method from docs/ml/reports/model_l.json."""
     path = REPORTS / "model_l.json"
@@ -106,6 +125,24 @@ def main():
             "training": dict(zenodo, rows_used="train split, seed 20261204"), "domain": domain,
             **held_out("gradient_boosting"),
         },
+        challenger("H-lgbm", "Battery health: quantile LightGBM", "Challenger to Model H, no reading", "h_lgbm",
+                   "Quantile LightGBM (10/50/90), monotonic in age and odometer; age, odometer, pack band, registration year; conformal margin per age group",
+                   dict(zenodo, rows_used="train split, seed 20261204; consented Tekion service tests when they exist"), domain),
+        challenger("H-lgbm-reading", "Battery health: quantile LightGBM with reading", "Challenger to the reading correction", "h_lgbm_reading",
+                   "Quantile LightGBM with the BMS reading as a fifth input (monotonic: a higher reading never lowers health); conformal margin per age group",
+                   dict(zenodo, rows_used="train split, seed 20261204"), domain),
+        challenger("H-bayes", "Battery health: hierarchical Bayesian", "Challenger to Model H, no reading", "h_bayes",
+                   "PyMC hierarchy fleet, powertrain (BEV, PHEV), pack band (no make or model in the data); noise per age group; posterior predictive 80% range",
+                   dict(zenodo, rows_used="train split, seed 20261204, plus the file's 429 PHEV cars for training only"), domain),
+        challenger("H-bayes-reading", "Battery health: hierarchical Bayesian with reading", "Challenger to the reading correction", "h_bayes_reading",
+                   "The Bayesian estimate fused with the BMS reading by a learned bias and noise; posterior 80% range",
+                   dict(zenodo, rows_used="train split, seed 20261204"), domain),
+        challenger("reading-by-band", "Reading correction per pack band", "Challenger to the reading correction", "reading_by_band",
+                   "Learned bias and noise of the BMS reading per pack band (OKF objective, Model L's Kalman update), pooled below 100 cars",
+                   dict(zenodo, rows_used="train split, seed 20261204"), domain),
+        challenger("reading-by-age", "Reading correction per age group", "Challenger to the reading correction", "reading_by_age",
+                   "Learned bias and noise of the BMS reading per age group (OKF objective, Model L's Kalman update), pooled below 100 cars",
+                   dict(zenodo, rows_used="train split, seed 20261204"), domain),
         {
             "id": "L", "name": "Remaining life", "role": "Years and miles to 80% and 70%, with ranges",
             "version": "bayes-v1 / remaining-life-v2", "status": "in_use",

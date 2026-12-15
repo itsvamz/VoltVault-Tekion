@@ -92,6 +92,10 @@ test("sources shows model health on real tests only and N of 300 sales", async (
     /Model P: \d+ of 300 measured trade-ins/,
   );
   await expect(page.getByTestId("model-p-report")).toContainText("Last run");
+  // Turn 9: locked US test progress; results keep the European label until it fills.
+  await expect(page.getByTestId("us-validation")).toContainText(
+    /US validation: \d+ of 200 tests\. Until it is full, results are quoted on the European development test/,
+  );
   await expect(
     page.getByLabel(
       /Pack replacement cost per kWh \(BNEF pack price is a lower bound\)/,
@@ -121,4 +125,12 @@ test("the appraisal desk says which pricing applied and why", async ({
   await expect(page.getByTestId("held-out-P-hedonic")).toContainText(
     "of 300 measured trade-ins",
   );
+  await page
+    .getByRole("tab", { name: /health/i })
+    .first()
+    .click();
+  await expect(page.getByTestId("tp-us-validation")).toContainText(
+    /US validation: \d+ of 200 tests\./,
+  );
+  await expect(page.getByText(/lost rule 9/).first()).toBeVisible();
 });
