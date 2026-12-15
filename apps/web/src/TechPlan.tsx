@@ -28,7 +28,7 @@ type RegistryModel = {
   name: string;
   role: string;
   version: string;
-  status: "in_use" | "challenger" | "retired";
+  status: "in_use" | "challenger" | "retired" | "research";
   method: string;
   training: { datasets: string[]; cars?: number; note?: string };
   domain: Record<string, unknown>;
@@ -86,6 +86,10 @@ const DATASET_NAMES: Record<string, Ref> = {
   "zenodo-22643868": {
     label: `Used-EV health tests, ${F.MODEL_CARS.toLocaleString("en-US")} cars (Zenodo, CC BY 4.0)`,
     url: "https://doi.org/10.5281/zenodo.22643868",
+  },
+  "bev-commercial-fleets": {
+    label: "Fleet capacity tests (RWTH Aachen, CC BY 4.0)",
+    url: "https://doi.org/10.18154/RWTH-2024-01907",
   },
 };
 
@@ -314,15 +318,15 @@ const BUILD: [number, string, string, Step, string][] = [
     4,
     "Models",
     "Model L: field datasets downloaded, labels and licences recorded",
-    "planned",
-    "Turn 7",
+    "done",
+    "Turn 7: RWTH fleet capacity tests; the other datasets have no labels or are not cleared",
   ],
   [
     5,
     "Models",
     "Model L: state-space model with learned noise",
-    "planned",
-    "Turn 7",
+    "done",
+    "Turn 7: a challenger; it lost the selection rule on held-out cars",
   ],
   [
     6,
@@ -435,6 +439,7 @@ const STATUS_LABEL: Record<RegistryModel["status"], string> = {
   in_use: "In use",
   challenger: "Challenger",
   retired: "Lost the selection rule",
+  research: "Research",
 };
 
 const ci = (x: number[] | null, digits = 2) =>
@@ -453,7 +458,9 @@ function Held({ m }: { m: RegistryModel }) {
   if (!m.held_out)
     return (
       <p className="tp-none" data-testid={`held-out-${m.id}`}>
-        Not yet evaluated.
+        {m.note && m.note !== "Not yet evaluated"
+          ? m.note.replace(/\.?$/, ".")
+          : "Not yet evaluated."}
       </p>
     );
   const h = m.held_out;
@@ -470,13 +477,20 @@ function Held({ m }: { m: RegistryModel }) {
       <li>
         <strong>{h.mean_width.toFixed(1)} points</strong> range width
       </li>
-      <li className="tp-held-label">On {h.label}, a development test.</li>
+      <li className="tp-held-label">
+        On {h.label}: {h.kind}.
+      </li>
     </ul>
   );
 }
 
 function ModelPanel({ p, reg }: { p: Pillar; reg?: Registry }) {
-  const ids = p.id === "H" ? ["H", "reading_correction", "H-gbm"] : [p.id];
+  const ids =
+    p.id === "H"
+      ? ["H", "reading_correction", "H-gbm"]
+      : p.id === "L"
+        ? ["L", "L-kalman", "L-knee"]
+        : [p.id];
   const models = reg?.models.filter((m) => ids.includes(m.id)) ?? [];
   return (
     <div className="tp-model">
@@ -541,12 +555,77 @@ function ModelPanel({ p, reg }: { p: Pillar; reg?: Registry }) {
                 {m.training.note ? `. ${m.training.note}` : ""}
               </p>
               <Held m={m} />
+              {m.held_out && m.note && <p className="muted small">{m.note}.</p>}
               {m.planned && <p className="muted small">Next: {m.planned}.</p>}
             </section>
           ))
         )}
       </div>
     </div>
+  );
+}
+
+function LifeResults({ reg }: { reg?: Registry }) {
+  const k = reg?.models.find((m) => m.id === "L-kalman");
+  const h = k?.held_out;
+  if (!k || !h) return null;
+  const rows: [string, Metric, boolean][] = [
+    [k.name, h, k.status === "in_use"],
+    ...k.baselines.map(
+      (b) => [b.label, b, b.in_use] as [string, Metric, boolean],
+    ),
+  ];
+  const inUse = k.baselines.find((b) => b.in_use);
+  return (
+    <section className="tp-section" aria-labelledby="tp-life-results">
+      <h2 id="tp-life-results">Where remaining life stands</h2>
+      <p data-testid="life-results-label">
+        Results on {h.label}: {h.kind}. 80% range target. {k.training.note}.
+      </p>
+      <p>
+        {k.status === "in_use"
+          ? "Model L passed the selection rule and is in use."
+          : "Model L did not pass the selection rule, so the Bayesian line stays in use."}
+        {inUse && inUse.coverage < 0.8
+          ? ` The line's 80% range held ${pct(inUse.coverage)} of the hidden tests, so its ranges are too narrow on this data.`
+          : ""}{" "}
+        No car's tests fall below 80%, so the years-to-80% range cannot be
+        checked yet.
+      </p>
+      <div className="tp-scroll">
+        <table className="tp-table">
+          <thead>
+            <tr>
+              <th scope="col">Method</th>
+              <th scope="col">Average error (points)</th>
+              <th scope="col">Coverage of the 80% range</th>
+              <th scope="col">Range width (points)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, m, used]) => (
+              <tr key={label} className={used ? "tp-in-use" : undefined}>
+                <th scope="row">
+                  {label}
+                  {used && !label.includes("(in use)") ? " (in use)" : ""}
+                </th>
+                <td>
+                  {m.mean_abs_error.toFixed(2)}
+                  <small>{ci(m.mean_abs_error_ci)}</small>
+                </td>
+                <td>
+                  {pct(m.coverage)}
+                  <small>
+                    {ci(m.coverage_ci?.map((x) => x * 100) ?? null, 0)}
+                  </small>
+                </td>
+                <td>{m.mean_width.toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
@@ -768,6 +847,7 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
         </section>
 
         <HealthResults reg={reg.data} />
+        <LifeResults reg={reg.data} />
 
         <section className="tp-section" aria-labelledby="tp-rules">
           <h2 id="tp-rules">Robustness rules (apply to H, L and P)</h2>

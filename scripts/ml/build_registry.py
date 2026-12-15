@@ -39,6 +39,32 @@ def held_out(name):
     }
 
 
+def life(method):
+    """Held-out block for a remaining-life method from docs/ml/reports/model_l.json."""
+    path = REPORTS / "model_l.json"
+    r = json.loads(path.read_text())
+    m = r["methods"][method]
+    ho = r["held_out"]
+    baselines = [
+        {"model": k, "label": b["name"], "in_use": k == r["selection"]["incumbent"], **{x: b[x] for x in KEYS}}
+        for k, b in r["methods"].items()
+        if k != method
+    ]
+    return {
+        "report": str(path.relative_to(ROOT)),
+        "held_out": {
+            "label": f"{ho['vehicles']} fleet vehicles in Germany with dynamometer capacity tests, 2014 to 2016",
+            "kind": "leave one vehicle out, each car's last test hidden (not a locked test)",
+            "target_coverage": 0.8,
+            **{k: m[k] for k in KEYS},
+            "by_age_group": [{k: g.get(k) for k in ("from_years", "cars", "coverage", "coverage_ci")} for g in m["by_age_group"]],
+        },
+        "cross_validation": None,
+        "selection": r["selection"] if method == "model_l" else None,
+        "baselines": baselines,
+    }
+
+
 def main():
     h = json.loads(HEALTH.read_text())
     d = h["domain"]
@@ -49,6 +75,9 @@ def main():
         "models": "Not recorded in the data (no make or model column)",
         "powertrain": "Battery-electric only",
     }
+    l_params = json.loads((ROOT / "apps/api/app/data/model_l.json").read_text())
+    life_report = json.loads((REPORTS / "model_l.json").read_text())
+    knee = json.loads((REPORTS / "knee_research.json").read_text())
     zenodo = {"datasets": ["zenodo-22643868"], "cars": h["split"]["train"] + h["split"]["calibration"] + h["split"]["test"]}
     not_evaluated = {"baselines": None, "report": None, "held_out": None, "cross_validation": None, "selection": None, "note": "Not yet evaluated"}
     models = [
@@ -75,10 +104,28 @@ def main():
             "id": "L", "name": "Remaining life", "role": "Years and miles to 80% and 70%, with ranges",
             "version": "bayes-v1 / remaining-life-v2", "status": "in_use",
             "method": "Bayesian line: Model H's expectation for this car as the prior, updated by its confirmed readings; life from the forecast's crossing times",
-            "training": {"datasets": ["zenodo-22643868"], "note": "The prior comes from Model H. No real repeat-test trajectories yet."},
+            "training": {"datasets": ["zenodo-22643868"], "note": "The prior comes from Model H. Held-out test on the fleet cars is anchored at each car's first test, because their in-service dates are not in the data"},
             "domain": domain,
-            **not_evaluated,
-            "planned": "State-space degradation model (Turn 7), tested on held-out vehicles with real repeat capacity tests",
+            **life("bayes_line"),
+            "note": "Its 80% range held only part of the held-out tests: on this data it is too narrow",
+            "planned": "Model L (Kalman filter) is a challenger; it did not pass rule 9 on the labelled fleet cars",
+        },
+        {
+            "id": "L-kalman", "name": "Remaining life: Kalman filter challenger", "role": "Challenger to the Bayesian line: years and miles to 80% and 70%, route chances",
+            "version": l_params["version"], "status": "challenger" if not life_report["selection"]["passes"] else "in_use",
+            "method": "Two-state Kalman filter (health, ageing rate). Reading and process noise learned with OKF on labelled capacity tests; prior ageing rate from the same cars",
+            "training": {"datasets": l_params["datasets"], "cars": l_params["labelled_vehicles"], "note": l_params["note"]},
+            "domain": l_params["domain"],
+            **life("model_l"),
+            "planned": "Re-test on Tekion repeat service tests; the usage adjuster (LightGBM) was not kept",
+        },
+        {
+            "id": "L-knee", "name": "Remaining life: knee prior (research)", "role": "Late-life capacity drop from lab cells",
+            "version": "knee-research", "status": "research",
+            "method": "BatteryML baselines and a PBT/BatteryLife knee prior, compared on the field data",
+            "training": {"datasets": [], "note": "Lab data licence not cleared, so nothing was run"},
+            "domain": {"note": "Lab cells, not road vehicles"},
+            **dict(not_evaluated, note=knee["reason"]),
         },
         {
             "id": "P", "name": "Fair trade-in price", "role": "Battery adjustment to trade-in value; 90% offer range",
