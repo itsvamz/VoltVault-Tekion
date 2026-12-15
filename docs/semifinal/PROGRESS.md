@@ -552,3 +552,14 @@ Charge levels accepted as health: 0. The misses come from one template ("State-o
 - 500 hand-labelled real repair orders for task 11.
 - The PostgreSQL runs above.
 - Turns 7 to 10.
+
+## After Turn 6: PostgreSQL runs and label fixes (15 Dec 2026, branch `semifinal`, not pushed)
+
+### PostgreSQL test suite
+
+PostgreSQL **16.2** from the `pgserver` wheel, run from a scratch folder outside the repo (trust auth, localhost:5432, current user is a superuser). `TEST_DATABASE_URL=postgresql://localhost/voltvault_test .venv/bin/python -m pytest apps/api/tests -q`:
+
+- First run: the suite did not start. `conftest.py` passed the plain `postgresql://` URL to SQLAlchemy, which picks psycopg2 (not installed).
+- After that fix: **237 passed, 2 failed.** Both failures were test assumptions that only held on SQLite. `test_checkpointer_uses_the_app_database` asserted the SQLite saver, and `test_simultaneous_cold_starts...` repeated the psycopg2 URL problem. The app code needed no change.
+- After the fixes: **239 passed, 0 skipped.** That includes `test_a_paused_run_resumes_after_a_restart` on the Postgres checkpointer, `test_skip_locked_claims_never_overlap` and `test_row_level_security_blocks_cross_dealer_reads_and_writes`. The role `voltvault_dealer` was created as a non-superuser, and the test reads without a dealer filter and sees only its own dealer, so the policy binds even though the app user is a superuser.
+- SQLite is unchanged: 238 passed, 1 skipped.
