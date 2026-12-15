@@ -138,6 +138,6 @@ test("the appraisal desk says which pricing applied and why", async ({
   await expect(scale).toContainText(
     "identical to the Python worker on all 5 tables",
   );
-  await expect(scale).toContainText("p95 192 ms");
+  await expect(scale).toContainText("p95 88 ms");
   await expect(scale).toContainText("The external pen test is not done yet.");
 });

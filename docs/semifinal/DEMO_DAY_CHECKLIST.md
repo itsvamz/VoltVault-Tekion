@@ -27,7 +27,7 @@ If production is down or slow:
 ./scripts/start.sh
 ```
 
-The app is on http://localhost:5173 with the same seed and demo clock. QR codes point at `PUBLIC_BASE_URL`; for a phone to open them, serve on the LAN and put the phone on the same Wi-Fi:
+First check that `.env` has `ASSESSMENT_DATE=2026-12-17`. The code default is 16 Nov 2026, and the demo script's figures are for 17 Dec. `start.sh` reads `.env`, so set it there, not on the command line. Then reset (below) so the seed uses that clock. The app is on http://localhost:5173 with the same seed and demo clock as production. QR codes point at `PUBLIC_BASE_URL`; for a phone to open them, serve on the LAN and put the phone on the same Wi-Fi:
 
 ```sh
 WEB_HOST=0.0.0.0 PUBLIC_BASE_URL=http://<laptop LAN IP>:5173 ./scripts/start.sh
@@ -35,7 +35,7 @@ WEB_HOST=0.0.0.0 PUBLIC_BASE_URL=http://<laptop LAN IP>:5173 ./scripts/start.sh
 
 Find the LAN IP with `ipconfig getifaddr en0` (macOS). Venue Wi-Fi often blocks device-to-device traffic; a phone hotspot that both devices join usually works. If the phone still cannot reach the laptop, open the public report on the laptop instead and show the masked VIN there.
 
-To reset a local run, stop the app and run `.venv/bin/python -m scripts.reset --confirm-demo-reset`.
+To reset a local run, stop the app and run `set -a; . ./.env; set +a; .venv/bin/python -m scripts.reset --confirm-demo-reset` (loading `.env` first, so the reset uses the 17 Dec clock).
 
 ## Fallback B: recorded video
 
@@ -69,7 +69,7 @@ The Technology page marks every piece **Shipped** (runs in the app today) or **R
 The health model and the error figures come from real used-EV tests (2,742 cars, Czechia, Slovakia and Poland, published on Zenodo). The dealership, its 38 vehicles and VINs are synthetic, so no customer data is exposed. Proof: Sources page, "Demo dealership" card.
 
 **Will it scale beyond one dealer?**
-The pilot is one database, one API and one worker. Each scale tool is a configuration change we have run locally: Kafka or Redpanda for the queue, an Iceberg lakehouse, dbt (it rebuilt the clean tables identically to our Python worker on all 5 tables), Airflow, MLflow and an ONNX model service. Appraisal pages answered in p95 192 ms under load, against a 2 s target. Proof: `docs/scale.md`, `docs/semifinal/PLAN_COMPLETION.md`.
+The pilot is one database, one API and one worker. Each scale tool is a configuration change we have run locally: Kafka or Redpanda for the queue, an Iceberg lakehouse, dbt (it rebuilt the clean tables identically to our Python worker on all 5 tables), Airflow, MLflow and an ONNX model service. Appraisal pages answered in p95 88 ms under load on PostgreSQL, against a 2 s target. Proof: `docs/scale.md`, `docs/semifinal/PLAN_COMPLETION.md`.
 
 **Is it secure?**
 Dependency scans are clean after this week's upgrades, static analysis found no high-severity issue after one fix, and an authenticated API fuzz found no crash or bypass. Every staff read of VIN-level data is logged, and webhooks are signed. An external pen test has not been done yet, and we say so. Proof: `docs/security/README.md`, `docs/security/pen-test-scope.md`.

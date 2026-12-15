@@ -1,6 +1,6 @@
 # Semifinal demo: four minutes
 
-Production: https://volt-vault-tekion.vercel.app. Reset it first (see `docs/semifinal/DEMO_DAY_CHECKLIST.md`). All inventory is synthetic. The demo clock is 17 Dec 2026 (`ASSESSMENT_DATE` in production, DEPLOY.md).
+Production: https://volt-vault-tekion.vercel.app. Reset it first (see `docs/semifinal/DEMO_DAY_CHECKLIST.md`). All inventory is synthetic. The demo clock is 17 Dec 2026 (`ASSESSMENT_DATE` in production, DEPLOY.md). Running locally, set `ASSESSMENT_DATE=2026-12-17` in `.env` (the code default is 16 Nov) and reset.
 
 Every figure below was read from the app on the reset seed with the 17 Dec 2026 clock, on 15 Dec 2026 (Turn 10). If the screen shows something different, the demo was not reset: say what the screen says, not what this page says.
 

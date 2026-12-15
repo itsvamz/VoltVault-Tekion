@@ -1,7 +1,7 @@
 # Security testing (Turn 10.2)
 
 Scans run on 15 Dec 2026 on branch `semifinal`. Raw output is in `scans/`; rerun with
-`scripts/security/run_scans.sh` (`FUZZ=1` for the API fuzz). Every high or critical
+`scripts/security/run_scans.sh` (`FUZZ=1` for the API fuzz, `ZAP=1` for the ZAP baseline). Every high or critical
 finding was fixed. Medium findings were reviewed one by one; none is exploitable, and
 each is listed below with the reason.
 
@@ -13,7 +13,7 @@ each is listed below with the reason.
 | bandit | `apps/`, `api/`, `scripts/` (13,665 lines) | 1 high fixed (below). After the fix: 0 high, 18 medium, 44 low |
 | semgrep 1.189.0 | OWASP Top 10 and Python rule packs, 157 files | 29 findings, all reviewed (below) |
 | schemathesis 4.36.1 | Authenticated fuzz of 55 of 62 operations as a manager, 2,291 generated requests | No crash, no auth bypass. Schema accuracy gaps listed below |
-| OWASP ZAP baseline | Local stack | **Not run.** The ZAP image (about 1 GB) did not fit on the development machine's disk. Under "Needs the team" in PROGRESS.md |
+| OWASP ZAP 2.17.1 baseline | Production build (`vite preview` of `dist/`, API on PostgreSQL), passive scan with the standard and AJAX spiders, unauthenticated | 0 failures, 0 high, 60 rules passed. 2 medium and 4 low, all missing security headers; 2 informational. Below |
 
 ## Fixed
 
@@ -28,6 +28,24 @@ each is listed below with the reason.
   (`apps/api/app/ml/model_service.py`, test `test_client_refuses_non_http_urls`).
 - **Defence in depth**: `store.serialize_write` validates its lock wait before putting it
   into SQL, although every caller passes a constant.
+
+## ZAP baseline: missing security headers (open)
+
+The production build sends no Content-Security-Policy, X-Frame-Options (or
+`frame-ancestors`), X-Content-Type-Options, Permissions-Policy or cross-origin isolation
+headers (ZAP 10038 and 10020 medium; 10021, 10063, 90004 low). `vercel.json` sets none.
+10096 (timestamps in the bundled ML library) and 10109 (single-page app) are
+informational. A first run against the Vite dev server found the same headers plus
+dev-server artefacts (`/@fs/` paths, the hot-reload token), which production does not
+serve.
+
+Not changed before the 17 Dec demo: a Content-Security-Policy has to allow the in-browser
+OCR and model downloads and the camera, and it can only be checked on a Vercel
+deployment. Proposed `vercel.json` `headers` for after the demo, each tested on a preview
+first: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: strict-origin-when-cross-origin`,
+`Permissions-Policy: camera=(self), microphone=(), geolocation=()`, then a CSP built from
+the origins the app actually loads (report-only first). Listed under "Needs the team".
 
 ## Reviewed, not exploitable
 

@@ -117,7 +117,7 @@ set +a
 ./scripts/start.sh
 ```
 
-The demo clock defaults to Nov 16, 2026. Change `ASSESSMENT_DATE` before creating fresh demo records. Normal mode uses the actual date. `DEMO_MODE=false` disables the local demo login; production authentication is outside this hackathon build.
+The demo clock defaults to Nov 16, 2026 (the browser tests use it). Production and the demo script use `ASSESSMENT_DATE=2026-12-17`. Change `ASSESSMENT_DATE` before creating fresh demo records. Normal mode uses the actual date. `DEMO_MODE=false` disables the local demo login; production authentication is outside this hackathon build.
 
 ## Photo capture
 
@@ -207,7 +207,7 @@ The database role needs CREATE SCHEMA permission. Tests never use the working DA
   and SOC 2 are not done (`pen-test-scope.md`, `soc2-readiness.md`).
 - **Operations:** JSON logs with request IDs, `/api/metrics` (Prometheus, needs
   `METRICS_TOKEN`), alert rules in `deploy/monitoring/alerts.yml`, `docs/runbook.md`.
-  `scripts/perf/appraisal_load.py` measured appraisal pages at p95 192 ms against the 2 s
+  `scripts/perf/appraisal_load.py` measured appraisal pages at p95 88 ms on PostgreSQL against the 2 s
   target.
 - **Plan status:** `docs/semifinal/PLAN_COMPLETION.md` lists every TECH_PLAN item with
   status, evidence and the real metric.
