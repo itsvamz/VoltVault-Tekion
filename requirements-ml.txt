@@ -11,3 +11,5 @@ torch==2.15.0
 # OKF imports matplotlib and seaborn at load time but does not declare them.
 matplotlib==3.11.2
 seaborn==0.13.2
+# Model P (Turn 8): hedonic OLS with readable coefficients and intervals.
+statsmodels==0.15.0

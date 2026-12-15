@@ -97,7 +97,7 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
 
 11. **Held-out numbers only.** The UI's "How?" panels and the Sources page quote held-out results, never training accuracy. Until the US locked test exists, they quote the European development test and label it as such ("549 held-out cars from Czechia, Slovakia and Poland").
 12. **Failures are reported.** A model that loses the selection rule is still listed in the results, as gradient boosting is today.
-13. **Tests stay green.** All 248 backend tests and 17 browser tests pass (Turn 7 run, 15 Dec 2026, SQLite; the PostgreSQL-only row-level security test and the OCR journey are skipped):
+13. **Tests stay green.** All 267 backend tests and 18 browser tests pass (Turn 8 run, 15 Dec 2026, SQLite; the PostgreSQL-only row-level security test and the OCR journey are skipped):
 
     ```
     .venv/bin/python -m pytest -q apps/api/tests
@@ -253,6 +253,8 @@ Only 9 vehicles have real capacity tests today, so Model L's noise settings rest
 - 90% offer-range coverage is within 5 points of target.
 
 **Avoid double counting.** The "typical car" line is already specific to the car's mileage. Do not apply a separate mileage discount for battery wear.
+
+**Status (Turn 8, 15 Dec 2026):** the pipeline runs end to end (`scripts/ml/run_model_p.sh`) on consented Tekion trade-ins in the clean tables. Model P: 0 of 300 measured trade-ins, so it is not fitted and the rule stays in use. The 300/50 thresholds gate both the market calibration and Model P.
 
 ## Appraisal agent: LangChain and LangGraph
 

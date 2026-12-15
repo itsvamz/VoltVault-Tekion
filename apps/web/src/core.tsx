@@ -107,7 +107,8 @@ export type Vehicle = GovernanceVehicle & {
       per_point: number;
       per_point_basis: string;
       source: { label: string; url: string | null };
-      rate?: "market" | "pack_cost" | "flat";
+      rate?: "market" | "pack_cost" | "flat" | "model_p";
+      price_model?: { applied: "model_p" | "rule"; reason: string };
     } | null;
   };
 };

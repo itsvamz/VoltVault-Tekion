@@ -386,8 +386,8 @@ const BUILD: [number, string, string, Step, string][] = [
     13,
     "Models",
     "Model P on trade-ins joined to readings",
-    "planned",
-    "Turn 8; ships after 300+ measured trade-ins",
+    "waits",
+    "Turn 8: the pipeline runs end to end; it trains after 300 measured trade-ins",
   ],
   [
     14,
@@ -532,7 +532,9 @@ function ModelPanel({ p, reg }: { p: Pillar; reg?: Registry }) {
       ? ["H", "reading_correction", "H-gbm"]
       : p.id === "L"
         ? ["L", "L-kalman", "L-knee"]
-        : [p.id];
+        : p.id === "P"
+          ? ["P", "P-hedonic"]
+          : [p.id];
   const models = reg?.models.filter((m) => ids.includes(m.id)) ?? [];
   return (
     <div className="tp-model">

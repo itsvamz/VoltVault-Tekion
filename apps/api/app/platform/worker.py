@@ -99,10 +99,18 @@ def _csv_deal(payload, deal_id):
     from ..adapters import tekion
 
     d = tekion.deal_rows([payload["data"]])[0]
-    vin = apc.csv_fields(payload["data"], {"vin": apc.CSV_DEALS["vin"]}).get("vin")
+    f = apc.csv_fields(payload["data"], apc.CSV_DEALS)
+    vin = f.get("vin")
+    kind = apc.DEAL_TYPES.get(str(f.get("deal_type") or "RETAIL").upper().replace("-", "_").replace(" ", "_"), "retail")
+    trade_odo = apc._number(f.get("trade_odometer"))
     row = {
-        "deal_id": deal_id, "vin": vin.upper() if vin else None, "date": d["sale_date"], "deal_type": "retail",
-        "sale_price": d["sale_price"], "disposal_price": d["sale_price"], "year": d["year"], "make": d["make"],
+        "deal_id": deal_id, "vin": vin.upper() if vin else None, "date": d["sale_date"], "deal_type": kind,
+        "trade_vin": f["trade_vin"].upper() if f.get("trade_vin") else None,
+        "trade_acv": apc._number(f.get("trade_acv")), "trade_allowance": apc._number(f.get("trade_allowance")),
+        "recon_cost": apc._number(f.get("recon_cost")),
+        "trade_odometer_km": None if trade_odo is None else round(trade_odo * apc.KM_PER_MILE, 1),
+        "sale_price": d["sale_price"], "disposal_price": d["sale_price"] if kind in ("retail", "wholesale") else None,
+        "year": d["year"], "make": d["make"],
         "model": d["model"], "odometer_km": None if d["odometer"] is None else round(d["odometer"] * apc.KM_PER_MILE, 1),
         "battery_health": d["battery_health"], "modified_at": payload["at"],
     }

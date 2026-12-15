@@ -8,6 +8,7 @@ export type Policy = {
   dollars_per_point: number;
   pack_cost_per_kwh?: number | null;
   pack_cost_overrides?: Record<string, number>;
+  pack_cost_sources?: Record<string, string>;
   cap: number;
   reserve: number;
   label: string;
@@ -179,25 +180,34 @@ export function ValuationEditor({
 }
 export const PACK_COST_LABEL =
   "Pack replacement cost per kWh (BNEF pack price is a lower bound)";
-/** "Make Model = 150" lines to an object; unparseable lines are reported, not guessed. */
+/** "Make Model = 150 | source" lines to costs and sources; a line without a source, or
+ * that does not parse, is reported, not guessed. */
 export function parseOverrides(text: string) {
   const out: Record<string, number> = {};
+  const sources: Record<string, string> = {};
   const bad: string[] = [];
   for (const line of text
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean)) {
-    const m = /^(.+?)\s*=\s*([0-9]+(?:\.[0-9]+)?)$/.exec(line);
-    if (m) out[m[1].trim()] = Number(m[2]);
-    else bad.push(line);
+    const m = /^(.+?)\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*\|\s*(.{3,200})$/.exec(
+      line,
+    );
+    if (m) {
+      out[m[1].trim()] = Number(m[2]);
+      sources[m[1].trim()] = m[3].trim();
+    } else bad.push(line);
   }
-  return { out, bad };
+  return { out, sources, bad };
 }
 export function PolicyEditor({ policy, api }: { policy: Policy; api: Call }) {
   const [f, setF] = useState(policy);
   const [overrides, setOverrides] = useState(
     Object.entries(policy.pack_cost_overrides || {})
-      .map(([k, v]) => `${k} = ${v}`)
+      .map(
+        ([k, v]) =>
+          `${k} = ${v} | ${policy.pack_cost_sources?.[k] ?? "source not recorded"}`,
+      )
       .join("\n"),
   );
   const parsed = parseOverrides(overrides);
@@ -223,6 +233,7 @@ export function PolicyEditor({ policy, api }: { policy: Policy; api: Call }) {
               dollars_per_point: f.dollars_per_point,
               pack_cost_per_kwh: f.pack_cost_per_kwh || null,
               pack_cost_overrides: parsed.out,
+              pack_cost_sources: parsed.sources,
               cap: f.cap,
               reserve: f.reserve,
             },
@@ -262,18 +273,19 @@ export function PolicyEditor({ policy, api }: { policy: Policy; api: Call }) {
         ))}
         <label>
           Per-model replacement cost (optional), one per line: Make Model = USD
-          per kWh
+          per kWh | source (for example a dealer service quote)
           <textarea
             rows={3}
             value={overrides}
-            placeholder="Nissan Leaf = 150"
+            placeholder="Nissan Leaf = 150 | Service quote, Nov 2026"
             aria-invalid={parsed.bad.length > 0}
             onChange={(e) => setOverrides(e.target.value)}
           />
         </label>
         {parsed.bad.length > 0 && (
           <p className="warning" role="alert">
-            Use “Make Model = number” on each line: {parsed.bad.join(", ")}
+            Use “Make Model = number | source” on each line:{" "}
+            {parsed.bad.join(", ")}
           </p>
         )}
         <p className="muted">

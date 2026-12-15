@@ -25,6 +25,13 @@ def declared(source):
     return None
 
 
+def consent_gated(source):
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "CONSENT_GATED" for t in node.targets):
+            return ast.literal_eval(node.value) is True
+    return False
+
+
 def problems(name, source, table):
     out = []
     ids = declared(source)
@@ -33,6 +40,8 @@ def problems(name, source, table):
     for i in ids:
         if i not in table:
             out.append(f"{name}: {i} is not in docs/data-licences.md")
+        elif table[i][1] == "agreement" and consent_gated(source):
+            continue  # dealer data: read only through governance.training_rows (consent)
         elif table[i][1] != "train":
             out.append(f"{name}: {i} is {table[i][1]}, not cleared to train a shipped model")
     for i, (url, _) in table.items():
@@ -76,3 +85,14 @@ def test_checker_rejects_missing_and_benchmark_only_datasets():
     sneaky = 'DATASETS = ["zenodo-22643868"]\nURL = "https://github.com/tumftm/electric-vehicle-uds-dataset"'
     assert problems("d.py", sneaky, table) == ["d.py: references tumftm-uds without declaring it"]
     assert problems("e.py", 'DATASETS = ["zenodo-22643868"]', table) == []
+
+
+def test_agreement_data_is_read_only_through_the_consent_filter():
+    """Model P trains on Tekion dealer data (`agreement`). Its scripts declare
+    CONSENT_GATED and read rows only via trade_ins.load -> governance.training_rows."""
+    loader = (ROOT / "apps/api/app/ml/trade_ins.py").read_text()
+    assert "governance.training_rows(" in loader and "SELECT" not in loader
+    export = (ROOT / "scripts/ml/export_trade_ins.py").read_text()
+    assert "trade_ins.load()" in export and "SELECT" not in export
+    assert problems("x.py", 'DATASETS = ["tekion-trade-ins"]', register())
+    assert not problems("x.py", 'DATASETS = ["tekion-trade-ins"]\nCONSENT_GATED = True', register())

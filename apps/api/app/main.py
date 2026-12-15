@@ -30,6 +30,7 @@ from .security import staff_summary
 from .adapters.local_dms import LocalDMSAdapter
 from .adapters import tekion
 from . import calibration, realworld, registry
+from .ml import model_p
 from .adapters.files import images, normalize as normalize_image
 from .contracts import PublicReport, SourceRecord
 from sqlalchemy import text
@@ -206,7 +207,15 @@ def current_policy(s, a):
 def _pricing(s, v, a, h, policy):
     events = [e for e in all_records(s, "event", a["dealer"]) if e["vehicle"] == v["id"]]
     f = fit(v, readings(s, v["id"], a), h, events, today())
-    return battery_pricing(v, f, policy, today(), get(s, "calibration", "current", a["dealer"]))
+    return battery_pricing(
+        v, f, policy, today(), get(s, "calibration", "current", a["dealer"]), model_p_params(), model_p.status_line(model_p.load())
+    )
+
+
+def model_p_params():
+    """Model P parameters when in use, else None (the rule applies)."""
+    p = model_p.load()
+    return p if model_p.in_use(p) else None
 
 
 def life(s, v, a, h, reference_health=None):
@@ -612,6 +621,8 @@ def model_snapshot(s, v, a, h, rec):
             "readings": readings(s, v["id"], a),
             "events": [e for e in all_records(s, "event", a["dealer"]) if e["vehicle"] == v["id"]],
             "calibration": get(s, "calibration", "current", a["dealer"]),
+            "model_p": model_p_params(),
+            "price_model": pricing.get("price_model"),
         },
         "ranges": {
             "health_80": h.get("interval"),
@@ -629,7 +640,9 @@ def reproduce(d):
     vehicle_inputs = dict(m["inputs"]["vehicle"], id=d["vehicle"])
     h = assess(m["inputs"]["readings"], vehicle_inputs["pack"], as_of)
     f = fit(vehicle_inputs, m["inputs"]["readings"], h, m["inputs"]["events"], as_of)
-    pricing = battery_pricing(vehicle_inputs, f, d["policy"], as_of, m["inputs"]["calibration"])
+    pricing = battery_pricing(
+        vehicle_inputs, f, d["policy"], as_of, m["inputs"]["calibration"], m["inputs"].get("model_p"), m["inputs"].get("price_model")
+    )
     return appraisal(h, d["base"], d["included"], d["policy"], pricing)
 
 
@@ -1263,6 +1276,8 @@ class PolicyInput(BaseModel):
     pack_cost_per_kwh: float | None = Field(default=None, ge=0, le=2000, allow_inf_nan=False)
     # Optional per-model replacement cost per kWh, keyed "Make Model" (TECH_PLAN Model P).
     pack_cost_overrides: dict[str, float] = Field(default_factory=dict, max_length=50)
+    # Where each override comes from, such as a dealer service quote (Turn 8). Required per override.
+    pack_cost_sources: dict[str, str] = Field(default_factory=dict, max_length=50)
     cap: float = Field(ge=0, le=50000, allow_inf_nan=False)
     reserve: float = Field(ge=0, le=50000, allow_inf_nan=False)
 
@@ -1273,6 +1288,10 @@ def save_policy(b: PolicyInput, a=Depends(actor), s=Depends(db)):
     for name, cost in b.pack_cost_overrides.items():
         if not 3 <= len(name.strip()) <= 80 or not 0 < cost <= 2000 or cost != cost:
             fail("overrides", "Each override needs a make and model and a cost between 1 and 2,000 USD per kWh")
+        if not 3 <= len((b.pack_cost_sources.get(name) or "").strip()) <= 200:
+            fail("overrides", f"Say where the {name.strip()} replacement cost comes from, such as a dealer service quote")
+    if set(b.pack_cost_sources) - set(b.pack_cost_overrides):
+        fail("overrides", "A source was given for a model with no replacement cost")
     old = current_policy(s, a)
     if b.previous_version != old["version"]:
         fail("stale", "Policy changed. Reload before saving.", 409)
@@ -1605,6 +1624,19 @@ def clear_calibration(a=Depends(actor), s=Depends(db)):
     return _calibration_state(s, a)
 
 
+def _model_p_state():
+    """Training-data progress (live, real measured trade-ins only) and the last run."""
+    from .ml import trade_ins
+
+    p = model_p.load()
+    progress = trade_ins.progress()
+    return {
+        "progress": {k: progress[k] for k in ("label", "measured_trade_ins", "min_pooled", "min_per_model", "trade_ins", "synthetic_trade_ins", "models_with_own_effect")},
+        "applied": model_p.status_line(p),
+        "last_report": {k: p.get(k) for k in ("as_of", "status", "reason", "version")} if p else None,
+    }
+
+
 @app.get("/api/integrations/tekion")
 def tekion_status(a=Depends(actor), s=Depends(db)):
     permit(a, ["manager"])
@@ -1615,6 +1647,7 @@ def tekion_status(a=Depends(actor), s=Depends(db)):
         imported_vehicles=sum(v.get("provenance") == "Tekion export" for v in vs),
         last_import=get(s, "configuration", "tekion_import", a["dealer"]),
         calibration=_calibration_state(s, a),
+        model_p=_model_p_state(),
         outbox=[{k: r.get(k) for k in ("id", "vehicle", "stock", "created_at", "delivered", "channel", "reason", "state", "attempts", "next_attempt_at")} for r in outbox[:10]],
         outbox_count=len(outbox),
     )

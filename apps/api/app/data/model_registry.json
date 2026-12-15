@@ -1069,7 +1069,29 @@
    "cross_validation": null,
    "selection": null,
    "note": "Not yet evaluated",
-   "planned": "Hedonic trade-in value model (Turn 8) on Tekion trade-ins joined to measured health"
+   "planned": "Model P (hedonic trade-in value) replaces the rule once it passes its ship rules"
+  },
+  {
+   "id": "P-hedonic",
+   "name": "Trade-in value: hedonic Model P",
+   "role": "Value of one health point for this car and a 90% offer range, from measured trade-ins",
+   "version": "model-p-v1",
+   "status": "challenger",
+   "method": "Log trade-in value (ACV) on age, mileage, model, region, month and health; statsmodels; propensity weighting for which cars get measured; errors-in-variables correction for estimated health; LightGBM challenger",
+   "training": {
+    "datasets": [],
+    "note": "Model P: 0 of 300 measured trade-ins (consented Tekion trade-ins joined to readings; synthetic sandbox deals never count)"
+   },
+   "domain": {
+    "note": "Not trained"
+   },
+   "baselines": null,
+   "report": null,
+   "held_out": null,
+   "cross_validation": null,
+   "selection": null,
+   "note": "Model P: 0 of 300 measured trade-ins. The plan needs 300 before Model P is fitted",
+   "planned": "Train and test once 300 measured trade-ins arrive; hold out the latest 3 months"
   },
   {
    "id": "agent",

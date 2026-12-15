@@ -12,6 +12,7 @@ Model L scripts need the training environment: `python3 -m venv .venv-ml && .ven
 | `.venv-ml/bin/python -m scripts.ml.evaluate_model_l` | Model L, leave one vehicle out, last test hidden: three baselines, bootstrap intervals, rule 9. Writes `docs/ml/reports/model_l.json`. Run before training. |
 | `.venv-ml/bin/python -m scripts.ml.train_model_l` | Fits Model L on all labelled cars and writes `apps/api/app/data/model_l.json` (status from the evaluation) and the tree-walker parity fixture. |
 | `.venv/bin/python -m scripts.ml.research.knee_benchmark` | Knee research track. Writes `docs/ml/reports/knee_research.json`; runs nothing while the lab data is not cleared. |
+| `DATABASE_URL=<app db> ./scripts/ml/run_model_p.sh` | Model P end to end: export consented trade-ins (`export_trade_ins`), evaluate (`evaluate_model_p`, writes `docs/ml/reports/model_p.json`), train (`train_model_p`, writes `apps/api/app/data/model_p.json`), rebuild the registry. `--synthetic` runs it on sandbox data into `data/ml/synthetic/` only. |
 | `DATABASE_URL=<app db> .venv/bin/python -m scripts.ml.nightly` | Drift check for every dealer, then the evaluation of the models in use and the registry. Exits 1 when a drift alert fires. |
 
 ## Schedule

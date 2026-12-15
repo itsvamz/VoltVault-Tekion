@@ -87,9 +87,38 @@ test("sources shows model health on real tests only and N of 300 sales", async (
   await expect(page.getByTestId("calibration-progress")).toContainText(
     "of 300 measured sales",
   );
+  // Turn 8: Model P's training-data progress and last run on the Tekion card.
+  await expect(page.getByTestId("model-p-progress")).toContainText(
+    /Model P: \d+ of 300 measured trade-ins/,
+  );
+  await expect(page.getByTestId("model-p-report")).toContainText("Last run");
   await expect(
     page.getByLabel(
       /Pack replacement cost per kWh \(BNEF pack price is a lower bound\)/,
     ),
   ).toBeVisible();
+});
+
+test("the appraisal desk says which pricing applied and why", async ({
+  page,
+}) => {
+  await signIn(page, "manager");
+  // Other journeys change some cars (for example "battery included"), so pick one that
+  // is battery-priced right now.
+  let id = "";
+  for (let i = 1; i <= 38 && !id; i++) {
+    const v = await (await page.request.get(`/api/vehicles/${i}`)).json();
+    if (v.recommendation?.pricing?.price_model) id = String(i);
+  }
+  expect(id).not.toBe("");
+  await page.goto(`/vehicles/${id}`);
+  await page.getByText("Why this recommendation?").click();
+  await expect(page.getByTestId("price-model")).toContainText(
+    /Priced with the pricing rule: Model P: \d+ of 300 measured trade-ins/,
+  );
+  await page.goto("/technology");
+  await page.getByRole("tab", { name: /trade-in/i }).click();
+  await expect(page.getByTestId("held-out-P-hedonic")).toContainText(
+    "of 300 measured trade-ins",
+  );
 });

@@ -42,6 +42,7 @@ export type AgentRun = {
     adjustment: number[] | null;
     range_level: number;
     reason: string;
+    applied?: "model_p" | "rule";
   };
   health?: {
     interval: number[] | null;
@@ -118,7 +119,7 @@ function stepSummary(node: string, o: Record<string, any> | null | undefined) {
   }
   if (node === "price")
     return o.price.interval
-      ? `${o.price.interval.map(money).join(" – ")} (${o.price.range_level}% range; pricing rule, Model P not shipped yet)`
+      ? `${o.price.interval.map(money).join(" – ")} (${o.price.range_level}% range; ${o.price.applied === "model_p" ? "Model P" : "pricing rule, Model P not shipped yet"})`
       : o.price.reason;
   if (node === "explain")
     return o.explanation.source === "llm"

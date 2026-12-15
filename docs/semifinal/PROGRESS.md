@@ -709,3 +709,86 @@ Results:
 - **Where they appear.** The registry (in-use L and the Kalman challenger), the Technology page (L tab and "Where remaining life stands") and the README show these counts and intervals. The page shows "9 cars, 2014 to 2016 European fleet" next to them.
 - **Watch item.** Added to TECH_PLAN's Model L section, the registry (`watch`, public) and the Technology page: the forecast's ranges may be too narrow on real repeat tests; re-check when the drift monitor has 200 real diagnostic tests; widening them needs a plan change.
 - **Tests.** Two new backend tests (the Wilson closed form, and registry and plan consistency), plus browser assertions. pytest: 250 passed, 1 skipped.
+
+## Turn 8: Model P, fair trade-in price (15 Dec 2026, branch `semifinal`, not pushed)
+
+### What changed
+
+**Data**
+- **Deal columns.** The clean `deals` table gains `trade_odometer_km`, `trade_year`, `trade_make` and `trade_model`, with an additive migration (`schema.ADDED` / `_add_columns`) for existing databases. ACV, allowance, reconditioning, disposal and retail prices and dates were already there.
+- **APC mapping.** It reads the trade-in vehicle's details.
+- **CSV deal imports.** They now take deal type, trade VIN, trade ACV, allowance, reconditioning cost and trade odometer.
+- **Sandbox generator.** It adds the trade-in vehicle and odometer. A check confirmed nothing else in the generated data changed.
+- **`ml/trade_ins.py`.** Joins each trade-in to:
+  - the nearest confirmed health reading within 90 days, or Model H's estimate (its range becomes an error sd);
+  - the later wholesale or retail disposal.
+
+  It reads only through `governance.training_rows` (pooled-training consent). Synthetic rows are flagged and never count.
+
+**Model**
+- **`ml/hedonic.py`**, pure Python:
+  - weighted least squares by Householder QR, with HC1 intervals and a rank check;
+  - logistic propensity (IRLS) and inverse-propensity weights;
+  - regression calibration for errors-in-variables;
+  - time split with a leakage guard, and rolling splits;
+  - the 300/50 gate.
+- **`ml/model_p.py`** (JSON serving):
+  - value, value of one health point, and a 90% offer range from conformal log residuals;
+  - when health is estimated, a wider range and an uncertainty discount;
+  - no mileage discount for battery wear.
+- **`scripts/ml/`:**
+  - `export_trade_ins.py`;
+  - `evaluate_model_p.py`: four health fits side by side (IPW measured, measured, naive mixed, EIV mixed), the rule baseline, the LightGBM challenger, rolling stability and the ship rules;
+  - `train_model_p.py`: statsmodels WLS with HC1, plus the parity fixture;
+  - one command for all of it: `run_model_p.sh` (`--synthetic` writes only to `data/ml/synthetic/`).
+- **statsmodels** is added to `requirements-ml.txt`.
+- **Real run (local database):** "Model P: 0 of 300 measured trade-ins". The report is `not_evaluated`, `model_p.json` is `insufficient_data` with no coefficients, and the rule stays in use. The registry adds a `P-hedonic` entry with that note.
+
+**Wiring**
+- `battery_pricing()` uses Model P only when its parameters are `in_use`, and always returns `price_model` (which applied, and why).
+- The decision snapshot stores the parameters and that line, so `reproduce()` stays exact.
+- The appraisal desk ("Why this recommendation?"), the agent's price tool and its explanation, and the AI appraisal step show which applied.
+- The Tekion card on Sources shows the live progress (real measured trade-ins; synthetic ones listed as not counted) and the last run.
+- The outbox payload already carries `rate`, which becomes `model_p` when it applies.
+
+**Replacement cost table**
+- Each per-model override now needs a source (`pack_cost_sources`, for example a dealer service quote). The API rejects an override without one.
+- The appraisal basis shows the source. Older overrides say "source not recorded".
+
+### Tests
+- New: `test_model_p.py` (16):
+  - coefficient recovery on a known effect;
+  - QR least squares against the closed form, and the rank check;
+  - the EIV correction moving the estimate toward the truth;
+  - IPW weights summing to the measured count;
+  - the time-split leakage guard;
+  - threshold gating, with synthetic rows not counting;
+  - JSON serving against statsmodels predictions on the fixture;
+  - the offer range;
+  - the join cases;
+  - sandbox deals end to end through the platform;
+  - the column migration;
+  - the CSV trade-in columns;
+  - pricing gating;
+  - the desk line and the Tekion card;
+  - shipped parameters against the report;
+  - refusing synthetic reports.
+- The licence check now allows `agreement` data only for scripts that declare `CONSENT_GATED`, and checks that the loader reads through governance.
+- Replacement-cost sources are tested.
+- One new browser test covers the desk line and the P tab, and the Sources test now covers the Model P card.
+- **pytest (SQLite): 267 passed, 1 skipped. Playwright: 18 passed, 1 skipped (OCR).** ruff, typecheck, build and format:check pass. **Function size: 128.8 MB** of 400 MB.
+
+### Decisions
+- **Primary fit.** The primary fit is measured trade-ins weighted by inverse propensity. Mixed fits with estimated health (naive and corrected) are reported beside it but are not the shipped model, because Model H's estimate is a function of age and mileage and carries little independent health signal.
+- **EIV correction.** It uses classical regression calibration with Model H's range as the error variance, as the plan asks. That is conservative where the error is closer to Berkson.
+- **Stability rule.** Fixed before any data: same sign in every rolling split, and a coefficient of variation below 0.5. "Beats the rule" means the paired bootstrap interval of the error improvement excludes zero, matching rule 9.
+- **Region.** Region is the dealer, because no dealer region field exists yet.
+- **Calendar.** Calendar month is a seasonal dummy plus a linear time trend, so held-out months that are unseen in training still predict.
+- **Solver.** The first pure-Python solver (normal equations) disagreed with statsmodels and missed a rank deficiency on a synthetic check. It was replaced with Householder QR, which now matches statsmodels to about 1e-14. The collinearity it exposed (per-model health slopes for every model plus a pooled slope) is fixed in `spec_for`.
+- **LightGBM.** Parameters were fixed before any data. It is kept only if it beats OLS with an interval excluding zero.
+- **One commit.** The Turn 8 code is one commit: the data layer, pricing, desk and API changes share files (`main.py`, `pricing.py`) and tests.
+- **README fix.** The README said the market calibration switches at 30 deals; the code has required 300 since Turn 4. Fixed.
+
+### Needs the team
+- **Pilot policy.** Measure every EV trade-in at pilot dealers (TECH_PLAN Model P selection bias). Then sign the dealer data agreement and record the pooled-training consent, so trade-ins count.
+- **Real replacement costs.** Enter per-model replacement costs with real sources, such as dealer service quotes.

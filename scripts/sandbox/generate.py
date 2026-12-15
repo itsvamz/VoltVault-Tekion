@@ -211,7 +211,9 @@ def dealer_data(index, dealer_id, rng):
                 "dealId": f"{dealer_id}-D-{n + 1:03d}-in", "dealType": "RETAIL", "contractDate": str(trade_day),
                 "vin": _vin(index, "NW", n + 1), "vehicle": {"vin": _vin(index, "NW", n + 1), "fuelType": "ELECTRIC", "year": 2026, "make": make, "model": model},
                 "salePrice": 41000 + rng.randint(-2000, 4000),
-                "tradeIn": {"vin": vin, "fuelType": "ELECTRIC", "acv": acv + rng.choice([-500, -250, 0, 250]), "allowance": acv + 500, "reconCost": rng.choice([300, 600, 900])},
+                "tradeIn": {"vin": vin, "fuelType": "ELECTRIC", "year": year, "make": make, "model": model,
+                            "odometer": {"value": miles, "unit": "MI"},
+                            "acv": acv + rng.choice([-500, -250, 0, 250]), "allowance": acv + 500, "reconCost": rng.choice([300, 600, 900])},
                 "customer": _customer(rng), "modifiedTime": _ts(trade_day, rng), "synthetic": True,
             })
             if rng.random() < 0.75:
