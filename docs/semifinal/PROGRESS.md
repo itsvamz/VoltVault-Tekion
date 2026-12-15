@@ -443,3 +443,7 @@ Turns 6 to 10.
 - New `scripts/check_function_size.py`. It installs `api/requirements.txt` into a clean temporary folder with the Linux x86_64 CPython 3.12 wheels that the Vercel build uses. It adds the files that `vercel.json` bundles (`apps/api/**`, `api/`) and exits 1 above **400 MB**. `--native` measures this machine's wheels instead. `test_function_size.py` covers the budget logic with the install stubbed out.
 - **Run it at the end of every turn** and record the size here.
 - First run (15 Dec 2026): **128.0 MB** (packages 127.5 MB + app files 0.5 MB), within budget. Largest: zstandard 22.8, sqlalchemy 12.2, psycopg_binary.libs 10.4, openai 9.7, anthropic 9.3 MB. Turn 5's 200 MiB figure was a macOS venv's whole site-packages, pip included, so the two numbers are not comparable.
+
+### Real LLM appraisal on EV-2508
+
+**Skipped: no key.** There is no `.env` file in the repo and `ANTHROPIC_API_KEY` is not set in the shell. The real-model run on EV-2508 and the number-match check against a real draft have not happened. The matcher and prompt are unchanged. To run it later, put the key in `.env`, start the app with `./scripts/start.sh`, reset the demo, and start an AI appraisal on EV-2508 from the appraisal desk. The step trace shows whether the draft was accepted or replaced by the template, and why.
