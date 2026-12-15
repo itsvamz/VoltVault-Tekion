@@ -792,3 +792,30 @@ Results:
 ### Needs the team
 - **Pilot policy.** Measure every EV trade-in at pilot dealers (TECH_PLAN Model P selection bias). Then sign the dealer data agreement and record the pooled-training consent, so trade-ins count.
 - **Real replacement costs.** Enter per-model replacement costs with real sources, such as dealer service quotes.
+
+## Before Turn 9: local model (Ollama) check on EV-2508 (15 Dec 2026)
+
+**Real-model run: not done; Ollama is not on this machine.**
+- There is no `ollama` binary, no Ollama.app and no `~/.ollama`.
+- Nothing is listening on port 11434, and the repo has no `.env`.
+- So the number-match check has still not been tried on a real draft.
+- To run it:
+  1. Install Ollama and run `ollama pull qwen3-vl:2b-instruct`.
+  2. Put `AI_BASE_URL=http://127.0.0.1:11434/v1` and `AI_CHAT_MODEL=qwen3-vl:2b-instruct` in `.env`. Both are needed: `AI_CHAT_MODEL` alone selects nothing.
+  3. Run `./scripts/start.sh`, reset the demo, and start an AI appraisal on EV-2508 (sf-08).
+- The explain step in the trace shows `source` (`llm` or `template`) and any `fallback_reason`.
+
+**Fallback check: run for real, and it found a bug.** The run was the real agent on EV-2508 (sf-08) through the API, with `AI_CHAT_MODEL=qwen3-vl:2b-instruct` and `AI_TIMEOUT_SECONDS=3`, against local stand-in endpoints.
+- **Missing endpoint (closed port):** template, "LLM call failed: OpenAIConnectionError".
+- **Slow endpoint (accepts, never answers):** template, "OpenAITimeoutError". But it took **10.4 s**: the LangChain clients retry twice by default, so the endpoint got 3 requests and the wait was 3 × the timeout.
+- **Fix:** `max_retries=0` on both agent clients (`explain.chat_model`, also used by the RO extractor).
+- **Rerun:**
+  - The slow endpoint falls back in 3.1 s after 1 request.
+  - The missing endpoint falls back in 0.07 s, or 1.2 s on the first call, including app warm-up.
+- **Fast stand-in** that quotes only tool numbers ("$16,435 to $16,813, a 90% range"): accepted, `source: llm`. This is a stand-in server, not qwen, so it says nothing about qwen's drafts.
+- **New test** `test_a_slow_or_missing_local_model_falls_back_within_the_timeout`: a silent server and a closed port with a 1 s timeout. It checks the template is used, the call finishes in under 1.9 s, and the server gets one request.
+- `.env.example` and DEPLOY.md now say the agent makes one attempt.
+
+**Decision:** no retries. A retry inside the timeout budget would mean shortening each attempt, and the template is always available.
+
+**Needs the team:** install Ollama on the demo laptop (steps above) and do the real run before the presentation.

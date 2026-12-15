@@ -309,3 +309,42 @@ def test_checkpointer_uses_the_app_database():
     expected = "PostgresSaver" if engine.dialect.name == "postgresql" else "SqliteSaver"
     with checkpoint.saver() as cp:  # the same database as the app tables
         assert type(cp).__name__ == expected
+
+
+def test_a_slow_or_missing_local_model_falls_back_within_the_timeout(monkeypatch):
+    """A local OpenAI-compatible model (for example Ollama) that is down or never answers:
+    the template is used, and the whole wait stays within AI_TIMEOUT_SECONDS."""
+    import http.server
+    import socket
+    import threading
+
+    class Silent(http.server.BaseHTTPRequestHandler):
+        hits = 0
+
+        def do_POST(self):
+            Silent.hits += 1
+            time.sleep(5)
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Silent)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    closed = socket.socket()
+    closed.bind(("127.0.0.1", 0))
+    closed_port = closed.getsockname()[1]
+    closed.close()
+    monkeypatch.setenv("AI_CHAT_MODEL", "qwen3-vl:2b-instruct")
+    monkeypatch.setenv("AI_TIMEOUT_SECONDS", "1")
+    try:
+        for base, error in ((f"http://127.0.0.1:{server.server_address[1]}/v1", "Timeout"), (f"http://127.0.0.1:{closed_port}/v1", "Connection")):
+            monkeypatch.setenv("AI_BASE_URL", base)
+            t = time.monotonic()
+            out = explain.draft({"gathered": {"vehicle": {"year": 2021, "make": "Chevrolet", "model": "Bolt EV", "miles": 47600}}})
+            assert time.monotonic() - t < 1.9  # one timeout, no retries
+            assert out["source"] == "template" and error in out["fallback_reason"]
+            assert out["model"] == "openai-compatible:qwen3-vl:2b-instruct"
+        assert Silent.hits == 1
+    finally:
+        server.shutdown()
