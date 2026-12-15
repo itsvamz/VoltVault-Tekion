@@ -35,7 +35,7 @@ Go to **Settings**, then **Environment Variables**. Unless noted, set each one f
 | `AI_API_KEY` | optional | Paste straight into Vercel, never into a chat. |
 | `AI_VISION_MODEL` | optional | A current model that accepts images. |
 | `AI_CHAT_MODEL` | optional | Defaults to `AI_VISION_MODEL`. |
-| `AI_TIMEOUT_SECONDS` | `25` | Optional; 25 is already the default on Vercel (functions stop at 60 s). |
+| `AI_TIMEOUT_SECONDS` | `25` | Optional; 25 is already the default on Vercel (functions stop at 60 s). The appraisal agent makes one attempt (no retries) and then uses its template. |
 | `ANTHROPIC_API_KEY` | optional | AI appraisal explanations via Anthropic. Takes priority over `AI_BASE_URL` for the agent. Paste straight into Vercel. |
 | `AGENT_ANTHROPIC_MODEL` | optional | Defaults to `claude-haiku-5-5`. |
 | `LANGSMITH_TRACING` | optional | `true` with `LANGSMITH_API_KEY` sends agent traces to LangSmith. Leave unset for the demo: traces would leave the app. |

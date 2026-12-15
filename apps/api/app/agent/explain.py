@@ -31,7 +31,10 @@ is not shipped yet. The manager approves the offer; do not say it is final."""
 
 
 def chat_model():
-    """The configured LangChain chat model, or None for the template."""
+    """The configured LangChain chat model, or None for the template.
+
+    max_retries=0: AI_TIMEOUT_SECONDS is the whole budget. With the clients' default of
+    two retries a slow endpoint took three timeouts before the template took over."""
     timeout = float(os.getenv("AI_TIMEOUT_SECONDS", "25"))
     if os.getenv("ANTHROPIC_API_KEY", "").strip():
         from langchain_anthropic import ChatAnthropic
@@ -41,6 +44,7 @@ def chat_model():
             max_tokens=300,
             temperature=0,
             timeout=timeout,
+            max_retries=0,
         )
     base = os.getenv("AI_BASE_URL", "").strip().rstrip("/")
     model = (os.getenv("AI_CHAT_MODEL", "") or os.getenv("AI_VISION_MODEL", "")).strip()
@@ -54,6 +58,7 @@ def chat_model():
             temperature=0,
             max_tokens=300,
             timeout=timeout,
+            max_retries=0,
         )
     return None
 
