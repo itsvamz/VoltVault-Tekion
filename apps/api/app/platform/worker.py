@@ -293,6 +293,32 @@ def handle(dealer, ev):
         return {"status": "retry", "result": reason}
 
 
+_LAST_FULL = [0.0]
+
+
+def drain_queue(q=None, limit=1000, clock=time.monotonic):
+    """One worker pass through the configured queue. Postgres: drain every dealer. Kafka:
+    drain the dealers that were signalled, plus every dealer once per FALLBACK_SECONDS;
+    offsets are committed only after the drain (at-least-once; processing is idempotent)."""
+    from . import queue as Q
+
+    q = q or Q.backend()
+    signalled = q.signalled_dealers()
+    full = signalled is None or clock() - _LAST_FULL[0] >= Q.FALLBACK_SECONDS
+    if full:
+        _LAST_FULL[0] = clock()
+        result = drain(limit=limit)
+    else:
+        result = {"processed": 0, "outcomes": {}}
+        for d in signalled:
+            r = drain(d, limit=limit - result["processed"])
+            result["processed"] += r["processed"]
+            for k, v in r["outcomes"].items():
+                result["outcomes"][k] = result["outcomes"].get(k, 0) + v
+    q.commit()
+    return dict(result, queue=q.name, signalled=signalled, fallback=full)
+
+
 def drain(dealer=None, limit=200, seconds=None, batch=10, worker_id=None):
     """Process pending events for one dealer (or every enabled dealer). Bounded by
     `limit` events and, optionally, `seconds`. Returns counts by outcome."""

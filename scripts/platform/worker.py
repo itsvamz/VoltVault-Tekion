@@ -20,7 +20,7 @@ import time
 def one_pass():
     from apps.api.app.platform import archive, dealers, outbox, pull, status, worker
 
-    result = {"events": worker.drain(limit=1000), "outbox": outbox.run(), "reconcile": pull.run_due(), "archive": archive.nightly()}
+    result = {"events": worker.drain_queue(limit=1000), "outbox": outbox.run(), "reconcile": pull.run_due(), "archive": archive.nightly()}
     result["alerts"] = {d["dealer_id"]: [a["kind"] for a in status.dealer_status(d["dealer_id"])["alerts"]] for d in dealers.all_dealers()}
     return result
 
