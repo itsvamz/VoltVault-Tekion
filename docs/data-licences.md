@@ -1,6 +1,6 @@
 # Data licences
 
-Every dataset named in `docs/TECH_PLAN.md`, checked at its source on 14 Dec 2026 (TECH_PLAN rule 3). `bev-commercial-fleets` was re-checked on 15 Dec 2026.
+Every dataset named in `docs/TECH_PLAN.md`, checked at its source on 14 Dec 2026 (TECH_PLAN rule 3). `bev-commercial-fleets` was re-checked on 15 Dec 2026, then downloaded by hand (the repository blocks scripts) and recorded file by file in `scripts/ml/field_manifest.json`.
 
 **Allowed use** has four values:
 - `train`: may train a shipped model.

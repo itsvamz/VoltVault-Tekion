@@ -17,6 +17,10 @@ playwright-report/
 
 scripts/native/battery-vision
 Battery-Timeline-PRD.pdf
-data/raw/
+data/raw/*
+!data/raw/field/
+data/raw/field/*
+!data/raw/field/README.md
 data/ml/
 data/object-store/
+.venv-ml/

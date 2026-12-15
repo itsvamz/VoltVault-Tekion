@@ -44,7 +44,7 @@ def problems(name, source, table):
 
 def training_scripts():
     return [ROOT / "scripts/train_health_model.py"] + sorted(
-        p for p in (ROOT / "scripts/ml").glob("*.py") if p.name.startswith(("train", "prepare"))
+        p for p in (ROOT / "scripts/ml").glob("*.py") if p.name.startswith(("train", "prepare", "build_trajectories"))
     )
 
 
