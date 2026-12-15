@@ -276,6 +276,9 @@ def main():
         print(f"  {args.folds}x{args.repeats} grouped CV: error {c['mean_abs_error']} {c['mean_abs_error_ci']}, coverage {c['coverage']} {c['coverage_ci']}, width {c['mean_width']}")
     print("  selection:", report["selection"].get("passes"), "|", "; ".join(report["selection"]["reasons"]))
     print("wrote", out.relative_to(ROOT))
+    from scripts.ml import tracking  # noqa: PLC0415 - logs only when MLFLOW_TRACKING_URI is set
+
+    tracking.log_run(args.model, params=vars(args), report=report, artifacts=[out])
 
 
 if __name__ == "__main__":

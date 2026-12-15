@@ -1,0 +1,95 @@
+# VoltVault scale profile (Turn 10.1). The pilot path stays the default; this starts the
+# "Scale" column of TECH_PLAN "Layers and tools" locally. See docs/scale.md.
+#
+#   .venv/bin/python -m scripts.scale.env > .env.scale        # random local secrets (gitignored)
+#   docker compose -f docker-compose.scale.yml --env-file .env.scale --profile core up -d
+#   ... --profile lake | --profile ml | --profile airflow | --profile serve
+#   .venv-scale/bin/python -m scripts.scale.buckets                 # after MinIO starts
+#
+# Profiles start in stages so a laptop with little disk can run them one at a time.
+name: voltvault-scale
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    profiles: [core, lake, ml, airflow, serve]
+    environment:
+      POSTGRES_PASSWORD: ${SCALE_PG_PASSWORD:?run scripts/scale/env.py}
+      POSTGRES_USER: voltvault
+      POSTGRES_DB: voltvault
+    ports: ["127.0.0.1:55432:5432"]
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./deploy/scale/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U voltvault"], interval: 5s, retries: 20}
+
+  redpanda:
+    image: redpandadata/redpanda:v25.3.4
+    profiles: [core]
+    command: [redpanda, start, --mode, dev-container, --smp, "1", --memory, 512M, --overprovisioned,
+              --kafka-addr, "internal://0.0.0.0:9092,external://0.0.0.0:19092",
+              --advertise-kafka-addr, "internal://redpanda:9092,external://localhost:19092"]
+    ports: ["127.0.0.1:19092:19092"]
+    healthcheck: {test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"], interval: 5s, retries: 30}
+
+  minio:
+    # The upstream minio/minio images are no longer pullable from Docker Hub or quay.io;
+    # this is Chainguard's build of the same server, pinned by digest.
+    image: chainguard/minio@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990
+    profiles: [lake, ml]
+    command: [server, /data, --console-address, ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${SCALE_S3_KEY:?run scripts/scale/env.py}
+      MINIO_ROOT_PASSWORD: ${SCALE_S3_SECRET:?run scripts/scale/env.py}
+    ports: ["127.0.0.1:59000:9000"]
+    volumes: [minio:/data]
+    # Buckets: .venv-scale/bin/python -m scripts.scale.buckets (no mc in this image)
+
+  trino:
+    image: trinodb/trino:479
+    profiles: [lake]
+    depends_on: {postgres: {condition: service_healthy}, minio: {condition: service_started}}
+    environment:
+      SCALE_PG_PASSWORD: ${SCALE_PG_PASSWORD}
+      SCALE_S3_KEY: ${SCALE_S3_KEY}
+      SCALE_S3_SECRET: ${SCALE_S3_SECRET}
+    ports: ["127.0.0.1:58080:8080"]
+    volumes: ["./deploy/scale/trino/catalog:/etc/trino/catalog:ro"]
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.6.0
+    profiles: [ml]
+    depends_on: {postgres: {condition: service_healthy}, minio: {condition: service_started}}
+    entrypoint: ["/bin/sh", "-c", "pip install -q psycopg2-binary==2.9.11 boto3==1.42.9 && exec mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri postgresql://voltvault:$${SCALE_PG_PASSWORD}@postgres:5432/mlflow --artifacts-destination s3://mlflow --serve-artifacts --allowed-hosts 'localhost:*,127.0.0.1:*,mlflow:*'"]
+    environment:
+      SCALE_PG_PASSWORD: ${SCALE_PG_PASSWORD}
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: ${SCALE_S3_KEY}
+      AWS_SECRET_ACCESS_KEY: ${SCALE_S3_SECRET}
+    ports: ["127.0.0.1:55000:5000"]
+
+  airflow:
+    image: apache/airflow:slim-3.1.5-python3.12
+    profiles: [airflow]
+    depends_on: {postgres: {condition: service_healthy}}
+    command: standalone
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://voltvault:${SCALE_PG_PASSWORD}@postgres:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/voltvault/airflow/dags
+      VOLTVAULT_HOME: /opt/voltvault
+      VOLTVAULT_PYTHON: python
+    ports: ["127.0.0.1:58081:8080"]
+    volumes: [".:/opt/voltvault:ro"]
+
+  model-service:
+    build: {context: ., dockerfile: apps/model_service/Dockerfile}
+    profiles: [serve]
+    environment:
+      MODEL_SERVICE_TOKEN: ${SCALE_MODEL_TOKEN:?run scripts/scale/env.py}
+    ports: ["127.0.0.1:58100:8100"]
+    volumes: ["./data/model_service:/models:ro"]
+
+volumes:
+  pg: {}
+  minio: {}

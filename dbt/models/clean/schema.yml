@@ -1,0 +1,36 @@
+version: 2
+# Mirrors apps/api/tests/test_platform.py and test_model_p.py mapping checks.
+models:
+  - name: vehicles
+    columns:
+      - {name: key, data_tests: [unique, not_null]}
+      - {name: vin, data_tests: [not_null]}
+      - {name: year, data_tests: [not_null]}
+      - {name: make, data_tests: [not_null]}
+      - {name: model, data_tests: [not_null]}
+      - {name: modified_at, data_tests: [not_null]}
+      - name: fuel_type
+        data_tests:
+          - accepted_values: {arguments: {values: ['ELECTRIC', 'BEV', 'EV', 'BATTERY_ELECTRIC']}}
+  - name: service_visits
+    columns:
+      - {name: key, data_tests: [unique, not_null]}
+      - {name: date, data_tests: [not_null]}
+  - name: battery_readings
+    columns:
+      - {name: key, data_tests: [unique, not_null]}
+      - {name: value, data_tests: [not_null]}
+      - name: kind
+        data_tests: [{accepted_values: {arguments: {values: ['diagnostic_test']}}}]
+      - name: state
+        data_tests: [{accepted_values: {arguments: {values: ['confirmed']}}}]
+  - name: deals
+    columns:
+      - {name: key, data_tests: [unique, not_null]}
+      - {name: date, data_tests: [not_null]}
+      - name: deal_type
+        data_tests: [{accepted_values: {arguments: {values: ['retail', 'wholesale', 'trade_in']}}}]
+  - name: odometer_events
+    columns:
+      - {name: key, data_tests: [unique, not_null]}
+      - {name: km, data_tests: [not_null]}

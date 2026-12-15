@@ -1,0 +1,18 @@
+# VoltVault transforms (Turn 10.1, scale profile; TECH_PLAN "Transforms and data tests").
+# Builds the clean tables from raw_events with the same rules as
+# apps/api/app/platform/apc.py. The pilot keeps the Python mapping; this project is the
+# scale path, and scripts/scale/dbt_parity.py checks the two give identical tables.
+name: voltvault
+version: "1.0.0"
+config-version: 2
+profile: voltvault
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+packages-install-path: "../data/dbt/packages"
+models:
+  voltvault:
+    staging:
+      +materialized: view
+    clean:
+      +materialized: table

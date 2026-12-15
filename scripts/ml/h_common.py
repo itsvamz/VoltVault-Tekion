@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 from scripts.ml import evaluate as E
+from scripts.ml import tracking
 
 ROOT = Path(__file__).resolve().parents[2]
 SERVICE_TESTS = ROOT / "data/ml/service_tests.json"
@@ -58,4 +59,6 @@ def run(name, write=True, **kw):
         t = report["dev_test"]
         print(f"{report['label']}: error {t['mean_abs_error']}, coverage {t['coverage']}, width {t['mean_width']};"
               f" rule 9 {'passed' if report['passes_rule_9'] else 'not passed'} -> {out.relative_to(ROOT)}")
+        tracking.log_run(name, params={"candidate": name, **{k: v for k, v in kw.items() if isinstance(v, (int, float, str))}},
+                         report=report, artifacts=[out])
     return report
