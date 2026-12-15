@@ -64,7 +64,12 @@ export type AgentRun = {
     model: string | null;
     fallback_reason: string | null;
   };
-  result?: { delivered: boolean; channel: string; decision_id: string };
+  result?: {
+    delivered: boolean;
+    channel: string;
+    decision_id: string;
+    state?: string;
+  };
   task?: { id: string };
 };
 
@@ -125,15 +130,19 @@ function stepSummary(node: string, o: Record<string, any> | null | undefined) {
     return o.decision
       ? `${o.decision.action} by ${o.decision.actor}${o.decision.reason ? `: ${o.decision.reason}` : ""}`
       : null;
-  if (node === "send")
-    return o.result
-      ? o.result.delivered
-        ? "Delivered to Tekion"
-        : "Sent to Tekion outbox"
-      : null;
+  if (node === "send") return o.result ? syncLabel(o.result) : null;
   if (node === "capture_requested")
     return "Capture task added to the work queue";
   return null;
+}
+
+/** Where an approved appraisal is: the outbox state from the write-back worker. */
+export function syncLabel(r: { delivered: boolean; state?: string }) {
+  if (r.delivered || r.state === "sent") return "Delivered to Tekion";
+  if (r.state === "waiting") return "Approved. Waiting to sync with Tekion";
+  if (r.state === "failed") return "Approved. Sync stopped retrying";
+  if (r.state === "shadow") return "Approved. Not posted (shadow mode)";
+  return "Sent to Tekion outbox";
 }
 
 function Timeline({ run }: { run: AgentRun }) {
@@ -354,9 +363,7 @@ export function AgentPanel({
 
       {r?.status === "sent" && (
         <div className="success" role="status" data-testid="agent-sent">
-          {r.result?.delivered
-            ? "Delivered to Tekion"
-            : "Sent to Tekion outbox"}
+          {r.result ? syncLabel(r.result) : "Sent to Tekion outbox"}
           {r.offer ? ` · ${money(r.offer.amount)}` : ""}
         </div>
       )}

@@ -8550,3 +8550,27 @@ a.tp-chip:focus-visible {
   margin: 0;
   padding-left: 18px;
 }
+
+/* Tekion sync page (Turn 6) */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line, #e3e7e5);
+}
+.alert-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: grid;
+  gap: 6px;
+}
+.consent-row {
+  display: block;
+  margin: 6px 0;
+}

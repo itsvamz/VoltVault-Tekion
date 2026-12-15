@@ -197,6 +197,7 @@ type Status = {
     delivered: boolean;
     channel: string;
     reason?: string;
+    state?: string;
   }[];
   outbox_count: number;
 };
@@ -387,9 +388,24 @@ export function TekionConnector({ api }: { api: Api }) {
                 <li key={o.id}>
                   <span>{o.stock}</span>
                   <span
-                    className={"badge " + (o.delivered ? "green" : "amber")}
+                    className={
+                      "badge " +
+                      (o.delivered
+                        ? "green"
+                        : o.state === "failed"
+                          ? "red"
+                          : "amber")
+                    }
                   >
-                    {o.delivered ? "Delivered" : "In outbox"}
+                    {o.delivered
+                      ? "Delivered"
+                      : o.state === "waiting"
+                        ? "Waiting to sync"
+                        : o.state === "failed"
+                          ? "Stopped retrying"
+                          : o.state === "shadow"
+                            ? "Not posted (shadow)"
+                            : "In outbox"}
                   </span>
                   <small>{new Date(o.created_at).toLocaleString()}</small>
                 </li>
@@ -420,7 +436,10 @@ export function SendToTekion({
   const qc = useQueryClient();
   const m = useMutation({
     mutationFn: () =>
-      api<{ delivered: boolean }>(`/vehicles/${id}/tekion/push`, {}),
+      api<{ delivered: boolean; state?: string }>(
+        `/vehicles/${id}/tekion/push`,
+        {},
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tekion"] }),
   });
   return (
@@ -440,7 +459,11 @@ export function SendToTekion({
             : m.data
               ? m.data.delivered
                 ? "Delivered to Tekion."
-                : "Queued in the Tekion outbox."
+                : m.data.state === "waiting"
+                  ? "Waiting to sync with Tekion."
+                  : m.data.state === "shadow"
+                    ? "Shadow mode: not posted."
+                    : "Queued in the Tekion outbox."
               : ""}
       </small>
     </div>

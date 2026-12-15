@@ -1897,10 +1897,9 @@ def apc_retry(id: str, a=Depends(actor)):
     from .platform import outbox
 
     permit(a, ["manager"])
-    r = outbox.deliver(a["dealer"], id, force=True)
-    if not r:
+    if not outbox.deliver(a["dealer"], id, force=True):
         fail("not_found", "Outbox entry not found", 404)
-    return {k: r.get(k) for k in ("id", "state", "attempts", "next_attempt_at", "reason", "delivered")}
+    return _platform_view(a["dealer"])
 
 
 @app.get("/api/integrations/apc/shadow-report")
@@ -1925,7 +1924,7 @@ def apc_consent(b: APCConsent, a=Depends(actor)):
         governance.grant(a["dealer"], b.scope, str(b.signed_date or today()))
     else:
         governance.revoke(a["dealer"], b.scope)
-    return {"consent": governance.scopes(a["dealer"])}
+    return _platform_view(a["dealer"])
 
 
 @app.post("/api/integrations/apc/delete-dealer-data")
