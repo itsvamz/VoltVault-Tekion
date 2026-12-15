@@ -100,4 +100,7 @@ def receive(dealer, headers, body):
         dealers.update(dealer, c, last_event_at=now())
     if rid is None:
         return 200, {"status": "duplicate"}
+    from . import queue
+
+    queue.backend().publish(dealer, rid)  # after the commit: the event is already durable
     return 200, {"status": "stored", "id": rid}

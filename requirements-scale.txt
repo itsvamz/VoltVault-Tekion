@@ -1,0 +1,28 @@
+# Scale profile and security tooling (Turn 10). Never in api/requirements.txt: the pilot
+# app on Vercel needs none of these (CLAUDE.md rule 11).
+#   python3 -m venv .venv-scale && .venv-scale/bin/pip install -r api/requirements.txt -r requirements-scale.txt
+# Queue: Kafka / Redpanda client (QUEUE_BACKEND=kafka).
+kafka-python==3.0.13
+# Lakehouse: Iceberg tables on S3-compatible storage, SQL catalog in Postgres; Trino client.
+pyiceberg[sql-postgres,pyarrow]==0.12.0
+trino==0.341.0
+# Transforms: dbt with the Postgres adapter.
+dbt-core==1.12.8
+dbt-postgres==1.11.0
+# Model registry client (the server runs in docker-compose.scale.yml).
+mlflow-skinny==3.18.1
+# Model serving: ONNX Runtime service and LightGBM -> ONNX conversion.
+onnxruntime==1.32.0
+onnx==1.23.2
+onnxmltools==1.17.0
+lightgbm==4.7.0
+# Drift reports.
+evidently==0.7.23
+pandas==2.3.3  # evidently 0.7.23 does not import with pandas 3
+# Security testing (docs/security/).
+pip-audit==2.10.1
+bandit==1.9.4
+schemathesis==4.36.1
+# semgrep (OWASP rules) is installed last and separately, because it upgrades starlette past
+# FastAPI's range: .venv-scale/bin/pip install semgrep==1.189.0 'starlette>=0.40,<0.47'
+# (its optional MCP server then reports a starlette conflict; the CLI is unaffected).

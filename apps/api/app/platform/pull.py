@@ -113,6 +113,10 @@ def pull(dealer, client=None, sleep=time.sleep, page_size=50, drain=True):
                             stats["stored"] += 1
                         else:
                             stats["duplicates"] += 1
+                if stats["stored"]:
+                    from . import queue
+
+                    queue.backend().publish(dealer, f"pull:{resource}")
                 cursor = body.get("next_cursor")
                 if not cursor:
                     break

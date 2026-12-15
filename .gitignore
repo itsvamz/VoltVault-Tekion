@@ -22,5 +22,10 @@ data/raw/*
 data/raw/field/*
 !data/raw/field/README.md
 data/ml/
+data/dbt/
+data/model_service/
+data/perf/
 data/object-store/
 .venv-ml/
+.venv-scale/
+.env.scale
