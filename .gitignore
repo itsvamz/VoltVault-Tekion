@@ -30,3 +30,4 @@ data/object-store/
 .venv-scale/
 .env.scale
 dbt/.user.yml
+.schemathesis/

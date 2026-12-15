@@ -23,6 +23,5 @@ pandas==2.3.3  # evidently 0.7.23 does not import with pandas 3
 pip-audit==2.10.1
 bandit==1.9.4
 schemathesis==4.36.1
-# semgrep (OWASP rules) is installed last and separately, because it upgrades starlette past
-# FastAPI's range: .venv-scale/bin/pip install semgrep==1.189.0 'starlette>=0.40,<0.47'
-# (its optional MCP server then reports a starlette conflict; the CLI is unaffected).
+# semgrep (OWASP rules) is installed last and separately, in its own step:
+# .venv-scale/bin/pip install semgrep==1.189.0

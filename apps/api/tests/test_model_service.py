@@ -102,3 +102,9 @@ def test_onnx_matches_the_tree_walker_on_real_rows():
     walker = [C.lgbm_band(meta["walker"], x) for x in rows]
     off = sum(max(abs(a - b) for a, b in zip(o, w)) > 0.01 for o, w in zip(onnx, walker))
     assert len(rows) > 100 and off <= 0.01 * len(rows), off
+
+
+def test_client_refuses_non_http_urls(monkeypatch):
+    monkeypatch.setenv("MODEL_SERVICE_URL", "file:///etc/passwd")
+    with pytest.raises(ValueError, match="http"):
+        client.band("h_lgbm_reading", C.features(3, 4, 2, 2021, 91.0))

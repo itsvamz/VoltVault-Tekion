@@ -1,4 +1,5 @@
 import os
+import re
 import json
 from datetime import date, timedelta, datetime, timezone
 from sqlalchemy import create_engine, text
@@ -65,6 +66,8 @@ def serialize_write(connection, wait="5s"):
     if dialect.name == "sqlite":
         connection.execute(text("BEGIN IMMEDIATE"))
     else:
+        if not re.fullmatch(r"\d{1,4}(ms|s)", str(wait)):  # interpolated below: constants only
+            raise ValueError("lock wait must look like 5s or 500ms")
         connection.execute(text(f"SET LOCAL lock_timeout = '{wait}'"))
         connection.execute(text("SELECT pg_advisory_xact_lock(724619302)"))
 

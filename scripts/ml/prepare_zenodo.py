@@ -36,7 +36,7 @@ def fetch():
     if not RAW.exists():
         RAW.parent.mkdir(parents=True, exist_ok=True)
         urllib.request.urlretrieve(URL, RAW)
-    digest = hashlib.md5(RAW.read_bytes()).hexdigest()
+    digest = hashlib.md5(RAW.read_bytes(), usedforsecurity=False).hexdigest()  # integrity check against Zenodo's published MD5
     if digest != MD5:
         raise SystemExit(f"Checksum mismatch: {digest} != {MD5}")
     return digest

@@ -7,8 +7,10 @@ import hmac
 import base64
 import json
 import io
+import logging
 import httpx
 from fastapi.middleware.cors import CORSMiddleware
+from . import observability as obs
 from datetime import date, timedelta
 from typing import Literal
 from fastapi import FastAPI, Depends, HTTPException, Response, Request, UploadFile, File
@@ -44,6 +46,8 @@ seed_warranty_examples()
 seed_semifinal_examples()
 seed_metadata()
 app = FastAPI(title="VoltVault", version="0.1.0")
+obs.configure_logging()
+_REQ_LOG = logging.getLogger("voltvault.http")
 
 PRODUCTION_URL = "https://volt-vault-tekion.vercel.app"
 _allowed_origins = [
@@ -98,7 +102,25 @@ def db(request: Request):
         ):
             serialize_write(s)
         yield s
+        # Reached only when the route returned normally (a failure raises through yield).
+        if s.info.get("access"):
+            log_staff_read(s, path, s.info["access"])
         s.commit()
+
+
+# Staff reads of VIN-level data (TECH_PLAN "Security": staff access logging). One
+# access_log row per successful read, in the request's own transaction. A separate kind
+# from "audit", so vehicle activity lists only changes.
+_VIN_READS = re.compile(
+    r"^/api/(vehicles(/[^/]+(/external/[^/]+)?)?|attachments/[^/]+|reports|service-visits/[^/]+|agent-appraisals/[^/]+)$"
+)
+
+
+def log_staff_read(s, path, a):
+    parts = path.split("/")
+    id = uid()
+    put(s, "access_log", id, {"id": id, "path": path, "resource": parts[2], "entity": parts[3] if len(parts) > 3 else "list",
+                              "role": a.get("role"), "action": "read", "at": now()}, a["dealer"])
 
 
 def fail(code, msg, status=422):
@@ -152,6 +174,8 @@ def actor(request: Request, s=Depends(db)):
         and not re.fullmatch(_PREVIEW_ORIGIN, origin)
     ):
         fail("origin", "Untrusted request origin", 403)
+    if request.method in ("GET", "HEAD") and _VIN_READS.match(request.url.path):
+        s.info["access"] = a  # written by db() after the route succeeds
     return a
 
 
@@ -229,14 +253,19 @@ def life(s, v, a, h, reference_health=None):
 
 
 def detail(s, v, a):
-    h = assessment(s, v, a)
+    with obs.timed("voltvault_model_seconds", model="H"):
+        h = assessment(s, v, a)
     p = current_policy(s, a)
+    with obs.timed("voltvault_model_seconds", model="L"):
+        remaining = life(s, v, a, h, p["reference_health"] if a["role"] == "manager" else None)
+    with obs.timed("voltvault_model_seconds", model="P"):
+        price = _pricing(s, v, a, h, p)
     return dict(
         v,
         assessment=h,
-        life=life(s, v, a, h, p["reference_health"] if a["role"] == "manager" else None),
+        life=remaining,
         warranty=coverage(v, today()),
-        recommendation=appraisal(h, v["base"], v["included"], p, _pricing(s, v, a, h, p)),
+        recommendation=appraisal(h, v["base"], v["included"], p, price),
         policy=p,
         readings=readings(s, v["id"], a),
         evidence_state=evidence_state(s, v, a),
@@ -264,6 +293,21 @@ def login(body: Login, response: Response, s=Depends(db)):
         secure=_secure,
     )
     return a
+
+
+@app.get("/api/metrics", include_in_schema=False)
+def metrics(request: Request):
+    """Prometheus metrics for the operator's scraper. Needs METRICS_TOKEN as a bearer
+    token: the per-dealer gauges carry dealer IDs, which are never public."""
+    want = os.getenv("METRICS_TOKEN", "")
+    given = request.headers.get("authorization", "")
+    if not want or not hmac.compare_digest(given.encode(), ("Bearer " + want).encode()):
+        fail("not_found", "Not found", 404)
+    try:
+        gauges = obs.platform_gauges()
+    except OperationalError:
+        gauges = []
+    return Response(obs.render(gauges), media_type="text/plain; version=0.0.4")
 
 
 @app.get("/api/session")
@@ -878,6 +922,27 @@ def report_action(id: str, action: Literal["publish", "revoke"], a=Depends(actor
 def report_expired(r):
     expires = r["payload"].get("expires_on")
     return bool(expires and date.fromisoformat(expires) <= today())
+
+
+@app.middleware("http")
+async def request_context(request, call_next):
+    """Request ID on every log line and response; request time by route group."""
+    rid = obs.request_id(request.headers.get("x-request-id"))
+    token = obs.REQUEST_ID.set(rid)
+    started = __import__("time").perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        response.headers["X-Request-ID"] = rid
+        return response
+    finally:
+        took = __import__("time").perf_counter() - started
+        if request.url.path.startswith("/api/") and request.url.path != "/api/metrics":
+            group = obs.route_group(request.url.path)
+            obs.observe("voltvault_http_request_seconds", took, route=group, method=request.method, status=f"{status // 100}xx")
+            _REQ_LOG.info("request", extra={"method": request.method, "path": group, "status": status, "duration_ms": round(took * 1000, 1)})
+        obs.REQUEST_ID.reset(token)
 
 
 @app.middleware("http")
@@ -1754,7 +1819,8 @@ def start_agent_appraisal(id: str, a=Depends(actor), s=Depends(db)):
     permit(a, ["manager"])
     vehicle(s, id, a)
     s.commit()
-    run = graph.start(a["dealer"], id, a["role"])
+    with obs.timed("voltvault_agent_run_seconds"):
+        run = graph.start(a["dealer"], id, a["role"])
     return graph.view(a["dealer"], run)
 
 

@@ -1,5 +1,6 @@
 # The model service only (scale profile). Not part of the Vercel function.
-fastapi==0.115.12
+fastapi==0.168.1
+starlette==1.10.0
 uvicorn==0.34.2
 pydantic==2.11.4
 numpy==2.5.5

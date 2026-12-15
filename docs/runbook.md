@@ -5,6 +5,8 @@ page raises. Alerts open when a threshold is crossed and clear themselves when i
 longer is. With `ALERT_EMAIL` and `SMTP_HOST` set, each new alert is emailed once.
 
 Where to look:
+- **Metrics:** `GET /api/metrics` with `Authorization: Bearer $METRICS_TOKEN` (Prometheus text). Alert rules: `deploy/monitoring/alerts.yml`.
+- **Logs:** one JSON line per request with `request_id`, route, status and time in ms. Give support the `X-Request-ID` from the failing response.
 - **Tekion sync page** (manager): delay, unmapped list, outbox, alerts, mode, switch.
 - **All dealers at once** (support): `DATABASE_URL=... .venv/bin/python -m scripts.platform.worker status`.
 - **Raw events:** table `raw_events` (`status`: pending, processing, done, dropped, stale, error; `outcome` says why).
@@ -60,7 +62,20 @@ Steps:
 1. Press **Process now**, or check that the worker is running.
 2. If events stay pending, look for repeated `Processing failed` reasons in the logs. After 5 attempts an event moves to the unmapped list.
 3. A claim held by a dead worker is released after 10 minutes.
-4. Lag above 5 minutes at peak for days is the plan's trigger to move the queue to Kafka or SQS.
+4. Lag above 5 minutes at peak for days is the plan's trigger to move the queue to Kafka or SQS. The switch is `QUEUE_BACKEND=kafka` (docs/scale.md).
+
+## Appraisals are slow (alert `VoltVaultSlowAppraisal`)
+
+Threshold: p95 of `/api/vehicles` views above 2 s (plan target: appraisal response under
+2 s, models only). `VoltVaultAgentSlow` is the agent's own run time: the AI text can
+follow the numbers, and after `AI_TIMEOUT_SECONDS` the template explanation is used.
+
+Steps:
+1. Read `voltvault_model_seconds` by `model` (H, L, P) on `/api/metrics` to see which model is slow.
+2. Look up slow requests in the logs by `request_id` (every response carries it as `X-Request-ID`).
+3. Re-run `scripts/perf/appraisal_load.py` against the deployment and compare with the recorded p50 and p95 (PROGRESS.md).
+4. A database far from the function region adds a round trip per read: check the Neon region matches Vercel's.
+5. If the agent alone is slow, check the AI provider's status; nothing to do for the numbers, which never wait for it.
 
 ## A bad model release
 
