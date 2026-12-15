@@ -19,53 +19,30 @@ from datetime import date
 
 import httpx
 
+from ..platform import apc
+
+# Required to post to APC. The dealer ID and paths are optional: without them the dealer
+# is the app's dealer and the paths are the contract shape in platform/apc.py (the local
+# APC sandbox implements it). Set them from Tekion's partner documentation.
 ENV = (
     "TEKION_APC_BASE_URL",
     "TEKION_APC_CLIENT_ID",
     "TEKION_APC_CLIENT_SECRET",
+)
+OPTIONAL_ENV = (
     "TEKION_APC_DEALER_ID",
     "TEKION_APC_TOKEN_PATH",
     "TEKION_APC_APPRAISAL_PATH",
 )
 SCHEMA = "voltvault.battery-appraisal.v1"
 
-INVENTORY = {
-    "vin": ("vin", "vehiclevin", "vinnumber"),
-    "stock": ("stock", "stocknumber", "stockno", "stocknum"),
-    "year": ("year", "modelyear", "yr"),
-    "make": ("make",),
-    "model": ("model",),
-    "miles": ("odometer", "mileage", "miles", "odometermiles", "odo"),
-    "in_service": ("inservicedate", "inservice", "warrantystartdate", "deliverydate", "firstregistration"),
-    "base": ("acv", "actualcashvalue", "appraisedvalue", "appraisal", "tradevalue", "bookvalue", "listprice", "price"),
-    "ro": ("ro", "ronumber", "repairorder", "repairordernumber"),
-}
-DEALS = {
-    "sale_price": ("saleprice", "sellingprice", "dealprice", "cashprice", "price"),
-    "sale_date": ("saledate", "solddate", "dealdate", "contractdate", "date"),
-    "year": ("year", "modelyear", "yr"),
-    "make": ("make",),
-    "model": ("model",),
-    "odometer": ("odometer", "mileage", "miles", "odo"),
-    "battery_health": ("batteryhealth", "soh", "batterysoh", "health", "batteryhealthpct"),
-    "vin": ("vin", "vehiclevin"),
-}
-
-
-def _key(name):
-    return re.sub(r"[^a-z0-9]", "", str(name).lower())
+# Column aliases live in the platform's mapping module, with every other Tekion name.
+INVENTORY = apc.CSV_INVENTORY
+DEALS = apc.CSV_DEALS
 
 
 def _map(row, spec):
-    by_key = {_key(k): v for k, v in row.items()}
-    out = {}
-    for field, aliases in spec.items():
-        for alias in aliases:
-            value = by_key.get(alias)
-            if value not in (None, ""):
-                out[field] = str(value).strip()
-                break
-    return out
+    return apc.csv_fields(row, spec)
 
 
 def _number(value):
@@ -137,7 +114,12 @@ def deal_rows(rows):
 
 
 def apc_configured():
-    return all(os.getenv(k) for k in ENV)
+    return all(os.getenv(k, "").strip() for k in ENV)
+
+
+def _sandbox_target():
+    host = httpx.URL(os.getenv("TEKION_APC_BASE_URL", "").strip() or "http://x").host
+    return host in ("localhost", "127.0.0.1", "::1") or os.getenv("TEKION_APC_SANDBOX", "") == "true"
 
 
 def status():
@@ -146,7 +128,8 @@ def status():
         "mode": "apc" if live else "exports",
         "apc": {
             "configured": live,
-            "missing": [k for k in ENV if not os.getenv(k)],
+            "sandbox": live and _sandbox_target(),
+            "missing": [k for k in ENV if not os.getenv(k, "").strip()],
             "note": "Partner-only. Endpoints and credentials come from Tekion after APC approval.",
         },
     }
@@ -184,16 +167,21 @@ def appraisal_payload(v, detail, dealer, created_at, models=None):
     return payload
 
 
-def push(payload, client=None):
-    """POST to APC when configured; otherwise report that the outbox holds it."""
+def push(payload, client=None, idempotency_key=None, dealer=None):
+    """POST to APC when configured; otherwise report that the outbox holds it.
+    The outbox worker (platform/outbox.py) calls this with one idempotency key per
+    appraisal version, so a retry after a lost response never creates a second appraisal."""
     if not apc_configured():
         return {"delivered": False, "channel": "outbox", "reason": "APC not configured"}
     base = os.environ["TEKION_APC_BASE_URL"].rstrip("/")
+    apc_dealer = os.getenv("TEKION_APC_DEALER_ID", "").strip() or dealer or payload.get("dealer", "")
+    token_path = os.getenv("TEKION_APC_TOKEN_PATH", "").strip() or apc.TOKEN_PATH
+    appraisal_path = os.getenv("TEKION_APC_APPRAISAL_PATH", "").strip() or apc.APPRAISAL_PATH
     own = client is None
     client = client or httpx.Client(timeout=10)
     try:
         token = client.post(
-            base + os.environ["TEKION_APC_TOKEN_PATH"],
+            base + token_path,
             data={
                 "grant_type": "client_credentials",
                 "client_id": os.environ["TEKION_APC_CLIENT_ID"],
@@ -201,14 +189,12 @@ def push(payload, client=None):
             },
         )
         token.raise_for_status()
-        r = client.post(
-            base + os.environ["TEKION_APC_APPRAISAL_PATH"],
-            json=payload,
-            headers={
-                "Authorization": "Bearer " + token.json()["access_token"],
-                "dealerId": os.environ["TEKION_APC_DEALER_ID"],
-            },
-        )
+        headers = {"Authorization": "Bearer " + token.json()["access_token"], "dealerId": apc_dealer}
+        if idempotency_key:
+            headers[apc.IDEMPOTENCY_HEADER] = idempotency_key
+        r = client.post(base + appraisal_path.replace("{dealer}", apc_dealer), json=payload, headers=headers)
+        if r.status_code == 403 and _code(r) == apc.DISABLED_CODE:
+            return {"delivered": False, "channel": "outbox", "reason": "Dealer disabled VoltVault in Tekion", "disabled": True}
         r.raise_for_status()
         return {"delivered": True, "channel": "apc", "status": r.status_code}
     except (httpx.HTTPError, KeyError, ValueError) as e:
@@ -216,3 +202,10 @@ def push(payload, client=None):
     finally:
         if own:
             client.close()
+
+
+def _code(response):
+    try:
+        return (response.json().get("detail") or {}).get("code")
+    except (ValueError, AttributeError):
+        return None

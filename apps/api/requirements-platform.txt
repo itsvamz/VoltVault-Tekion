@@ -1,0 +1,2 @@
+# Optional, worker only (not the Vercel function): S3-compatible copy of raw events.
+boto3>=1.34,<2

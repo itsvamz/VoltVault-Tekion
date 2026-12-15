@@ -33,8 +33,11 @@ from . import calibration, realworld, registry
 from .adapters.files import images, normalize as normalize_image
 from .contracts import PublicReport, SourceRecord
 from sqlalchemy import text
+from fastapi import BackgroundTasks
+from .platform import schema as platform_schema
 
 migrate()
+platform_schema.migrate()
 seed()
 seed_warranty_examples()
 seed_semifinal_examples()
@@ -89,6 +92,8 @@ def db(request: Request):
             # The appraisal agent writes in short per-step transactions, and its
             # checkpointer uses its own connection, so the request must not hold the lock.
             and "/agent-appraisals" not in path
+            # Platform routes write in their own short, dealer-scoped transactions.
+            and not path.startswith("/api/integrations/apc/")
         ):
             serialize_write(s)
         yield s
@@ -1610,46 +1615,45 @@ def tekion_status(a=Depends(actor), s=Depends(db)):
         imported_vehicles=sum(v.get("provenance") == "Tekion export" for v in vs),
         last_import=get(s, "configuration", "tekion_import", a["dealer"]),
         calibration=_calibration_state(s, a),
-        outbox=[{k: r[k] for k in ("id", "vehicle", "stock", "created_at", "delivered", "channel", "reason")} for r in outbox[:10]],
+        outbox=[{k: r.get(k) for k in ("id", "vehicle", "stock", "created_at", "delivered", "channel", "reason", "state", "attempts", "next_attempt_at")} for r in outbox[:10]],
         outbox_count=len(outbox),
     )
+
+
+def _csv_import(s, a, rows, event_type, filename):
+    """CSV exports take the platform path: one raw event per row, then the worker's
+    mapping into clean tables and the app, inside this request's transaction."""
+    from .platform import receiver, worker
+
+    platform_schema.scope(s.connection(), a["dealer"])
+    batch, at = uid(), now()
+    results = []
+    for i, row in enumerate(rows, start=2):
+        payload = {"data": apc_strip(row), "row": i, "at": at, "filename": filename}
+        event_id = f"{filename or 'upload'}:{batch}:{i}"
+        rid = receiver.ingest(s.connection(), a["dealer"], "csv_export", event_id, event_type, at, payload, status="processing")
+        ev = {"id": rid, "source": "csv_export", "event_id": event_id, "type": event_type, "received_at": at, "payload": json.dumps(payload), "attempts": 1}
+        outcome = worker.process(s, a["dealer"], ev)
+        worker.finish(s.connection(), a["dealer"], ev, outcome)
+        s.info.clear()
+        results.append((i, outcome))
+    return results
+
+
+def apc_strip(row):
+    from .platform import apc
+
+    return apc.strip_pii(row)
 
 
 @app.post("/api/integrations/tekion/inventory")
 def tekion_inventory(b: ExportRows, a=Depends(actor), s=Depends(db)):
     """Import a DMS inventory export: new VINs become vehicles with an open inspection."""
     permit(a, ["manager"])
-    rows, problems = tekion.inventory_rows(b.rows)
-    existing = {v["vin"]: v for v in all_records(s, "vehicle", a["dealer"])}
-    created = updated = 0
-    for r in rows:
-        v = existing.get(r["vin"])
-        if v:
-            v.update(miles=r["miles"], base=r["base"], base_source="Tekion export", revision=v["revision"] + 1)
-            if r["in_service"] and not v.get("in_service"):
-                v["in_service"] = r["in_service"]
-            updated += 1
-        else:
-            v = {
-                "id": "tk-" + r["vin"].lower(),
-                "stock": r["stock"],
-                "vin": r["vin"],
-                "make": r["make"],
-                "model": r["model"],
-                "year": r["year"],
-                "miles": r["miles"],
-                "in_service": r["in_service"],
-                "pack": "original",
-                "scenario": "Imported from Tekion",
-                "base": r["base"],
-                "base_source": "Tekion export",
-                "included": "unknown",
-                "revision": 1,
-                "provenance": "Tekion export",
-            }
-            put(s, "visit", v["id"], {"id": v["id"], "vehicle": v["id"], "ro": r["ro"] or "Not given", "state": "Inspection open"}, a["dealer"])
-            created += 1
-        put(s, "vehicle", v["id"], v, a["dealer"])
+    results = _csv_import(s, a, b.rows, "csv.inventory_row", b.filename)
+    app_results = [o.get("app", "") for _, o in results]
+    problems = [{"row": i, "reason": o["result"]} for i, o in results if o["status"] == "error"]
+    created, updated = app_results.count("created"), app_results.count("updated")
     summary = {"created": created, "updated": updated, "skipped": len(problems), "problems": problems[:20], "filename": b.filename, "at": now()}
     put(s, "configuration", "tekion_import", summary, a["dealer"])
     audit(s, a, "tekion", f"Inventory export imported: {created} new, {updated} updated, {len(problems)} skipped")
@@ -1660,7 +1664,8 @@ def tekion_inventory(b: ExportRows, a=Depends(actor), s=Depends(db)):
 def tekion_deals(b: ExportRows, a=Depends(actor), s=Depends(db)):
     """Closed EV deals from the DMS feed market calibration of the battery-health price."""
     permit(a, ["manager"])
-    return _save_calibration(s, a, tekion.deal_rows(b.rows), b.filename)
+    results = _csv_import(s, a, b.rows, "csv.deal_row", b.filename)
+    return _save_calibration(s, a, [o["calibration"] for _, o in results if o.get("calibration")], b.filename)
 
 
 @app.post("/api/vehicles/{id}/tekion/push")
@@ -1670,13 +1675,20 @@ def tekion_push(id: str, a=Depends(actor), s=Depends(db)):
     d = detail(s, v, a)
     if d["assessment"].get("interval") is None:
         fail("evidence", "Record a battery reading before sending an appraisal")
-    payload = tekion.appraisal_payload(v, d, a["dealer"], now(), models=registry.versions())
-    result = tekion.push(payload)
-    rid = uid()
-    put(s, "tekion_outbox", rid, dict(result, id=rid, vehicle=id, stock=v["stock"], created_at=payload["created_at"], payload=payload), a["dealer"])
-    audit(s, a, id, "Battery appraisal sent to Tekion" if result["delivered"] else "Battery appraisal queued in Tekion outbox")
-    return dict(result, id=rid, payload=payload)
+    from .platform import outbox
 
+    payload = tekion.appraisal_payload(v, d, a["dealer"], now(), models=registry.versions())
+    rid = uid()
+    outbox.enqueue(s, a["dealer"], rid, v, payload)
+    audit(s, a, id, "Battery appraisal queued in Tekion outbox")
+    s.commit()
+    r = outbox.deliver(a["dealer"], rid)
+    if r.get("state") == "sent":
+        with Session(engine) as s2:
+            serialize_write(s2)
+            audit(s2, a, id, "Battery appraisal sent to Tekion")
+            s2.commit()
+    return {k: r.get(k) for k in ("id", "delivered", "channel", "reason", "state", "attempts", "next_attempt_at", "payload")}
 
 
 class AgentDecision(BaseModel):
@@ -1757,6 +1769,176 @@ def tasks(a=Depends(actor)):
     return {"items": graph.open_tasks(a["dealer"])}
 
 
+# --- Tekion data platform (Turn 6) ---------------------------------------------------------
+
+
+@app.post("/api/integrations/apc/webhooks/{dealer}")
+async def apc_webhook(dealer: str, request: Request, background: BackgroundTasks):
+    """APC webhook receiver: verify, store one raw event, acknowledge. Mapping happens in
+    the worker; a bounded drain runs after the response is sent."""
+    from .platform import receiver, worker
+
+    body = await request.body()
+    status, result = receiver.receive(dealer, request.headers, body)
+    if status == 200 and result.get("status") == "stored":
+        background.add_task(worker.drain, dealer, 25, 5)
+    if status != 200:
+        return JSONResponse(status_code=status, content={"detail": result})
+    return result
+
+
+class APCConnect(BaseModel):
+    mode: Literal["sandbox", "shadow", "write_back", "pilot"] = "sandbox"
+    timezone: str = Field(default="America/Chicago", max_length=60)
+
+
+class APCMode(BaseModel):
+    mode: Literal["sandbox", "shadow", "write_back", "pilot"]
+
+
+class APCEnabled(BaseModel):
+    enabled: bool
+
+
+class APCConsent(BaseModel):
+    scope: Literal["own_use", "pooled_training"]
+    granted: bool
+    signed_date: date | None = None
+
+
+class APCDeletion(BaseModel):
+    confirm: str = Field(max_length=40)
+
+
+def _platform_view(dealer):
+    from .platform import dealers, governance, projection, shadow, status
+
+    st = status.dealer_status(dealer)
+    if not st:
+        return {"connected": False, "dealer": dealer, "apc": tekion.status()["apc"]}
+    with Session(engine) as s:
+        candidates = projection.ro_candidates(s, dealer)
+        outbox_items = sorted(all_records(s, "tekion_outbox", dealer), key=lambda r: r["created_at"], reverse=True)
+    report = shadow.report(dealer)
+    return dict(
+        st,
+        connected=True,
+        apc=tekion.status()["apc"],
+        modes=list(dealers.MODES),
+        consent=governance.scopes(dealer),
+        candidates=[{k: c.get(k) for k in ("id", "vehicle", "value", "date", "source", "notes", "created_at")} for c in candidates[:20]],
+        outbox_items=[{k: r.get(k) for k in ("id", "vehicle", "stock", "created_at", "state", "attempts", "next_attempt_at", "reason", "delivered")} for r in outbox_items[:20]],
+        shadow={k: report[k] for k in ("summary", "synthetic", "label", "evaluated")},
+    )
+
+
+@app.get("/api/integrations/apc/status")
+def apc_status(a=Depends(actor)):
+    """The Tekion sync view for the signed-in dealer (manager only)."""
+    permit(a, ["manager"])
+    return _platform_view(a["dealer"])
+
+
+@app.post("/api/integrations/apc/connect")
+def apc_connect(b: APCConnect, a=Depends(actor)):
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    from .platform import dealers
+
+    permit(a, ["manager"])
+    try:
+        ZoneInfo(b.timezone)
+    except (ZoneInfoNotFoundError, ValueError):
+        fail("timezone", "Unknown time zone")
+    dealers.connect(a["dealer"], mode=b.mode, timezone=b.timezone)
+    return _platform_view(a["dealer"])
+
+
+@app.post("/api/integrations/apc/mode")
+def apc_mode(b: APCMode, a=Depends(actor)):
+    from .platform import dealers
+
+    permit(a, ["manager"])
+    if not dealers.get(a["dealer"]):
+        fail("not_connected", "Connect the dealer first", 409)
+    dealers.update(a["dealer"], mode=b.mode)
+    return _platform_view(a["dealer"])
+
+
+@app.post("/api/integrations/apc/enabled")
+def apc_enabled(b: APCEnabled, a=Depends(actor)):
+    """Local kill switch: off stops reads and writes for this dealer at once."""
+    from .platform import dealers
+
+    permit(a, ["manager"])
+    if not dealers.get(a["dealer"]):
+        fail("not_connected", "Connect the dealer first", 409)
+    dealers.set_enabled(a["dealer"], b.enabled)
+    return _platform_view(a["dealer"])
+
+
+@app.post("/api/integrations/apc/process")
+def apc_process(a=Depends(actor)):
+    """"Process now": drain pending events, retry due write-backs, refresh shadow results."""
+    from .platform import dealers, outbox, shadow, worker
+
+    permit(a, ["manager"])
+    d = dealers.get(a["dealer"])
+    if not d:
+        fail("not_connected", "Connect the dealer first", 409)
+    events = worker.drain(a["dealer"], limit=500, seconds=40)
+    sent = outbox.run(a["dealer"])
+    if d["mode"] == "shadow":
+        shadow.refresh(a["dealer"])
+    return dict(_platform_view(a["dealer"]), processed=events, outbox_run=sent)
+
+
+@app.post("/api/integrations/apc/outbox/{id}/retry")
+def apc_retry(id: str, a=Depends(actor)):
+    from .platform import outbox
+
+    permit(a, ["manager"])
+    r = outbox.deliver(a["dealer"], id, force=True)
+    if not r:
+        fail("not_found", "Outbox entry not found", 404)
+    return {k: r.get(k) for k in ("id", "state", "attempts", "next_attempt_at", "reason", "delivered")}
+
+
+@app.get("/api/integrations/apc/shadow-report")
+def apc_shadow_report(download: bool = False, a=Depends(actor)):
+    from .platform import shadow
+
+    permit(a, ["manager"])
+    report = shadow.report(a["dealer"])
+    if download:
+        return JSONResponse(report, headers={"Content-Disposition": f'attachment; filename="shadow-report-{a["dealer"]}.json"'})
+    return report
+
+
+@app.post("/api/integrations/apc/consent")
+def apc_consent(b: APCConsent, a=Depends(actor)):
+    from .platform import dealers, governance
+
+    permit(a, ["manager"])
+    if not dealers.get(a["dealer"]):
+        fail("not_connected", "Connect the dealer first", 409)
+    if b.granted:
+        governance.grant(a["dealer"], b.scope, str(b.signed_date or today()))
+    else:
+        governance.revoke(a["dealer"], b.scope)
+    return {"consent": governance.scopes(a["dealer"])}
+
+
+@app.post("/api/integrations/apc/delete-dealer-data")
+def apc_delete(b: APCDeletion, a=Depends(actor)):
+    """Deletion request: a leaving dealer's platform rows and Tekion-sourced records go."""
+    from .platform import governance
+
+    permit(a, ["manager"])
+    if b.confirm != a["dealer"]:
+        fail("confirm", "Type the dealer ID to confirm deletion")
+    return governance.delete_dealer(a["dealer"], a["role"])
+
+
 def reseed_demo():
     """Delete dealer `demo` and seed it again. Seeded report ids and tokens are derived
     from vehicle ids, so printed QR codes keep working after a reset."""
@@ -1765,6 +1947,7 @@ def reseed_demo():
     with engine.connect() as c:
         runs = [r[0] for r in c.execute(text("SELECT id FROM agent_runs WHERE dealer='demo'"))]
     checkpoint.forget(runs)
+    platform_schema.purge("demo")
     with engine.begin() as c:
         serialize_write(c, "60s")
         c.execute(text("DELETE FROM records WHERE dealer='demo'"))

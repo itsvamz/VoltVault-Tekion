@@ -1,0 +1,122 @@
+"""Consent, training reads and deletion requests (TECH_PLAN "Multi-dealer rules").
+
+Consent decides training: a dealer's clean rows feed a pooled model only with an active
+`pooled_training` consent, and the dealer's own calibration only with `own_use`.
+Training scripts read clean rows through `training_rows()` and nothing else.
+
+A dealer leaving has every platform row deleted (raw events, clean tables, errors,
+alerts, shadow comparisons, consent, the connection) plus the app records that came from
+Tekion. Models that may have learned from the dealer's data are marked for retraining at
+the next scheduled cycle; a deletion receipt keeps only counts.
+"""
+
+import json
+import uuid
+
+from sqlalchemy import text
+
+from ..store import engine, now, serialize_write
+from .schema import CLEAN, TABLES, scoped
+
+SCOPES = ("own_use", "pooled_training")
+POOLED_MODELS = ("H", "L", "P")
+
+
+def grant(dealer, scope, signed_date):
+    if scope not in SCOPES:
+        raise ValueError("Unknown consent scope")
+    with scoped(dealer) as c:
+        values = {"d": dealer, "s": scope, "sd": signed_date, "t": now()}
+        if c.execute(text("SELECT 1 FROM data_consent WHERE dealer_id=:d AND scope=:s"), values).first():
+            c.execute(text("UPDATE data_consent SET signed_date=:sd, revoked_at=NULL, received_at=:t, modified_at=:t WHERE dealer_id=:d AND scope=:s"), values)
+        else:
+            c.execute(
+                text("INSERT INTO data_consent (dealer_id, scope, signed_date, source, received_at, modified_at, synthetic) VALUES (:d, :s, :sd, 'dealer agreement', :t, :t, 0)"),
+                values,
+            )
+
+
+def revoke(dealer, scope):
+    with scoped(dealer) as c:
+        c.execute(text("UPDATE data_consent SET revoked_at=:t, modified_at=:t WHERE dealer_id=:d AND scope=:s"), {"d": dealer, "s": scope, "t": now()})
+
+
+def scopes(dealer, include_revoked=False):
+    with scoped(dealer, write=False) as c:
+        rows = c.execute(text("SELECT scope, signed_date, revoked_at FROM data_consent WHERE dealer_id=:d"), {"d": dealer}).all()
+    return {r[0]: {"signed_date": r[1], "revoked_at": r[2]} for r in rows if include_revoked or not r[2]}
+
+
+def _dealer_ids():
+    with engine.connect() as c:
+        return [r[0] for r in c.execute(text("SELECT dealer_id FROM platform_dealers ORDER BY dealer_id"))]
+
+
+def training_rows(table, scope="pooled_training", dealer=None):
+    """Clean rows a training script may read. Pooled: every dealer with an active pooled
+    consent. Own use: only `dealer`, and only with its own-use consent."""
+    if table not in CLEAN or table == "data_consent":
+        raise ValueError("Training reads clean data tables only")
+    if scope not in SCOPES:
+        raise ValueError("Unknown consent scope")
+    if scope == "own_use" and not dealer:
+        raise ValueError("Own-use reads name their dealer")
+    out = []
+    for d in [dealer] if dealer else _dealer_ids():
+        if scope not in scopes(d):
+            continue
+        with scoped(d, write=False) as c:
+            result = c.execute(text(f"SELECT * FROM {table} WHERE dealer_id=:d"), {"d": d})
+            out.extend(dict(r._mapping) for r in result)
+    return out
+
+
+def delete_dealer(dealer, requested_by):
+    """Delete a leaving dealer's data. Returns the receipt (counts only)."""
+    had_pooled = "pooled_training" in scopes(dealer, include_revoked=True)
+    counts = {}
+    with scoped(dealer) as c:
+        for table in TABLES:
+            counts[table] = c.execute(text(f"DELETE FROM {table} WHERE dealer_id=:d"), {"d": dealer}).rowcount
+        c.execute(text("DELETE FROM platform_dealers WHERE dealer_id=:d"), {"d": dealer})
+    with engine.begin() as c:
+        serialize_write(c, "60s")
+        rows = [(k, i, json.loads(p)) for k, i, p in c.execute(text("SELECT kind, id, payload FROM records WHERE dealer=:d"), {"d": dealer})]
+        tekion_vehicles = {i for k, i, p in rows if k == "vehicle" and str(p.get("provenance", "")).lower().startswith("tekion")}
+        from_tekion = [
+            (k, i)
+            for k, i, p in rows
+            if str(p.get("provenance", "")).lower().startswith("tekion")
+            or p.get("origin") == "ro_extraction"
+            or i in tekion_vehicles
+            or p.get("vehicle") in tekion_vehicles
+            or k in ("tekion_outbox", "calibration")
+            or (k, i) == ("configuration", "tekion_import")
+        ]
+        for kind, id in from_tekion:
+            c.execute(text("DELETE FROM records WHERE kind=:k AND id=:i AND dealer=:d"), {"k": kind, "i": id, "d": dealer})
+        counts["app_records_from_tekion"] = len(from_tekion)
+        marks = []
+        if had_pooled:
+            for model in POOLED_MODELS:
+                marks.append((model, f"Dealer {dealer} left; its data was in pooled training. Retrain at the next scheduled cycle."))
+        marks.append(("calibration", f"Dealer {dealer} left; its own-use calibration was deleted."))
+        for model, reason in marks:
+            c.execute(
+                text("INSERT INTO retrain_marks (id, model, reason, dealer_id, marked_at) VALUES (:i, :m, :r, :d, :t)"),
+                {"i": uuid.uuid4().hex, "m": model, "r": reason, "d": dealer, "t": now()},
+            )
+        receipt = {"id": uuid.uuid4().hex, "dealer_id": dealer, "requested_by": requested_by, "at": now(), "counts": counts, "retrain": [m for m, _ in marks]}
+        c.execute(
+            text("INSERT INTO platform_deletions (id, dealer_id, requested_by, at, counts) VALUES (:i, :d, :r, :t, :c)"),
+            {"i": receipt["id"], "d": dealer, "r": requested_by, "t": receipt["at"], "c": json.dumps(counts)},
+        )
+    return receipt
+
+
+def retrain_marks(open_only=True):
+    with engine.connect() as c:
+        sql = "SELECT model, reason, dealer_id, marked_at, done_at FROM retrain_marks"
+        if open_only:
+            sql += " WHERE done_at IS NULL"
+        return [dict(zip(("model", "reason", "dealer_id", "marked_at", "done_at"), r)) for r in c.execute(text(sql + " ORDER BY marked_at"))]
