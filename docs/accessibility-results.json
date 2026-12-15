@@ -23,8 +23,7 @@
     "name": "sources and policy / desktop",
     "violations": [],
     "incomplete": [
-      "color-contrast",
-      "link-in-text-block"
+      "color-contrast"
     ]
   },
   {
