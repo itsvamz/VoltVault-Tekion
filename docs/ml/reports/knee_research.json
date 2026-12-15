@@ -1,0 +1,27 @@
+{
+ "track": "research",
+ "as_of": "2026-12-15",
+ "status": "not_run",
+ "datasets": {
+  "batterylife": {
+   "use": "not-cleared",
+   "role": "lab cells for the knee prior"
+  },
+  "pbt": {
+   "use": "not-cleared",
+   "role": "pretrained knee model"
+  },
+  "batteryml": {
+   "use": "benchmark-only",
+   "role": "remaining-life baselines (code)"
+  }
+ },
+ "blocked_by": [
+  "batterylife",
+  "pbt"
+ ],
+ "results": null,
+ "enters_model_l": false,
+ "reason": "Not run: the lab data's licence is not cleared (batterylife, pbt). Nothing was downloaded or evaluated.",
+ "unblock": "Confirm the terms of each BatteryLife source dataset and update docs/data-licences.md. Then run the BatteryML baselines and a knee prior, and compare on the field data in docs/ml/reports/model_l.json. The knee prior enters Model L only if held-out error drops."
+}
