@@ -435,3 +435,11 @@ Agent tests cover: happy path, no reading, out of domain, reject → re-run, edi
 ### What's left
 
 Turns 6 to 10.
+
+## Before Turn 6: Turn 5 gaps (15 Dec 2026, branch `semifinal`, not pushed)
+
+### Function size budget
+
+- New `scripts/check_function_size.py`. It installs `api/requirements.txt` into a clean temporary folder with the Linux x86_64 CPython 3.12 wheels that the Vercel build uses. It adds the files that `vercel.json` bundles (`apps/api/**`, `api/`) and exits 1 above **400 MB**. `--native` measures this machine's wheels instead. `test_function_size.py` covers the budget logic with the install stubbed out.
+- **Run it at the end of every turn** and record the size here.
+- First run (15 Dec 2026): **128.0 MB** (packages 127.5 MB + app files 0.5 MB), within budget. Largest: zstandard 22.8, sqlalchemy 12.2, psycopg_binary.libs 10.4, openai 9.7, anthropic 9.3 MB. Turn 5's 200 MiB figure was a macOS venv's whole site-packages, pip included, so the two numbers are not comparable.
