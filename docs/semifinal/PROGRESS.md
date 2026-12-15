@@ -819,3 +819,100 @@ Results:
 **Decision:** no retries. A retry inside the timeout budget would mean shortening each attempt, and the template is always available.
 
 **Needs the team:** install Ollama on the demo laptop (steps above) and do the real run before the presentation.
+
+## Turn 9: Model H challengers and per-group reading correction (15 Dec 2026, branch `semifinal`, not pushed)
+
+**Outcome: all six challengers lost rule 9.** Model H (linear) and its reading correction stay in use. The forecast prior, the agent and drift monitoring are unchanged. Every number below comes from the real runs in `docs/ml/reports/`, scored on the 549-car development test and in 5×3 grouped cross-validation (CV).
+
+| Challenger (report) | CV error (in use) | CV width (in use) | CV coverage (in use) | Failed rule 9 because |
+| --- | --- | --- | --- | --- |
+| Quantile LightGBM (`h_lgbm`) | 2.05 (2.17) | 6.79 (7.10) | 80.8% (81.2%) | coverage lower overall and at 0–5 and 7+ |
+| Quantile LightGBM + reading (`h_lgbm_reading`) | 1.30 (1.59) | 4.24 (4.87) | 80.2% (80.4%) | coverage lower overall and at 0–5 |
+| Hierarchical Bayesian (`h_bayes`) | 2.13 (2.17) | 8.47 (7.10) | 87.0% | under 5% better; range wider |
+| Hierarchical Bayesian + reading (`h_bayes_reading`) | 1.53 (1.59) | 5.95 (4.87) | 90.0% | under 5% better; range wider; 7+ lower |
+| Reading correction per pack band (`reading_by_band`) | 1.51 (1.59) | 4.77 | 80.6% (80.4%) | coverage lower at 3–4 and 4–5 |
+| Reading correction per age group (`reading_by_age`) | 1.46 (1.59) | 4.49 | 80.1% (80.4%) | coverage lower overall and at 3–5 |
+
+### What changed
+- **Quantile LightGBM** (`scripts/ml/train_h_lgbm.py`):
+  - Quantiles 10/50/90. Monotonic: down in age and odometer, up in the BMS reading.
+  - LightGBM refuses monotonic constraints with its built-in quantile objective, so the pinball loss is a custom objective starting from the training quantile (`base`).
+  - Conformal margin per age group.
+  - Trees export to JSON and are served by Model L's pure-Python walker (`ml/h_challengers.py`).
+- **Hierarchical Bayesian** (`scripts/ml/train_h_bayes.py`, PyMC 6.5.0):
+  - Fleet → powertrain (BEV, PHEV) → pack band, with noise per age group.
+  - The file's 429 PHEV cars are used for training only.
+  - Posterior summaries go to JSON for serving.
+  - Small groups are reported in `h_bayes.json` → `small_groups`. For example, the 10-car PHEV 20+ kWh band has a posterior intercept sd of 1.22 points, against about 0.8 for the BEV bands.
+  - The dev fit had r-hat 1.007 and 9 divergent draws of 2,000.
+- **Reading correction per group** (`scripts/ml/train_h_reading.py`):
+  - Bias and noise of the BMS reading per pack band or per age group, pooled below 100 cars.
+  - Same objective as OKF, using Model L's Kalman update. The pooled fit reproduces −0.7 and 2.6 exactly.
+- **Harness:**
+  - All candidates are registered in the Turn 4 harness, with rule 9 applied automatically.
+  - Passing needs both the development test and CV.
+  - A winner would be exported to `apps/api/app/data/h_*.json`; a loser has no serving file.
+  - `h_summary.py` writes the outcome and the gap analysis to `h_challengers.json`.
+  - The registry gains 6 entries with plain-English failure reasons.
+  - The Technology page lists the challengers.
+- **Tekion service tests** (`ml/service_tests.py`, `export_service_tests.py`):
+  - The first confirmed diagnostic test per car, read only with pooled consent.
+  - Training export drops synthetic rows and anything reserved for the locked test. No VIN or dealer ID is written.
+  - Today: 0 rows.
+- **Locked US test** (`scripts/ml/locked_test.py`, `apps/api/app/data/locked_test.json`):
+  - The first 200 consented real US tests, stored as hashed car IDs plus a SHA-256.
+  - Frozen at 200.
+  - `--release X` opens it once per release, only when full and untampered. The opening is recorded before scoring.
+  - Today: 0 of 200, and opening is refused.
+- **US validation line:** "US validation: N of 200 tests" appears on the Sources model-health card (`/api/ml/drift`) and the Technology page (public registry, counts only). The European development-test label stays.
+- **Data, scripts and requirements:**
+  - Registration year is derived as test date minus age. It matches the original file's `rok_registrace` for 2,627 of 2,742 cars; the rest come out one year earlier.
+  - One command runs everything: `scripts/ml/run_h_challengers.sh`.
+  - `pymc`, `pytensor` and `arviz` are pinned in `requirements-ml.txt`.
+
+### Coverage gap (0–4 years, with a reading): not closed
+- **Development test:**
+  - 0–3 years: 44 of 62 inside (95% Wilson 58.7% to 80.8%, includes 80%).
+  - 3–4 years: 97 of 133 (64.8% to 79.8%, just misses 80%).
+- **In CV over all 2,742 cars**, the model in use covers 0–3 at 79.9% and 3–4 at 81.0%. So the 71–73% mostly belongs to the one 549-car split.
+- **The BMS reading is most reliable on young cars:** sd against the independent test is 1.5 points at 0–3 years, rising to 4.2 at 7+, with near-zero bias under 3 years.
+- **Per age group:** correcting per age group did not lift 0–3 on the development test.
+- **What settles it:** the locked US test.
+
+### Tests
+- **New:** `test_h_challengers.py` (12):
+  - tree-walker parity against LightGBM;
+  - monotonicity;
+  - crossed quantiles;
+  - Bayesian JSON serving against PyMC means and predictive sd;
+  - unseen band fallback;
+  - group fusion against the incumbent;
+  - only rule-9 winners served;
+  - consent, US and synthetic filtering with reservation;
+  - locked-test fill and freeze;
+  - one opening per release, plus tamper checks;
+  - opening recorded before scoring;
+  - the US validation endpoint.
+- **Browser:** the Sources and Technology checks cover US validation and "lost rule 9".
+- **Results:**
+  - pytest (SQLite): 280 passed, 1 skipped.
+  - Playwright: 18 passed, 1 skipped (OCR).
+  - ruff, typecheck, build and format:check pass.
+  - Function size: 129.1 MB of 400 MB.
+
+### Decisions
+- **Passing rule 9** means passing on both the development test and CV. This was fixed before any run.
+- **Hierarchy groups** are powertrain and pack band, because the data has no make or model. The turn allows this; the report says so.
+- **Ranges per challenger:**
+  - LightGBM uses the harness's conformal step instead of MAPIE (no new dependency).
+  - The Bayesian model uses its own posterior range, with no conformal step, so its small-group ranges are the model's own. It over-covers (87%).
+- **Sampler:** `target_accept` was raised from 0.9 to 0.95 after the first fit showed 46 divergences. That's a sampler setting, not a model choice.
+- **OKF:** the OKF package can't express a one-step update with a bias term and a per-car prior variance, so its objective is minimised by the incumbent's exact grid.
+- **"US" dealer** means a US time zone, because the platform stores no country.
+- **Reserved US tests:** while the locked set fills, every US test that could join it is kept out of training.
+- **The README's 0–4 year gap** wording now cites CV coverage. The "71–73%" figure stays, labelled as the development split.
+
+### Needs the team
+- **Dealer country:** record each dealer's country at onboarding, to replace the time-zone stand-in.
+- **US tests:** get pilot dealers capturing diagnostic tests on every EV, so the locked US test fills (200 cars). Then run `python -m scripts.ml.locked_test --release <version>` once.
+- **Rerun:** run `./scripts/ml/run_h_challengers.sh` again when Tekion VIN-linked tests add make and model. That is the information the plan says can beat the linear model.

@@ -23,6 +23,14 @@ export type Drift = {
   reference: { mean_abs_error: number; label: string };
   thresholds: { min_coverage: number; max_error: number };
   pipeline_test: PipelineTest | null;
+  us_validation?: {
+    tests: number;
+    needed: number;
+    label: string;
+    locked: boolean;
+    releases_opened: number;
+    note: string;
+  };
 };
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -84,6 +92,14 @@ export function ModelHealth({ api }: { api: Api }) {
       ))}
       <p className="muted small">{d.note}</p>
       <p className="muted small">Reference: {d.reference.label}.</p>
+      {d.us_validation && (
+        <p className="muted small" data-testid="us-validation">
+          <strong>{d.us_validation.label}</strong>
+          {d.us_validation.locked
+            ? `. Locked set full; opened for ${d.us_validation.releases_opened} release${d.us_validation.releases_opened === 1 ? "" : "s"}.`
+            : `. ${d.us_validation.note}`}
+        </p>
+      )}
       {p && (
         <details data-testid="model-health-pipeline">
           <summary>

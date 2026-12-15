@@ -53,7 +53,11 @@ type RegistryModel = {
   watch?: string;
   note?: string;
 };
-type Registry = { as_of: string; models: RegistryModel[] };
+type Registry = {
+  as_of: string;
+  models: RegistryModel[];
+  us_validation?: { label: string; locked: boolean; note: string };
+};
 
 type Ref = { label: string; url: string };
 const LINKS = {
@@ -529,7 +533,17 @@ function Held({ m }: { m: RegistryModel }) {
 function ModelPanel({ p, reg }: { p: Pillar; reg?: Registry }) {
   const ids =
     p.id === "H"
-      ? ["H", "reading_correction", "H-gbm"]
+      ? [
+          "H",
+          "reading_correction",
+          "H-gbm",
+          "H-lgbm",
+          "H-lgbm-reading",
+          "H-bayes",
+          "H-bayes-reading",
+          "reading-by-band",
+          "reading-by-age",
+        ]
       : p.id === "L"
         ? ["L", "L-kalman", "L-knee"]
         : p.id === "P"
@@ -689,6 +703,19 @@ function HealthResults({ reg }: { reg?: Registry }) {
   const h = reg?.models.find((m) => m.id === "H");
   const r = reg?.models.find((m) => m.id === "reading_correction");
   const g = reg?.models.find((m) => m.id === "H-gbm");
+  const turn9 = (ids: string[]) =>
+    ids.flatMap((id) => {
+      const m = reg?.models.find((x) => x.id === id);
+      return m?.held_out
+        ? [
+            [
+              `${m.name.replace("Battery health: ", "").replace(/^./, (c) => c.toUpperCase())} (${m.status === "in_use" ? "passed rule 9" : "lost rule 9"})`,
+              m.held_out,
+              false,
+            ] as [string, Metric, boolean],
+          ]
+        : [];
+    });
   if (!h?.held_out || !r?.held_out) return null;
   const rows: [string, Metric, boolean][] = [
     ...h.baselines.map(
@@ -703,7 +730,14 @@ function HealthResults({ reg }: { reg?: Registry }) {
           ],
         ]
       : []),
+    ...turn9(["H-lgbm", "H-bayes"]),
     ["Linear + learned reading correction", r.held_out, true],
+    ...turn9([
+      "H-lgbm-reading",
+      "H-bayes-reading",
+      "reading-by-band",
+      "reading-by-age",
+    ]),
   ];
   return (
     <section className="tp-section" aria-labelledby="tp-results">
@@ -799,6 +833,14 @@ function HealthResults({ reg }: { reg?: Registry }) {
           and without one for 5–7 year olds.
         </li>
         <li>Small groups are noise: 24 cars prove nothing yet.</li>
+        {reg?.us_validation && (
+          <li data-testid="tp-us-validation">
+            <strong>{reg.us_validation.label}.</strong>{" "}
+            {reg.us_validation.locked
+              ? "The locked US set is full."
+              : "Until 200 US tests arrive, these results are the European development test and are labelled that way."}
+          </li>
+        )}
         <li>
           Not validated on US cars. The label is an Aviloo test, not a teardown,
           so its error is a floor on provable accuracy.

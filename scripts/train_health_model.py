@@ -28,6 +28,7 @@ import csv
 import json
 import math
 import random
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,6 +66,10 @@ def load():
                     "x": [int(r["age_days"]) / 365.25, int(r["odometer_km"]) / 10000, BANDS[r["capacity_band"]]],
                     "y": float(r["independent_soh"]),
                     "bms": float(r["bms_soh"]),
+                    # Registration year, derived as (test date - age); it equals the original
+                    # file's rok_registrace for 2,627 of 2,742 cars (Turn 9). Not a feature of
+                    # the shipped linear model.
+                    "reg_year": (date.fromisoformat(r["test_date"]) - timedelta(days=int(r["age_days"]))).year,
                 }
             )
     return rows

@@ -97,7 +97,7 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
 
 11. **Held-out numbers only.** The UI's "How?" panels and the Sources page quote held-out results, never training accuracy. Until the US locked test exists, they quote the European development test and label it as such ("549 held-out cars from Czechia, Slovakia and Poland").
 12. **Failures are reported.** A model that loses the selection rule is still listed in the results, as gradient boosting is today.
-13. **Tests stay green.** All 267 backend tests and 18 browser tests pass (Turn 8 run, 15 Dec 2026, SQLite; the PostgreSQL-only row-level security test and the OCR journey are skipped):
+13. **Tests stay green.** All 280 backend tests and 18 browser tests pass (Turn 9 run, 15 Dec 2026, SQLite; the PostgreSQL-only row-level security test and the OCR journey are skipped):
 
     ```
     .venv/bin/python -m pytest -q apps/api/tests
@@ -140,6 +140,13 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
 | --- | --- | --- | --- |
 | [Used-EV state-of-health tests, Zenodo](https://doi.org/10.5281/zenodo.22643868) | 2,742 cars, Aviloo test + BMS value; no make or model in our copy | CC BY 4.0 | Training, calibration, development testing |
 | Tekion service capacity tests | Grows with each service visit; VIN gives make, model and chemistry | Dealer data agreement | Locked US test (rules 6 and 7), then training |
+
+**Turn 9 result (15 Dec 2026):** all six challengers lost rule 9, so the linear model and its reading correction stay in use, and nothing changes in the forecast prior, the agent or drift monitoring.
+- Quantile LightGBM, with and without the reading: lower error, but coverage lower by 0.2 to 1.6 points.
+- Hierarchical Bayesian (fleet, powertrain, pack band): under 5% better; ranges wider.
+- Reading correction per pack band or per age group: lower error, but coverage lower at 3 to 5 years.
+- The 0–4 year with-reading gap is not closed. In 5×3 cross-validation the model in use covers 0–3 at 79.9% and 3–4 at 81.0%, so the 71–73% mostly belongs to the 549-car split. On that split the 3–4 group's 95% interval (64.8% to 79.8%) still misses 80%.
+- The locked US test stands at 0 of 200 (`docs/ml/reports/h_challengers.json`, `scripts/ml/locked_test.py`).
 
 **Ship when:**
 - the challenger passes rule 9 against the linear baseline;

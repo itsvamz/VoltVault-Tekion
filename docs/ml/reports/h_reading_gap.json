@@ -1,0 +1,39 @@
+{
+ "by_age_group": [
+  {
+   "from_years": 0,
+   "train_cars": 237,
+   "bms_minus_test_mean": -0.05,
+   "bms_minus_test_sd": 1.51,
+   "bms_at_or_above_100": 50
+  },
+  {
+   "from_years": 3,
+   "train_cars": 362,
+   "bms_minus_test_mean": -0.49,
+   "bms_minus_test_sd": 2.12,
+   "bms_at_or_above_100": 19
+  },
+  {
+   "from_years": 4,
+   "train_cars": 454,
+   "bms_minus_test_mean": -0.61,
+   "bms_minus_test_sd": 2.7,
+   "bms_at_or_above_100": 31
+  },
+  {
+   "from_years": 5,
+   "train_cars": 523,
+   "bms_minus_test_mean": -0.85,
+   "bms_minus_test_sd": 3.49,
+   "bms_at_or_above_100": 73
+  },
+  {
+   "from_years": 7,
+   "train_cars": 69,
+   "bms_minus_test_mean": -0.9,
+   "bms_minus_test_sd": 4.2,
+   "bms_at_or_above_100": 2
+  }
+ ]
+}

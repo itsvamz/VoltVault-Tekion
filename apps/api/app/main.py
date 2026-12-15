@@ -929,7 +929,7 @@ def public_model_registry(response: Response):
     """Read-only model registry for the Technology page: versions, status, training data,
     domain and held-out metrics. No internal IDs, prices, VINs or file paths."""
     response.headers["Cache-Control"] = "public, max-age=300"
-    return registry.public()
+    return dict(registry.public(), us_validation=us_validation())
 
 
 @app.get("/api/public/demo-highlights")
@@ -1094,7 +1094,23 @@ def model_drift(s, dealer):
 def ml_drift(a=Depends(actor), s=Depends(db)):
     """Model H's predictions compared with real confirmed diagnostic tests (manager only)."""
     permit(a, ["manager"])
-    return model_drift(s, a["dealer"])
+    return dict(model_drift(s, a["dealer"]), us_validation=us_validation())
+
+
+def us_validation():
+    """Locked US test progress (TECH_PLAN rules 6 and 7): counts only, no car ids."""
+    from pathlib import Path
+
+    from .ml import service_tests
+
+    path = Path(__file__).parent / "data" / "locked_test.json"
+    state = json.loads(path.read_text()) if path.exists() else {"status": "filling", "car_ids": [], "openings": []}
+    try:
+        live = service_tests.progress()
+    except Exception:  # the clean tables are optional (no platform database configured)
+        live = {"tests": 0, "needed": service_tests.LOCKED_SIZE, "label": f"US validation: 0 of {service_tests.LOCKED_SIZE} tests"}
+    return dict(live, locked=state["status"] == "locked", releases_opened=len(state["openings"]),
+                note="Until it is full, results are quoted on the European development test and labelled as such.")
 
 
 @app.get("/api/sources")
