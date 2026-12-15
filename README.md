@@ -43,7 +43,8 @@ The default value of a health point is a policy (pack kWh × $/kWh). Once a deal
 `adapters/tekion.py`, next to the local DMS adapter, works in two modes:
 
 - **DMS exports (works today).** On the Sources page a manager imports an inventory report (new VINs become vehicles with an open inspection; known VINs get the new mileage and ACV) and a closed-deals report (feeds market calibration). Column names are matched loosely ("Stock #", "Stock Number"). Synthetic samples: `apps/web/public/samples/`.
-- **Tekion APC (after partner approval).** "Send to Tekion" on the appraisal desk builds a versioned `voltvault.battery-appraisal.v1` payload (health range, 3-year forecast, adjustment, value per point, policy version). Without credentials it is kept in an outbox. With `TEKION_APC_BASE_URL`, `TEKION_APC_CLIENT_ID`, `TEKION_APC_CLIENT_SECRET`, `TEKION_APC_DEALER_ID`, `TEKION_APC_TOKEN_PATH` and `TEKION_APC_APPRAISAL_PATH` set, it is also posted to APC. Paths come from Tekion's partner documentation; none are guessed.
+- **Tekion APC (after partner approval).** "Send to Tekion" on the appraisal desk builds a versioned `voltvault.battery-appraisal.v1` payload (health range, 3-year forecast, adjustment, value per point, policy version). Without credentials it is kept in an outbox. With `TEKION_APC_BASE_URL`, `TEKION_APC_CLIENT_ID` and `TEKION_APC_CLIENT_SECRET` set, the outbox worker posts it, retrying with backoff and one idempotency key per appraisal version. The dealer ID and paths are optional overrides from Tekion's partner documentation; none are guessed.
+- **Pilot data platform (Turn 6).** Signed APC webhooks land in a raw events table. A worker maps them into clean tables (EV only, no customer contact data, dealer-isolated), and managers watch it all on the "Tekion sync" page. Until partner access, it runs against a local APC sandbox with synthetic data (`./scripts/platform/run_local.sh`). See `docs/data-platform.md` and `docs/runbook.md`.
 
 ## Models used (all optional; numbers never come from an LLM)
 
@@ -109,7 +110,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Last full run (15 Dec 2026, Turn 5): 191 backend tests passed (one of them checks the original Zenodo file and is skipped until `scripts.ml.prepare_zenodo` has downloaded it); 15 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider). The landing page counts 206 (191 + 15).
+Last full run (15 Dec 2026, Turn 6): 238 backend tests passed on SQLite. One more, the row-level security test, runs only against PostgreSQL and was skipped; the Zenodo file check is also skipped until `scripts.ml.prepare_zenodo` has downloaded it. 17 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider). The landing page counts 255 (238 + 17).
 
 Landing-page product screenshots come from the real app: `node --experimental-strip-types scripts/capture_screenshots.ts [vehicle-id]` starts the e2e server, captures the dashboard and a vehicle appraisal at 1440 px, and prints the pin positions for `PREVIEWS` in `main.tsx`.
 
