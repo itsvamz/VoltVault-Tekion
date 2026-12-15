@@ -220,6 +220,7 @@ def send(state):
     so a repeated send writes nothing new."""
     from .. import main
     from ..adapters import tekion
+    from ..platform import outbox
 
     run, d, vid = state["run_id"], state["dealer"], state["vehicle_id"]
     a = {"dealer": d, "role": state["decision"].get("actor", "manager")}
@@ -228,7 +229,7 @@ def send(state):
         existing = get(s, "decision", decision_id, d)
         if existing:
             out = get(s, "tekion_outbox", outbox_id, d)
-            return {"outcome": "sent", "result": {"decision_id": decision_id, "outbox_id": outbox_id, "delivered": bool(out and out.get("delivered")), "channel": (out or {}).get("channel")}}
+            return {"outcome": "sent", "result": {"decision_id": decision_id, "outbox_id": outbox_id, "delivered": bool(out and out.get("delivered")), "channel": (out or {}).get("channel"), "state": (out or {}).get("state")}}
         v = get(s, "vehicle", vid, d)
         h = main.assessment(s, v, a)
         policy = main.current_policy(s, a)
@@ -262,13 +263,14 @@ def send(state):
         put(s, "decision", decision_id, record, d)
         payload = tekion.appraisal_payload(v, {"recommendation": rec, "assessment": h, "policy": policy}, d, now(), models=versions())
         payload["decision"] = {"accepted": amount, "approved_by": a["role"], "agent_run": run}
-        result = tekion.push(payload)
-        put(s, "tekion_outbox", outbox_id, dict(result, id=outbox_id, vehicle=vid, stock=v["stock"], created_at=payload["created_at"], payload=payload), d)
-        for action in ("AI appraisal approved", "Battery appraisal sent to Tekion" if result["delivered"] else "Battery appraisal queued in Tekion outbox"):
+        outbox.enqueue(s, d, outbox_id, v, payload, version=v["decision_revision"])
+        for action in ("AI appraisal approved", "Battery appraisal queued in Tekion outbox"):
             aid = uuid.uuid4().hex
             put(s, "audit", aid, {"id": aid, "entity": vid, "action": action, "actor": a["role"], "at": now()}, d)
         s.commit()
-    return {"outcome": "sent", "result": {"decision_id": decision_id, "outbox_id": outbox_id, "delivered": result["delivered"], "channel": result["channel"]}}
+    # Delivery happens after the decision is committed, outside the write lock.
+    r = outbox.deliver(d, outbox_id)
+    return {"outcome": "sent", "result": {"decision_id": decision_id, "outbox_id": outbox_id, "delivered": bool(r.get("delivered")), "channel": r.get("channel"), "state": r.get("state")}}
 
 
 def build(saver):

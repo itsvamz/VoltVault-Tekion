@@ -107,7 +107,7 @@ def test_happy_path_pauses_for_approval_then_writes_decision_and_outbox():
     [o] = outbox(vid)
     assert o["channel"] == "outbox" and o["payload"]["decision"]["accepted"] == p["draft_offer"]
     assert o["payload"]["models"]["P"] == "forecast-pricing-v2"
-    assert done["result"] == {"decision_id": d["id"], "outbox_id": o["id"], "delivered": False, "channel": "outbox"}
+    assert done["result"] == {"decision_id": d["id"], "outbox_id": o["id"], "delivered": False, "channel": "outbox", "state": "held"}
 
 
 def test_no_confirmed_reading_ends_in_a_capture_task():

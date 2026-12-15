@@ -17,3 +17,5 @@ psycopg-pool==3.3.4
 langchain-core==1.9.4
 langchain-openai==1.8.10
 langchain-anthropic==1.9.1
+# Dealer time zones for off-peak reconcile (Turn 6); pure data, used when the OS has none.
+tzdata==2026.6

@@ -19,3 +19,4 @@ scripts/native/battery-vision
 Battery-Timeline-PRD.pdf
 data/raw/
 data/ml/
+data/object-store/
