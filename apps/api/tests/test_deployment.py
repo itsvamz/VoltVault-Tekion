@@ -74,7 +74,7 @@ def _fresh_database():
     set, otherwise a new SQLite file. Returns (url, cleanup)."""
     test_url = os.getenv("TEST_DATABASE_URL")
     if test_url:
-        url = make_url(test_url)
+        url = make_url(normalize_database_url(test_url))
         admin = create_engine(url)
         schema = "battery_race_" + uuid.uuid4().hex
         with admin.begin() as c:

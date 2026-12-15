@@ -304,5 +304,8 @@ def test_checkpointer_uses_the_app_database():
 
     url = make_url("postgresql+psycopg://u:secret@db.example/app?sslmode=require&options=-csearch_path%3Dt1")
     assert checkpoint.postgres_conninfo(url) == "postgresql://u:secret@db.example/app?options=-csearch_path%3Dt1&sslmode=require"
-    with checkpoint.saver() as cp:  # SQLite in this suite: the same file as the app tables
-        assert type(cp).__name__ == "SqliteSaver"
+    from apps.api.app.store import engine
+
+    expected = "PostgresSaver" if engine.dialect.name == "postgresql" else "SqliteSaver"
+    with checkpoint.saver() as cp:  # the same database as the app tables
+        assert type(cp).__name__ == expected
