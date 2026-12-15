@@ -399,7 +399,7 @@ const BUILD: [number, string, string, Step, string][] = [
     "Platform",
     "Write-back on, pilot to 5–20 dealers; pen test",
     "planned",
-    "Turn 10; pen test needs the team",
+    "Turn 10: scans, fixes and the pen-test scope are done; the pilot needs task 10 and the pen test an outside tester",
   ],
 ];
 const STEP_LABEL: Record<Step, string> = {
@@ -437,6 +437,17 @@ const PLATFORM: { title: string; items: string[] }[] = [
     title: "Serve",
     items: ["Model service", "LangGraph agent", "VoltVault app", "Outbox"],
   },
+];
+// Turn 10, measured on the development machine (docs/scale.md, docs/security/README.md).
+const SCALE: string[] = [
+  "Queue: Postgres by default; Kafka or Redpanda by one setting. A real Redpanda round trip is tested.",
+  "dbt rebuilds the clean tables from raw events: identical to the Python worker on all 5 tables, 28 dbt tests passing.",
+  "Raw events copy to an Apache Iceberg table on S3-compatible storage; a rerun never duplicates.",
+  "Cron and Airflow run one shared list of 10 jobs.",
+  "MLflow holds every model version; the JSON registry the app serves stays in step.",
+  "ONNX Runtime model service: within 0.01 points of the in-process model on 546 of 549 held-out cars; 3 differ, by up to 0.37 points.",
+  "Appraisal response: p95 192 ms under load, against a 2 s target.",
+  "Security: dependency scans clean after upgrades, no high finding in static analysis, every staff read of VIN-level data logged. The external pen test is not done yet.",
 ];
 const LOOP = [
   "An approved appraisal goes to Tekion.",
@@ -1011,6 +1022,16 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
             measurement, so the platform's first job is to make each battery
             test easy to capture and connect.
           </p>
+          <h3>Scale profile and production checks</h3>
+          <p className="muted small">
+            The pilot stays one database, one API and one worker. Each scale
+            tool is a configuration change, runnable locally:
+          </p>
+          <ul className="tp-list" data-testid="tp-scale">
+            {SCALE.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
         </section>
 
         <section className="tp-section" aria-labelledby="tp-build">

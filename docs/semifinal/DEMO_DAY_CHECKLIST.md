@@ -67,3 +67,9 @@ The Technology page marks every piece **Shipped** (runs in the app today) or **R
 
 **Is the data real?**
 The health model and the error figures come from real used-EV tests (2,742 cars, Czechia, Slovakia and Poland, published on Zenodo). The dealership, its 38 vehicles and VINs are synthetic, so no customer data is exposed. Proof: Sources page, "Demo dealership" card.
+
+**Will it scale beyond one dealer?**
+The pilot is one database, one API and one worker. Each scale tool is a configuration change we have run locally: Kafka or Redpanda for the queue, an Iceberg lakehouse, dbt (it rebuilt the clean tables identically to our Python worker on all 5 tables), Airflow, MLflow and an ONNX model service. Appraisal pages answered in p95 192 ms under load, against a 2 s target. Proof: `docs/scale.md`, `docs/semifinal/PLAN_COMPLETION.md`.
+
+**Is it secure?**
+Dependency scans are clean after this week's upgrades, static analysis found no high-severity issue after one fix, and an authenticated API fuzz found no crash or bypass. Every staff read of VIN-level data is logged, and webhooks are signed. An external pen test has not been done yet, and we say so. Proof: `docs/security/README.md`, `docs/security/pen-test-scope.md`.

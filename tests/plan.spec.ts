@@ -133,4 +133,11 @@ test("the appraisal desk says which pricing applied and why", async ({
     /US validation: \d+ of 200 tests\./,
   );
   await expect(page.getByText(/lost rule 9/).first()).toBeVisible();
+  // Turn 10: the scale profile and production checks, with the pen test still open.
+  const scale = page.getByTestId("tp-scale");
+  await expect(scale).toContainText(
+    "identical to the Python worker on all 5 tables",
+  );
+  await expect(scale).toContainText("p95 192 ms");
+  await expect(scale).toContainText("The external pen test is not done yet.");
 });

@@ -144,7 +144,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Last full run (15 Dec 2026, after Turn 9): 283 backend tests passed on SQLite (the row-level security test also runs on PostgreSQL 16). One more, the row-level security test, runs only against PostgreSQL and was skipped; the Zenodo file check is also skipped until `scripts.ml.prepare_zenodo` has downloaded it. 18 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider). The landing page counts 301 (283 + 18).
+Last full run (15 Dec 2026, after Turn 10): 316 backend tests passed on SQLite, with 3 skipped: the row-level security test (PostgreSQL only) and the ONNX parity and Redpanda tests (scale environment only). On PostgreSQL 16, 317 passed and 2 skipped (ONNX, Redpanda); both passed in the scale environment. 18 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider); the WebKit mobile journey passed. The landing page counts 334 (316 + 18).
 
 Landing-page product screenshots come from the real app: `node --experimental-strip-types scripts/capture_screenshots.ts [vehicle-id]` starts the e2e server, captures the dashboard and a vehicle appraisal at 1440 px, and prints the pin positions for `PREVIEWS` in `main.tsx`.
 
@@ -193,6 +193,24 @@ TEST_DATABASE_URL='postgresql+psycopg://battery:local-demo-only@localhost:5432/b
 ```
 
 The database role needs CREATE SCHEMA permission. Tests never use the working DATABASE_URL implicitly. Verification here used an isolated PostgreSQL 18.6 binary because Docker was unavailable; the supplied PostgreSQL 17 Compose image has not been started here.
+
+## Scale profile, security and operations (Turn 10)
+
+- **Scale profile:** Kafka or Redpanda queue, Apache Iceberg lakehouse, dbt, Airflow,
+  MLflow and an ONNX Runtime model service, each switched on by configuration while the
+  pilot stays the default. `docker-compose.scale.yml` starts it in stages; `docs/scale.md`
+  says when and how to flip each part. dbt rebuilt the clean tables identically to the
+  Python worker on all 5 tables (28 dbt tests).
+- **Security:** `docs/security/README.md` has the scan results (pip-audit, npm audit,
+  bandit, semgrep, schemathesis) and the fixes, including the FastAPI 0.168 / Starlette
+  1.x upgrade. Secrets and rotation: `docs/security/secrets.md`. The external pen test
+  and SOC 2 are not done (`pen-test-scope.md`, `soc2-readiness.md`).
+- **Operations:** JSON logs with request IDs, `/api/metrics` (Prometheus, needs
+  `METRICS_TOKEN`), alert rules in `deploy/monitoring/alerts.yml`, `docs/runbook.md`.
+  `scripts/perf/appraisal_load.py` measured appraisal pages at p95 192 ms against the 2 s
+  target.
+- **Plan status:** `docs/semifinal/PLAN_COMPLETION.md` lists every TECH_PLAN item with
+  status, evidence and the real metric.
 
 ## Handoff
 
