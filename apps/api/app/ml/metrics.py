@@ -105,6 +105,18 @@ def summarize(rows, seed=0, edges=AGE_GROUPS, n=BOOTSTRAP):
     return out
 
 
+def wilson(k, n, z=1.959963984540054):
+    """95% Wilson score interval for k successes in n trials (coverage counts on small
+    samples, where a bootstrap over a handful of cars is too coarse)."""
+    if n == 0:
+        return None
+    p = k / n
+    d = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / d
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return [round(max(0.0, centre - half), 3), round(min(1.0, centre + half), 3)]
+
+
 def _r(ci):
     return [round(ci[0], 3), round(ci[1], 3)] if ci else None
 

@@ -73,6 +73,11 @@
      "rows": 0
     }
    ],
+   "inside": 7,
+   "coverage_wilson": [
+    0.453,
+    0.937
+   ],
    "improvement_vs_in_use": {
     "improvement": -1.053,
     "ci": [
@@ -141,6 +146,11 @@
      "cars": 0,
      "rows": 0
     }
+   ],
+   "inside": 7,
+   "coverage_wilson": [
+    0.453,
+    0.937
    ],
    "improvement_vs_in_use": {
     "improvement": -1.485,
@@ -211,6 +221,11 @@
      "rows": 0
     }
    ],
+   "inside": 4,
+   "coverage_wilson": [
+    0.189,
+    0.733
+   ],
    "name": "Today's Bayesian line (in use)"
   },
   "fleet_slope": {
@@ -272,6 +287,11 @@
      "cars": 0,
      "rows": 0
     }
+   ],
+   "inside": 7,
+   "coverage_wilson": [
+    0.453,
+    0.937
    ],
    "improvement_vs_in_use": {
     "improvement": -0.589,
@@ -341,6 +361,11 @@
      "cars": 0,
      "rows": 0
     }
+   ],
+   "inside": 7,
+   "coverage_wilson": [
+    0.453,
+    0.937
    ],
    "improvement_vs_in_use": {
     "improvement": -2.95,
@@ -851,6 +876,7 @@
    "car_line": 100.0
   }
  ],
+ "watch": "The forecast's ranges may be too narrow on real repeat tests. Re-check when the drift monitor has 200 real diagnostic tests; widening the ranges needs a plan change",
  "notes": [
   "Health is % of the best tested pack of the same model in the dataset (docs/ml/trajectories.md).",
   "9 vehicles: every interval is wide, and one car changes the averages a lot.",

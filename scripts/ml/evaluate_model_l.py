@@ -40,6 +40,11 @@ from scripts.ml import train_model_l as T  # noqa: E402
 REPORT = T.REPORT
 Z80 = 1.2816
 BAYES_OBS_VAR = (ALLOWANCE["Independent test"] / 2) ** 2 + MODEL_NOISE**2
+# Decision 15 Dec 2026: nine cars cannot support a model change (rule 9, small groups).
+WATCH = (
+    "The forecast's ranges may be too narrow on real repeat tests. Re-check when the drift "
+    "monitor has 200 real diagnostic tests; widening the ranges needs a plan change"
+)
 LABEL = "9 RWTH fleet vehicles (Germany, 2014 to 2016), leave one vehicle out, last reading hidden"
 
 
@@ -177,6 +182,9 @@ def evaluate(cars=None, usage=None, n_boot=metrics.BOOTSTRAP):
     primary = {m: as_metric_rows(results, m) for m in METHODS}
     secondary = {m: as_metric_rows(results, m, last_only=False) for m in METHODS}
     summary = {m: metrics.summarize(primary[m], seed=7, n=n_boot) for m in METHODS}
+    for m in METHODS:
+        inside = sum(1 for _, y, lo, _, hi, _ in primary[m] if lo <= y <= hi)
+        summary[m].update(inside=inside, coverage_wilson=metrics.wilson(inside, len(primary[m])))
     one_step = {m: metrics.summarize(secondary[m], seed=11, n=n_boot) for m in METHODS}
     incumbent = "bayes_line"
     for m in METHODS:
@@ -218,6 +226,7 @@ def evaluate(cars=None, usage=None, n_boot=metrics.BOOTSTRAP):
             {"car": car, "y": r["y"], "t": round(r["t"], 2), **{m: round(r["preds"][m][0], 2) for m in METHODS}}
             for car, res in results.items() for r in res["rows"] if r["last"]
         ],
+        "watch": WATCH,
         "notes": [
             "Health is % of the best tested pack of the same model in the dataset (docs/ml/trajectories.md).",
             "9 vehicles: every interval is wide, and one car changes the averages a lot.",

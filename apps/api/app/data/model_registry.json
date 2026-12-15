@@ -649,6 +649,8 @@
    "report": "docs/ml/reports/model_l.json",
    "held_out": {
     "label": "9 fleet vehicles in Germany with dynamometer capacity tests, 2014 to 2016",
+    "sample": "9 cars, 2014 to 2016 European fleet",
+    "rows": 9,
     "kind": "leave one vehicle out, each car's last test hidden (not a locked test)",
     "target_coverage": 0.8,
     "mean_abs_error": 4.375,
@@ -665,6 +667,11 @@
     "mean_width_ci": [
      5.667,
      6.042
+    ],
+    "inside": 4,
+    "coverage_wilson": [
+     0.189,
+     0.733
     ],
     "by_age_group": [
      {
@@ -702,6 +709,7 @@
      }
     ]
    },
+   "watch": "The forecast's ranges may be too narrow on real repeat tests. Re-check when the drift monitor has 200 real diagnostic tests; widening the ranges needs a plan change",
    "cross_validation": null,
    "selection": null,
    "baselines": [
@@ -723,6 +731,11 @@
      "mean_width_ci": [
       16.101,
       18.436
+     ],
+     "inside": 7,
+     "coverage_wilson": [
+      0.453,
+      0.937
      ]
     },
     {
@@ -743,6 +756,11 @@
      "mean_width_ci": [
       16.101,
       18.436
+     ],
+     "inside": 7,
+     "coverage_wilson": [
+      0.453,
+      0.937
      ]
     },
     {
@@ -763,6 +781,11 @@
      "mean_width_ci": [
       13.405,
       14.925
+     ],
+     "inside": 7,
+     "coverage_wilson": [
+      0.453,
+      0.937
      ]
     },
     {
@@ -783,10 +806,15 @@
      "mean_width_ci": [
       19.138,
       25.674
+     ],
+     "inside": 7,
+     "coverage_wilson": [
+      0.453,
+      0.937
      ]
     }
    ],
-   "note": "Its 80% range held only part of the held-out tests: on this data it is too narrow",
+   "note": "4 of 9 held-out tests fell inside its 80% range. Nine cars cannot support a model change",
    "planned": "Model L (Kalman filter) is a challenger; it did not pass rule 9 on the labelled fleet cars"
   },
   {
@@ -824,6 +852,8 @@
    "report": "docs/ml/reports/model_l.json",
    "held_out": {
     "label": "9 fleet vehicles in Germany with dynamometer capacity tests, 2014 to 2016",
+    "sample": "9 cars, 2014 to 2016 European fleet",
+    "rows": 9,
     "kind": "leave one vehicle out, each car's last test hidden (not a locked test)",
     "target_coverage": 0.8,
     "mean_abs_error": 5.428,
@@ -840,6 +870,11 @@
     "mean_width_ci": [
      16.101,
      18.436
+    ],
+    "inside": 7,
+    "coverage_wilson": [
+     0.453,
+     0.937
     ],
     "by_age_group": [
      {
@@ -877,6 +912,7 @@
      }
     ]
    },
+   "watch": "The forecast's ranges may be too narrow on real repeat tests. Re-check when the drift monitor has 200 real diagnostic tests; widening the ranges needs a plan change",
    "cross_validation": null,
    "selection": {
     "incumbent": "bayes_line",
@@ -907,6 +943,11 @@
      "mean_width_ci": [
       16.101,
       18.436
+     ],
+     "inside": 7,
+     "coverage_wilson": [
+      0.453,
+      0.937
      ]
     },
     {
@@ -927,6 +968,11 @@
      "mean_width_ci": [
       5.667,
       6.042
+     ],
+     "inside": 4,
+     "coverage_wilson": [
+      0.189,
+      0.733
      ]
     },
     {
@@ -947,6 +993,11 @@
      "mean_width_ci": [
       13.405,
       14.925
+     ],
+     "inside": 7,
+     "coverage_wilson": [
+      0.453,
+      0.937
      ]
     },
     {
@@ -967,6 +1018,11 @@
      "mean_width_ci": [
       19.138,
       25.674
+     ],
+     "inside": 7,
+     "coverage_wilson": [
+      0.453,
+      0.937
      ]
     }
    ],
