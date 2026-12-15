@@ -69,6 +69,9 @@ const Sources = page("Sources");
 const CircularityPage = React.lazy(() =>
   import("./Circularity").then((m) => ({ default: m.CircularityPage })),
 );
+const TekionSync = React.lazy(() =>
+  import("./TekionSync").then((m) => ({ default: m.TekionSync })),
+);
 const TechPlan = React.lazy(() =>
   import("./TechPlan").then((m) => ({ default: m.TechPlan })),
 );
@@ -185,6 +188,9 @@ function App() {
     { p: "/circularity", t: "Circularity", Icon: Recycle },
     { p: "/settings/sources", t: "Sources", Icon: Settings },
     { p: "/technology", t: "Technology", Icon: Cpu },
+    ...(session.data.role === "manager"
+      ? [{ p: "/tekion-sync", t: "Tekion sync", Icon: Plug }]
+      : []),
   ];
   return (
     <div className="ws">
@@ -247,6 +253,7 @@ function App() {
               />
               <Route path="/reports/:id/preview" element={<Preview />} />
               <Route path="/settings/sources" element={<Sources />} />
+              <Route path="/tekion-sync" element={<TekionSync api={api} />} />
               <Route path="*" element={<Navigate to="/work-queue" replace />} />
             </Routes>
           </React.Suspense>
