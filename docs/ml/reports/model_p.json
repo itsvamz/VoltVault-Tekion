@@ -1,0 +1,23 @@
+{
+ "model": "P",
+ "version": "model-p-v1",
+ "as_of": "2026-12-15",
+ "synthetic": false,
+ "target": "log ACV at trade-in",
+ "gate": {
+  "measured_trade_ins": 0,
+  "min_pooled": 300,
+  "min_per_model": 50,
+  "per_model": {},
+  "models_with_own_effect": [],
+  "pooled_ready": false,
+  "label": "Model P: 0 of 300 measured trade-ins"
+ },
+ "datasets": [
+  "tekion-trade-ins",
+  "tekion-service-tests"
+ ],
+ "status": "not_evaluated",
+ "reason": "Model P: 0 of 300 measured trade-ins; the plan needs 300 before Model P is fitted",
+ "ship": null
+}

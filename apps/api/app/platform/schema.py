@@ -31,7 +31,7 @@ TABLES = {
     "odometer_events": f"id VARCHAR(120) NOT NULL, vin VARCHAR(17) NOT NULL, date VARCHAR(10) NOT NULL, km REAL NOT NULL, {COMMON}, PRIMARY KEY (dealer_id, id)",
     "battery_readings": f"id VARCHAR(160) NOT NULL, vin VARCHAR(17) NOT NULL, date VARCHAR(10), value REAL, unit VARCHAR(10), kind VARCHAR(30) NOT NULL, measurement VARCHAR(30), tool VARCHAR(80), confirmed_by VARCHAR(60), repair_order_id VARCHAR(60), state VARCHAR(30) NOT NULL, extractor VARCHAR(80), {COMMON}, PRIMARY KEY (dealer_id, id)",
     "service_visits": f"ro_id VARCHAR(60) NOT NULL, vin VARCHAR(17) NOT NULL, date VARCHAR(10), op_codes TEXT, battery_result REAL, odometer_km REAL, {COMMON}, PRIMARY KEY (dealer_id, ro_id)",
-    "deals": f"deal_id VARCHAR(80) NOT NULL, vin VARCHAR(17), date VARCHAR(10), deal_type VARCHAR(20), trade_vin VARCHAR(17), trade_acv REAL, trade_allowance REAL, recon_cost REAL, disposal_price REAL, sale_price REAL, year INTEGER, make VARCHAR(60), model VARCHAR(80), odometer_km REAL, battery_health REAL, {COMMON}, PRIMARY KEY (dealer_id, deal_id)",
+    "deals": f"deal_id VARCHAR(80) NOT NULL, vin VARCHAR(17), date VARCHAR(10), deal_type VARCHAR(20), trade_vin VARCHAR(17), trade_acv REAL, trade_allowance REAL, recon_cost REAL, disposal_price REAL, sale_price REAL, year INTEGER, make VARCHAR(60), model VARCHAR(80), odometer_km REAL, battery_health REAL, trade_odometer_km REAL, trade_year INTEGER, trade_make VARCHAR(60), trade_model VARCHAR(80), {COMMON}, PRIMARY KEY (dealer_id, deal_id)",
     "appraisals": f"appraisal_id VARCHAR(100) NOT NULL, vin VARCHAR(17) NOT NULL, model_versions TEXT, inputs TEXT, offer_low REAL, offer_high REAL, accepted REAL, approver VARCHAR(40), outcome TEXT, {COMMON}, PRIMARY KEY (dealer_id, appraisal_id)",
     "data_consent": f"scope VARCHAR(30) NOT NULL, signed_date VARCHAR(10) NOT NULL, revoked_at VARCHAR(40), {COMMON}, PRIMARY KEY (dealer_id, scope)",
     # Platform bookkeeping.
@@ -66,11 +66,29 @@ INDEXES = [
 _rls = {"available": False}
 
 
+# Columns added after a table first shipped; migrate() adds them to existing databases.
+ADDED = {
+    "deals": {"trade_odometer_km": "REAL", "trade_year": "INTEGER", "trade_make": "VARCHAR(60)", "trade_model": "VARCHAR(80)"},  # Turn 8
+}
+
+
+def _add_columns(c):
+    from sqlalchemy import inspect
+
+    insp = inspect(c)
+    for table, cols in ADDED.items():
+        have = {col["name"] for col in insp.get_columns(table)}
+        for name, kind in cols.items():
+            if name not in have:
+                c.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {kind}"))
+
+
 def migrate():
     with engine.begin() as c:
         serialize_write(c, "60s")
         for name, columns in {**TABLES, **SHARED}.items():
             c.execute(text(f"CREATE TABLE IF NOT EXISTS {name} ({columns})"))
+        _add_columns(c)
         for ddl in INDEXES:
             c.execute(text(ddl))
         if c.dialect.name == "postgresql":

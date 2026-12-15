@@ -1851,6 +1851,14 @@ export function Detail() {
                     assumptions. Warranty does not add a premium.
                   </p>
                 )}
+                {v.recommendation.pricing?.price_model && (
+                  <p className="muted small" data-testid="price-model">
+                    {v.recommendation.pricing.price_model.applied === "model_p"
+                      ? "Priced with Model P"
+                      : "Priced with the pricing rule"}
+                    : {v.recommendation.pricing.price_model.reason}.
+                  </p>
+                )}
                 <p>Base already includes battery: {v.included}.</p>
                 {!v.recommendation.pricing &&
                   v.life?.status === "projected" &&

@@ -1,0 +1,17 @@
+{
+ "version": "model-p-v1",
+ "as_of": "2026-12-15",
+ "gate": {
+  "measured_trade_ins": 0,
+  "min_pooled": 300,
+  "min_per_model": 50,
+  "per_model": {},
+  "models_with_own_effect": [],
+  "pooled_ready": false,
+  "label": "Model P: 0 of 300 measured trade-ins"
+ },
+ "target": "log ACV at trade-in",
+ "synthetic": false,
+ "status": "insufficient_data",
+ "reason": "it needs more measured trade-ins"
+}

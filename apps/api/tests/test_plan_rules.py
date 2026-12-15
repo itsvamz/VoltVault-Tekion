@@ -40,12 +40,13 @@ def test_pricing_uses_a_90_percent_range_and_displays_stay_at_80():
 
 
 def test_per_model_replacement_cost_overrides_the_policy_value():
-    policy = dict(POLICY, pack_cost_overrides={"chevrolet bolt ev": 150, "Nissan Leaf": 130})
+    policy = dict(POLICY, pack_cost_overrides={"chevrolet bolt ev": 150, "Nissan Leaf": 130},
+                  pack_cost_sources={"chevrolet bolt ev": "Dealer service quote, Nov 2026"})
     assert pack_cost(vehicle(), policy) == (150.0, True)
     assert pack_cost(vehicle(model="Bolt EUV"), policy) == (108.0, False)
     v = vehicle()
     p = battery_pricing(v, fitted(v), policy, TODAY)
-    assert "dealer override" in p["per_point_basis"]
+    assert "dealer override" in p["per_point_basis"] and "source: Dealer service quote, Nov 2026" in p["per_point_basis"]
     base = battery_pricing(v, fitted(v), POLICY, TODAY)
     assert p["per_point"] > base["per_point"]
 
@@ -57,8 +58,13 @@ def test_policy_endpoint_saves_and_validates_overrides():
     body = {k: policy[k] for k in ("reference_health", "dollars_per_point", "pack_cost_per_kwh", "cap", "reserve")}
     bad = c.post("/api/settings/appraisal-policy", json=dict(body, previous_version=policy["version"], pack_cost_overrides={"X": 150}))
     assert bad.status_code == 422
-    ok = c.post("/api/settings/appraisal-policy", json=dict(body, previous_version=policy["version"], pack_cost_overrides={"Nissan Leaf": 140}))
+    # Turn 8: every override says where its cost comes from.
+    unsourced = c.post("/api/settings/appraisal-policy", json=dict(body, previous_version=policy["version"], pack_cost_overrides={"Nissan Leaf": 140}))
+    assert unsourced.status_code == 422 and "comes from" in unsourced.text
+    ok = c.post("/api/settings/appraisal-policy", json=dict(body, previous_version=policy["version"], pack_cost_overrides={"Nissan Leaf": 140},
+                                                            pack_cost_sources={"Nissan Leaf": "Dealer service quote"}))
     assert ok.status_code == 200 and ok.json()["pack_cost_overrides"] == {"Nissan Leaf": 140}
+    assert ok.json()["pack_cost_sources"] == {"Nissan Leaf": "Dealer service quote"}
 
 
 def test_outside_the_training_domain_uses_the_fleet_prior_and_says_so():

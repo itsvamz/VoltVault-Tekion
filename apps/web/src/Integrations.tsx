@@ -189,6 +189,24 @@ type Status = {
     at: string;
   } | null;
   calibration: Calibration;
+  model_p?: {
+    progress: {
+      label: string;
+      measured_trade_ins: number;
+      min_pooled: number;
+      min_per_model: number;
+      trade_ins: number;
+      synthetic_trade_ins: number;
+      models_with_own_effect: string[];
+    };
+    applied: { applied: "model_p" | "rule"; reason: string };
+    last_report: {
+      as_of: string;
+      status: string;
+      reason: string | null;
+      version: string;
+    } | null;
+  };
   outbox: {
     id: string;
     vehicle: string;
@@ -379,6 +397,28 @@ export function TekionConnector({ api }: { api: Api }) {
                 ? `Appraisals use the policy rate (pack replacement cost per kWh). Import at least ${c.min_sales} closed EV deals with a measured battery health to price health from your own sales.`
                 : `${c?.reason}. Appraisals keep the policy rate.`}
             </p>
+          )}
+
+          {d.model_p && (
+            <section data-testid="model-p-card">
+              <h3>Model P: trade-in value</h3>
+              <p className="muted small" data-testid="model-p-progress">
+                {d.model_p.progress.label}
+                {d.model_p.progress.synthetic_trade_ins
+                  ? ` (${d.model_p.progress.synthetic_trade_ins} synthetic sandbox trade-ins are not counted)`
+                  : ""}
+              </p>
+              <p className="muted small">
+                {d.model_p.applied.applied === "model_p"
+                  ? "Appraisals price battery health with Model P."
+                  : `Appraisals use the pricing rule until Model P has ${d.model_p.progress.min_pooled} measured trade-ins (${d.model_p.progress.min_per_model} per model for a model's own effect) and passes its ship rules.`}
+              </p>
+              <p className="muted small" data-testid="model-p-report">
+                {d.model_p.last_report
+                  ? `Last run ${d.model_p.last_report.as_of}: ${d.model_p.last_report.reason ?? d.model_p.last_report.status}.`
+                  : "No training run yet."}
+              </p>
+            </section>
           )}
 
           <h3>Appraisals sent</h3>

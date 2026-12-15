@@ -20,8 +20,15 @@
       "acv": 3950,
       "allowance": 4700,
       "fuelType": "ELECTRIC",
+      "make": "Chevrolet",
+      "model": "Bolt EV",
+      "odometer": {
+       "unit": "MI",
+       "value": 98358
+      },
       "reconCost": 600,
-      "vin": "SBX1EV00000000001"
+      "vin": "SBX1EV00000000001",
+      "year": 2019
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -71,8 +78,15 @@
       "acv": 4700,
       "allowance": 5200,
       "fuelType": "ELECTRIC",
+      "make": "Ford",
+      "model": "Mustang Mach-E",
+      "odometer": {
+       "unit": "MI",
+       "value": 91142
+      },
       "reconCost": 600,
-      "vin": "SBX1EV00000000004"
+      "vin": "SBX1EV00000000004",
+      "year": 2019
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -122,8 +136,15 @@
       "acv": 8100,
       "allowance": 8350,
       "fuelType": "ELECTRIC",
+      "make": "Nissan",
+      "model": "Leaf",
+      "odometer": {
+       "unit": "MI",
+       "value": 83765
+      },
       "reconCost": 900,
-      "vin": "SBX1EV00000000007"
+      "vin": "SBX1EV00000000007",
+      "year": 2019
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -173,8 +194,15 @@
       "acv": 13750,
       "allowance": 14000,
       "fuelType": "ELECTRIC",
+      "make": "Kia",
+      "model": "EV6",
+      "odometer": {
+       "unit": "MI",
+       "value": 55332
+      },
       "reconCost": 300,
-      "vin": "SBX1EV00000000010"
+      "vin": "SBX1EV00000000010",
+      "year": 2020
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -224,8 +252,15 @@
       "acv": 9550,
       "allowance": 9800,
       "fuelType": "ELECTRIC",
+      "make": "Hyundai",
+      "model": "Ioniq 5",
+      "odometer": {
+       "unit": "MI",
+       "value": 73069
+      },
       "reconCost": 300,
-      "vin": "SBX1EV00000000013"
+      "vin": "SBX1EV00000000013",
+      "year": 2020
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -2293,8 +2328,15 @@
        "acv": 9550,
        "allowance": 9800,
        "fuelType": "ELECTRIC",
+       "make": "Hyundai",
+       "model": "Ioniq 5",
+       "odometer": {
+        "unit": "MI",
+        "value": 73069
+       },
        "reconCost": 300,
-       "vin": "SBX1EV00000000013"
+       "vin": "SBX1EV00000000013",
+       "year": 2020
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -2329,8 +2371,15 @@
        "acv": 8100,
        "allowance": 8350,
        "fuelType": "ELECTRIC",
+       "make": "Nissan",
+       "model": "Leaf",
+       "odometer": {
+        "unit": "MI",
+        "value": 83765
+       },
        "reconCost": 900,
-       "vin": "SBX1EV00000000007"
+       "vin": "SBX1EV00000000007",
+       "year": 2019
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -2442,8 +2491,15 @@
        "acv": 3950,
        "allowance": 4700,
        "fuelType": "ELECTRIC",
+       "make": "Chevrolet",
+       "model": "Bolt EV",
+       "odometer": {
+        "unit": "MI",
+        "value": 98358
+       },
        "reconCost": 600,
-       "vin": "SBX1EV00000000001"
+       "vin": "SBX1EV00000000001",
+       "year": 2019
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -2605,8 +2661,15 @@
        "acv": 4700,
        "allowance": 5200,
        "fuelType": "ELECTRIC",
+       "make": "Ford",
+       "model": "Mustang Mach-E",
+       "odometer": {
+        "unit": "MI",
+        "value": 91142
+       },
        "reconCost": 600,
-       "vin": "SBX1EV00000000004"
+       "vin": "SBX1EV00000000004",
+       "year": 2019
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -2670,8 +2733,15 @@
        "acv": 13750,
        "allowance": 14000,
        "fuelType": "ELECTRIC",
+       "make": "Kia",
+       "model": "EV6",
+       "odometer": {
+        "unit": "MI",
+        "value": 55332
+       },
        "reconCost": 300,
-       "vin": "SBX1EV00000000010"
+       "vin": "SBX1EV00000000010",
+       "year": 2020
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -5598,8 +5668,15 @@
       "acv": 20450,
       "allowance": 21450,
       "fuelType": "ELECTRIC",
+      "make": "Chevrolet",
+      "model": "Bolt EV",
+      "odometer": {
+       "unit": "MI",
+       "value": 54013
+      },
       "reconCost": 600,
-      "vin": "SBX2EV00000000001"
+      "vin": "SBX2EV00000000001",
+      "year": 2022
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -5649,8 +5726,15 @@
       "acv": 6250,
       "allowance": 6500,
       "fuelType": "ELECTRIC",
+      "make": "Ford",
+      "model": "Mustang Mach-E",
+      "odometer": {
+       "unit": "MI",
+       "value": 101094
+      },
       "reconCost": 300,
-      "vin": "SBX2EV00000000004"
+      "vin": "SBX2EV00000000004",
+      "year": 2019
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -5700,8 +5784,15 @@
       "acv": 8950,
       "allowance": 9950,
       "fuelType": "ELECTRIC",
+      "make": "Nissan",
+      "model": "Leaf",
+      "odometer": {
+       "unit": "MI",
+       "value": 79518
+      },
       "reconCost": 600,
-      "vin": "SBX2EV00000000007"
+      "vin": "SBX2EV00000000007",
+      "year": 2020
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -5751,8 +5842,15 @@
       "acv": 9250,
       "allowance": 10250,
       "fuelType": "ELECTRIC",
+      "make": "Kia",
+      "model": "EV6",
+      "odometer": {
+       "unit": "MI",
+       "value": 57353
+      },
       "reconCost": 600,
-      "vin": "SBX2EV00000000010"
+      "vin": "SBX2EV00000000010",
+      "year": 2020
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -5802,8 +5900,15 @@
       "acv": 17800,
       "allowance": 18800,
       "fuelType": "ELECTRIC",
+      "make": "Hyundai",
+      "model": "Ioniq 5",
+      "odometer": {
+       "unit": "MI",
+       "value": 38051
+      },
       "reconCost": 600,
-      "vin": "SBX2EV00000000013"
+      "vin": "SBX2EV00000000013",
+      "year": 2022
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -7952,8 +8057,15 @@
        "acv": 9250,
        "allowance": 10250,
        "fuelType": "ELECTRIC",
+       "make": "Kia",
+       "model": "EV6",
+       "odometer": {
+        "unit": "MI",
+        "value": 57353
+       },
        "reconCost": 600,
-       "vin": "SBX2EV00000000010"
+       "vin": "SBX2EV00000000010",
+       "year": 2020
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -7988,8 +8100,15 @@
        "acv": 17800,
        "allowance": 18800,
        "fuelType": "ELECTRIC",
+       "make": "Hyundai",
+       "model": "Ioniq 5",
+       "odometer": {
+        "unit": "MI",
+        "value": 38051
+       },
        "reconCost": 600,
-       "vin": "SBX2EV00000000013"
+       "vin": "SBX2EV00000000013",
+       "year": 2022
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -8024,8 +8143,15 @@
        "acv": 20450,
        "allowance": 21450,
        "fuelType": "ELECTRIC",
+       "make": "Chevrolet",
+       "model": "Bolt EV",
+       "odometer": {
+        "unit": "MI",
+        "value": 54013
+       },
        "reconCost": 600,
-       "vin": "SBX2EV00000000001"
+       "vin": "SBX2EV00000000001",
+       "year": 2022
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -8060,8 +8186,15 @@
        "acv": 6250,
        "allowance": 6500,
        "fuelType": "ELECTRIC",
+       "make": "Ford",
+       "model": "Mustang Mach-E",
+       "odometer": {
+        "unit": "MI",
+        "value": 101094
+       },
        "reconCost": 300,
-       "vin": "SBX2EV00000000004"
+       "vin": "SBX2EV00000000004",
+       "year": 2019
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -8221,8 +8354,15 @@
        "acv": 8950,
        "allowance": 9950,
        "fuelType": "ELECTRIC",
+       "make": "Nissan",
+       "model": "Leaf",
+       "odometer": {
+        "unit": "MI",
+        "value": 79518
+       },
        "reconCost": 600,
-       "vin": "SBX2EV00000000007"
+       "vin": "SBX2EV00000000007",
+       "year": 2020
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -11296,8 +11436,15 @@
       "acv": 10100,
       "allowance": 11100,
       "fuelType": "ELECTRIC",
+      "make": "Chevrolet",
+      "model": "Bolt EV",
+      "odometer": {
+       "unit": "MI",
+       "value": 64456
+      },
       "reconCost": 600,
-      "vin": "SBX3EV00000000001"
+      "vin": "SBX3EV00000000001",
+      "year": 2020
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -11347,8 +11494,15 @@
       "acv": 9150,
       "allowance": 10150,
       "fuelType": "ELECTRIC",
+      "make": "Ford",
+      "model": "Mustang Mach-E",
+      "odometer": {
+       "unit": "MI",
+       "value": 79019
+      },
       "reconCost": 300,
-      "vin": "SBX3EV00000000004"
+      "vin": "SBX3EV00000000004",
+      "year": 2020
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -11376,8 +11530,15 @@
       "acv": 7350,
       "allowance": 7850,
       "fuelType": "ELECTRIC",
+      "make": "Nissan",
+      "model": "Leaf",
+      "odometer": {
+       "unit": "MI",
+       "value": 89012
+      },
       "reconCost": 900,
-      "vin": "SBX3EV00000000007"
+      "vin": "SBX3EV00000000007",
+      "year": 2020
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -11427,8 +11588,15 @@
       "acv": 5700,
       "allowance": 6450,
       "fuelType": "ELECTRIC",
+      "make": "Kia",
+      "model": "EV6",
+      "odometer": {
+       "unit": "MI",
+       "value": 79888
+      },
       "reconCost": 900,
-      "vin": "SBX3EV00000000010"
+      "vin": "SBX3EV00000000010",
+      "year": 2019
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -11478,8 +11646,15 @@
       "acv": 8850,
       "allowance": 9600,
       "fuelType": "ELECTRIC",
+      "make": "Hyundai",
+      "model": "Ioniq 5",
+      "odometer": {
+       "unit": "MI",
+       "value": 70352
+      },
       "reconCost": 900,
-      "vin": "SBX3EV00000000013"
+      "vin": "SBX3EV00000000013",
+      "year": 2020
      },
      "vehicle": {
       "fuelType": "ELECTRIC",
@@ -13449,8 +13624,15 @@
        "acv": 10100,
        "allowance": 11100,
        "fuelType": "ELECTRIC",
+       "make": "Chevrolet",
+       "model": "Bolt EV",
+       "odometer": {
+        "unit": "MI",
+        "value": 64456
+       },
        "reconCost": 600,
-       "vin": "SBX3EV00000000001"
+       "vin": "SBX3EV00000000001",
+       "year": 2020
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -13570,8 +13752,15 @@
        "acv": 9150,
        "allowance": 10150,
        "fuelType": "ELECTRIC",
+       "make": "Ford",
+       "model": "Mustang Mach-E",
+       "odometer": {
+        "unit": "MI",
+        "value": 79019
+       },
        "reconCost": 300,
-       "vin": "SBX3EV00000000004"
+       "vin": "SBX3EV00000000004",
+       "year": 2020
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -13606,8 +13795,15 @@
        "acv": 7350,
        "allowance": 7850,
        "fuelType": "ELECTRIC",
+       "make": "Nissan",
+       "model": "Leaf",
+       "odometer": {
+        "unit": "MI",
+        "value": 89012
+       },
        "reconCost": 900,
-       "vin": "SBX3EV00000000007"
+       "vin": "SBX3EV00000000007",
+       "year": 2020
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -13708,8 +13904,15 @@
        "acv": 8850,
        "allowance": 9600,
        "fuelType": "ELECTRIC",
+       "make": "Hyundai",
+       "model": "Ioniq 5",
+       "odometer": {
+        "unit": "MI",
+        "value": 70352
+       },
        "reconCost": 900,
-       "vin": "SBX3EV00000000013"
+       "vin": "SBX3EV00000000013",
+       "year": 2020
       },
       "vehicle": {
        "fuelType": "ELECTRIC",
@@ -13744,8 +13947,15 @@
        "acv": 5700,
        "allowance": 6450,
        "fuelType": "ELECTRIC",
+       "make": "Kia",
+       "model": "EV6",
+       "odometer": {
+        "unit": "MI",
+        "value": 79888
+       },
        "reconCost": 900,
-       "vin": "SBX3EV00000000010"
+       "vin": "SBX3EV00000000010",
+       "year": 2019
       },
       "vehicle": {
        "fuelType": "ELECTRIC",

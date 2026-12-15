@@ -25,8 +25,9 @@ Write at most 90 words of plain text, no markdown, no lists, no em dashes.
 Use only the facts in TOOL OUTPUTS. Copy every number exactly as it appears there. Do not
 compute, round, convert or add any number of your own (no sums, differences, percentages or unit conversions).
 Say which figures are ranges. If the car is outside the model's training range, say the fleet prior is used.
-Say that remaining life comes from the forecast because Model L is not shipped yet, and the price from
-the dealer pricing rule because Model P is not shipped yet. The manager approves the offer; do not say it is final."""
+Say that remaining life comes from the forecast because Model L is not shipped yet. Say the price comes from
+Model P if the price output's "applied" is "model_p", otherwise from the dealer pricing rule because Model P
+is not shipped yet. The manager approves the offer; do not say it is final."""
 
 
 def chat_model():
@@ -169,7 +170,10 @@ def template(facts):
             f"Starting value {_money(p['starting_value'])}; battery adjustment {_range(adj, _money)} "
             f"({p['range_level']}% range); suggested offer {_range(p['interval'], _money)}."
         )
-        parts.append("The price comes from the dealer pricing rule because Model P is not shipped yet.")
+        if p.get("applied") == "model_p":
+            parts.append("The price comes from Model P, learned from measured trade-ins.")
+        else:
+            parts.append("The price comes from the dealer pricing rule because Model P is not shipped yet.")
     if offer.get("amount") is not None:
         who = "the manager's edit" if offer.get("source") == "manager edit" else "the midpoint of the suggested range"
         parts.append(f"Draft offer {_money(offer['amount'])}, {who}. A manager approves it before it goes to Tekion.")

@@ -177,7 +177,7 @@ def model_l(dealer: str, vehicle_id: str) -> dict:
     return {
         "model": "L",
         "version": registry.versions().get("L"),
-        "fallback": "Bayesian forecast (Model L ships in Turn 7)",
+        "fallback": "Bayesian forecast (Model L is a challenger: it did not pass the selection rule)",
         "status": life["status"],
         "reason": life["reason"],
         "annual_loss_pp": life.get("annual_loss_pp"),
@@ -198,8 +198,9 @@ def model_l(dealer: str, vehicle_id: str) -> dict:
 
 @tool
 def model_p(dealer: str, vehicle_id: str) -> dict:
-    """Suggested offer. Model P is not shipped yet (Turn 8), so this uses the forecast pricing rule
-    in use today: the pack's forecast health against a typical car, priced by pack size."""
+    """Suggested offer: the pack's forecast health against a typical car, with one health
+    point priced by Model P when it is in use, otherwise by the dealer pricing rule.
+    `applied` and `price_model_reason` say which and why."""
     m = _api()
     a = _actor(dealer)
     with Session(engine) as s:
@@ -212,7 +213,8 @@ def model_p(dealer: str, vehicle_id: str) -> dict:
     return {
         "model": "P",
         "version": registry.versions().get("P"),
-        "fallback": "Forecast pricing rule (Model P ships in Turn 8)",
+        "applied": (pricing.get("price_model") or {}).get("applied", "rule"),
+        "price_model_reason": (pricing.get("price_model") or {}).get("reason"),
         "range_level": 90,
         "starting_value": v["base"],
         "battery_included": v["included"],

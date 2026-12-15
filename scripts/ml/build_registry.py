@@ -82,6 +82,8 @@ def main():
     l_params = json.loads((ROOT / "apps/api/app/data/model_l.json").read_text())
     life_report = json.loads((REPORTS / "model_l.json").read_text())
     knee = json.loads((REPORTS / "knee_research.json").read_text())
+    p_report = json.loads((REPORTS / "model_p.json").read_text())
+    p_params = json.loads((ROOT / "apps/api/app/data/model_p.json").read_text())
     zenodo = {"datasets": ["zenodo-22643868"], "cars": h["split"]["train"] + h["split"]["calibration"] + h["split"]["test"]}
     not_evaluated = {"baselines": None, "report": None, "held_out": None, "cross_validation": None, "selection": None, "note": "Not yet evaluated"}
     models = [
@@ -139,7 +141,16 @@ def main():
             "training": {"datasets": [], "note": "No training data: a dealer policy rule. BNEF pack price as the default cost per kWh (a lower bound)."},
             "domain": {"note": "Any car with a known pack size; otherwise a flat dealer rate"},
             **not_evaluated,
-            "planned": "Hedonic trade-in value model (Turn 8) on Tekion trade-ins joined to measured health",
+            "planned": "Model P (hedonic trade-in value) replaces the rule once it passes its ship rules",
+        },
+        {
+            "id": "P-hedonic", "name": "Trade-in value: hedonic Model P", "role": "Value of one health point for this car and a 90% offer range, from measured trade-ins",
+            "version": p_report["version"], "status": "in_use" if p_params.get("status") == "in_use" else "challenger",
+            "method": "Log trade-in value (ACV) on age, mileage, model, region, month and health; statsmodels; propensity weighting for which cars get measured; errors-in-variables correction for estimated health; LightGBM challenger",
+            "training": {"datasets": [], "note": p_report["gate"]["label"] + " (consented Tekion trade-ins joined to readings; synthetic sandbox deals never count)"},
+            "domain": {"note": "Not trained"} if p_params.get("status") != "in_use" else {"models": sorted(p_report["gate"]["per_model"])},
+            **dict(not_evaluated, note=p_report["reason"].replace("; the plan needs", ". The plan needs")),
+            "planned": "Train and test once 300 measured trade-ins arrive; hold out the latest 3 months",
         },
         {
             "id": "agent", "name": "Appraisal agent", "role": "Runs H, L and P, drafts the explanation and waits for a manager's approval before anything goes to Tekion",

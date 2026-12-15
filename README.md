@@ -36,7 +36,17 @@ Data: Zuvala, Bucsuhazy, Kadula & Dedek (2026), *State of Health of used EVs in 
 
 ## Market-calibrated pricing
 
-The default value of a health point is a policy (pack kWh × $/kWh). Once a dealer imports at least 30 closed EV deals with a recorded battery health, `calibration.py` fits sale price on age, mileage, model and battery health by least squares and reads off the value of one health point with an 80% range. Appraisals switch to that market rate only when the range excludes zero; otherwise the policy rate stays and the Sources page says why. A manager can return to the policy rate at any time. Endpoints: `GET /api/pricing/calibration`, `POST /api/integrations/tekion/deals`, `POST /api/pricing/calibration/clear`.
+The default value of a health point is a policy (pack kWh × $/kWh). Once a dealer imports at least 300 closed EV deals with a recorded battery health (50 per model for a model's own offset), `calibration.py` fits sale price on age, mileage, model and battery health by least squares and reads off the value of one health point with an 80% range. Appraisals switch to that market rate only when the range excludes zero; otherwise the policy rate stays and the Sources page says why. A manager can return to the policy rate at any time. Endpoints: `GET /api/pricing/calibration`, `POST /api/integrations/tekion/deals`, `POST /api/pricing/calibration/clear`.
+
+Each per-model replacement cost the dealer enters stores its source, such as a dealer service quote, and the appraisal shows it.
+
+**Model P (hedonic trade-in value, Turn 8).** The target is what the dealer paid: log ACV at trade-in, from Tekion deals joined to the VoltVault reading at trade-in time (Model H's estimate, with its range, when there is no reading). It fits age, mileage, model, region, month and health with statsmodels:
+- propensity weighting, because measured cars are not typical;
+- an errors-in-variables correction for estimated health;
+- a LightGBM challenger;
+- a 90% offer range from conformal residuals.
+
+`./scripts/ml/run_model_p.sh` runs export, evaluation (latest 3 months held out), training and the registry in one command. **Today: Model P: 0 of 300 measured trade-ins**, so it is not fitted and the pricing rule stays in use. The appraisal desk, the AI appraisal and the Tekion card say which one applied and why. Synthetic sandbox deals exercise the pipeline in tests but never count.
 
 ## Tekion connection
 
@@ -121,7 +131,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Last full run (15 Dec 2026, Turn 7): 248 backend tests passed on SQLite (249 on PostgreSQL 16, where the row-level security test also runs). One more, the row-level security test, runs only against PostgreSQL and was skipped; the Zenodo file check is also skipped until `scripts.ml.prepare_zenodo` has downloaded it. 17 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider). The landing page counts 265 (248 + 17).
+Last full run (15 Dec 2026, Turn 8): 267 backend tests passed on SQLite (the row-level security test also runs on PostgreSQL 16). One more, the row-level security test, runs only against PostgreSQL and was skipped; the Zenodo file check is also skipped until `scripts.ml.prepare_zenodo` has downloaded it. 18 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider). The landing page counts 285 (267 + 18).
 
 Landing-page product screenshots come from the real app: `node --experimental-strip-types scripts/capture_screenshots.ts [vehicle-id]` starts the e2e server, captures the dashboard and a vehicle appraisal at 1440 px, and prints the pin positions for `PREVIEWS` in `main.tsx`.
 
