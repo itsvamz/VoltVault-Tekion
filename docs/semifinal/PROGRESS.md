@@ -479,7 +479,7 @@ Turns 6 to 10.
 
 ### Repair-order extraction report (`docs/ml/reports/ro_extraction.json`)
 
-500 synthetic templated notes, rule parser (no LLM key here). **Synthetic, not real-world performance.**
+500 templated notes, rule parser (no LLM key here). **Synthetic notes, upper bound, not real-world performance.**
 
 | Field | Precision | Recall |
 | --- | --- | --- |
@@ -571,3 +571,12 @@ PostgreSQL **16.2** from the `pgserver` wheel, run from a scratch folder outside
 - **Reset:** the admin reset returned 38 vehicles and 6 reports.
 - **Smoke check:** `scripts/smoke_deploy.py http://127.0.0.1:5173 --write --reset` gave **13 passed, 0 failed**. That covers health, the three sign-ins, 38 vehicles, the circularity plan, the seeded public report and PDF, capturing and confirming a reading (EV-2401, 91.4%, present on 10 of 10 reads), a photo upload (46,199 bytes on 10 of 10 reads), creating and publishing a report, and the admin reset.
 - **AI appraisal:** one AI appraisal on EV-2508 (sf-08) through the Postgres checkpointer. It paused at `awaiting_approval` with a draft offer of $16,624. After approval it was `sent`, and the outbox state was `held` because APC is not configured. The run left 10 rows in LangGraph's `checkpoints` table. The demo was reset afterwards.
+
+### Extraction scores labelled (CLAUDE.md rule 10)
+
+The repair-order extraction scores appeared in three places: the report JSON, this file and the evaluation script's output. They were not on the Tekion sync page, the Technology page, the registry or the README.
+- Every citation now uses one label, defined once as `ro_eval.LABEL`: "Synthetic notes, upper bound, not real-world performance". It is on the report, the script output and the nightly result.
+- The registry's agent entry (where task 11 was still "planned"), the Technology page's build-order note and `docs/data-platform.md` now use the same words.
+- The registry text names no file path, because the public registry must not expose internal paths (an existing test caught this).
+- New test `test_every_place_the_scores_appear_carries_the_synthetic_label` checks the report, the registry, and any of the Technology page, Tekion sync page, README, data-platform doc and TECH_PLAN that cites the scores.
+- SQLite suite: 239 passed, 1 skipped.

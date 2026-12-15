@@ -364,7 +364,7 @@ const BUILD: [number, string, string, Step, string][] = [
     "Platform",
     "Repair-order battery extraction (LangChain)",
     "planned",
-    "Built in Turn 6; scored on 500 synthetic notes only; real labelled repair orders still needed",
+    "Built in Turn 6. Scores are on synthetic notes, upper bound, not real-world performance; real labelled repair orders still needed",
   ],
   [
     12,

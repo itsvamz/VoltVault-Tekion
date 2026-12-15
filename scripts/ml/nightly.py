@@ -67,7 +67,8 @@ def run_ro_extraction():
 
     report = ro_eval.evaluate()
     ro_eval.REPORT.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
-    return {f: {k: s[k] for k in ("precision", "recall")} for f, s in report["per_field"].items()}
+    fields = {f: {k: s[k] for k in ("precision", "recall")} for f, s in report["per_field"].items()}
+    return {"label": ro_eval.LABEL, "per_field": fields}
 
 
 def main(argv=None):

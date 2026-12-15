@@ -96,7 +96,7 @@ def main():
             "training": {"datasets": [], "note": "Not a model: it computes no numbers. Every number comes from H, L or P."},
             "domain": {"note": "Any vehicle; the models it calls apply their own domain guards"},
             **dict(not_evaluated, note="Not a model, so there is nothing to evaluate. Graph paths and the number-match check are tested in apps/api/tests/test_agent.py"),
-            "planned": "LangChain repair-order extraction (build order task 11)",
+            "planned": "Repair-order extraction (build order task 11) is built (Turn 6). Its extraction scores are on synthetic notes, upper bound, not real-world performance; 500 hand-labelled real repair orders are still needed",
         },
     ]
     OUT.write_text(json.dumps({"as_of": date.today().isoformat(), "models": models}, indent=1) + "\n")
