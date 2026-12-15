@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 NOTES = ROOT / "data" / "sandbox" / "ro_notes_labelled.jsonl"
 REPORT = ROOT / "docs" / "ml" / "reports" / "ro_extraction.json"
 FIELDS = ("value", "unit", "tool", "date", "measurement_type")
+# CLAUDE.md rule 10: every place these scores appear carries this label.
+LABEL = "Synthetic notes, upper bound, not real-world performance"
 
 
 def _same(field, got, want):
@@ -62,7 +64,7 @@ def evaluate(notes=None, llm=None):
         "dataset": "data/sandbox/ro_notes_labelled.jsonl",
         "notes": len(notes),
         "synthetic": True,
-        "label": "Synthetic templated notes. Not real-world performance.",
+        "label": LABEL,
         "extractor": max(extractors, key=extractors.get),
         "extractors": extractors,
         "per_field": per_field,
@@ -77,6 +79,7 @@ def main(argv=None):
     report = evaluate()
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    print(f"Repair-order extraction ({LABEL}):")
     for f, s in report["per_field"].items():
         print(f"{f:17} precision {s['precision']}  recall {s['recall']}")
     print("charge level accepted as health:", report["charge_level_accepted_as_health"])

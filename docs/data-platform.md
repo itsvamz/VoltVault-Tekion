@@ -65,6 +65,6 @@ than a request should run, and `boto3` for the S3 copy stays out of the function
 ## Not done, on purpose
 
 - No real Tekion endpoint, field name or rate limit is used. They come from the partner documentation (build-order task 7).
-- The extraction scores come from 500 **synthetic** notes and are not real-world performance. The plan's 500 hand-labelled real repair orders are still needed.
+- The extraction scores (`docs/ml/reports/ro_extraction.json`) are on **synthetic notes, upper bound, not real-world performance**. The plan's 500 hand-labelled real repair orders are still needed.
 - Shadow comparisons on sandbox data are synthetic and say so. Shadow mode at a real dealer is build-order task 10.
 - Row-level security has a test, but it runs only against PostgreSQL (`TEST_DATABASE_URL`). See PROGRESS.md for whether it has run.

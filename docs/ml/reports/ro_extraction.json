@@ -8,7 +8,7 @@
  },
  "health_candidates": 251,
  "health_labelled": 263,
- "label": "Synthetic templated notes. Not real-world performance.",
+ "label": "Synthetic notes, upper bound, not real-world performance",
  "notes": 500,
  "per_field": {
   "date": {

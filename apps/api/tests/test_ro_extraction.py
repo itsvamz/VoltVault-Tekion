@@ -128,10 +128,30 @@ def test_evaluation_counts_precision_and_recall_per_field():
     r = ro_eval.evaluate(notes)
     assert r["per_field"]["value"] == {"precision": 1.0, "recall": 0.667, "extracted": 2, "labelled": 3, "correct": 2}
     assert r["per_field"]["tool"]["recall"] == 1.0 and r["charge_level_accepted_as_health"] == 0
-    assert r["synthetic"] is True and r["label"] == "Synthetic templated notes. Not real-world performance."
+    assert r["synthetic"] is True and r["label"] == ro_eval.LABEL
 
 
 def test_committed_report_matches_a_fresh_run():
     committed = json.loads(ro_eval.REPORT.read_text())
     assert committed == json.loads(json.dumps(ro_eval.evaluate()))
     assert committed["notes"] == 500 and committed["synthetic"] is True
+
+
+def test_every_place_the_scores_appear_carries_the_synthetic_label():
+    """CLAUDE.md rule 10: extraction scores come from synthetic notes. Every surface that
+    cites them says so, in the same words."""
+    from pathlib import Path
+
+    root = ro_eval.ROOT
+    phrase = "synthetic notes, upper bound, not real-world performance"
+    assert ro_eval.LABEL.lower() == phrase
+    assert json.loads(ro_eval.REPORT.read_text())["label"] == ro_eval.LABEL
+    registry = json.loads((root / "apps/api/app/data/model_registry.json").read_text())
+    agent = next(m for m in registry["models"] if m["id"] == "agent")
+    assert phrase in agent["planned"]
+    surfaces = ["apps/web/src/TechPlan.tsx", "apps/web/src/TekionSync.tsx", "README.md", "docs/data-platform.md", "docs/TECH_PLAN.md"]
+    for name in surfaces:
+        text = Path(root / name).read_text()
+        cites = "ro_extraction" in text or "synthetic notes" in text.lower()
+        if cites:
+            assert phrase in " ".join(text.lower().split()), name
