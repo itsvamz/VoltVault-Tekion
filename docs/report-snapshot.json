@@ -84,7 +84,7 @@
     "dealer": "Northline Motors · Demo data",
     "as_of": "2026-11-16",
     "expires_on": "2027-02-14",
-    "generated_at": "2026-12-14T18:16:29.898739+00:00",
+    "generated_at": "2026-12-15T01:19:24.026968+00:00",
     "evidence_basis": {
       "state": "history",
       "intake_readings": 0,
@@ -93,7 +93,7 @@
     "limitations": "Illustrative estimate from available capacity readings. Not independent certification or a guarantee of future performance. Current pack only.",
     "version": 1,
     "status": "published",
-    "integrity": "b62d43bcc7de6dacd54924259b17f7ffeab70219c0f5c3e0627ec238585035bc"
+    "integrity": "22a93f8b75c48f901e8054c865d79f32bac1cbed82a941049388160af3a48f77"
   },
-  "url": "http://127.0.0.1:5175/r/Uy_zaYMDVwkP6RsmGaVwtIEsdO_vPlv8X-Bdw266YaE"
+  "url": "http://127.0.0.1:5175/r/Wjq--jjV3EoHr0hNBd-Yfb7r2ZLZo3b9QFOjKSAxsIU"
 }

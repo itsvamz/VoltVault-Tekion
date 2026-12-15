@@ -36,9 +36,17 @@ Go to **Settings**, then **Environment Variables**. Unless noted, set each one f
 | `AI_VISION_MODEL` | optional | A current model that accepts images. |
 | `AI_CHAT_MODEL` | optional | Defaults to `AI_VISION_MODEL`. |
 | `AI_TIMEOUT_SECONDS` | `25` | Optional; 25 is already the default on Vercel (functions stop at 60 s). |
+| `ANTHROPIC_API_KEY` | optional | AI appraisal explanations via Anthropic. Takes priority over `AI_BASE_URL` for the agent. Paste straight into Vercel. |
+| `AGENT_ANTHROPIC_MODEL` | optional | Defaults to `claude-haiku-5-5`. |
+| `LANGSMITH_TRACING` | optional | `true` with `LANGSMITH_API_KEY` sends agent traces to LangSmith. Leave unset for the demo: traces would leave the app. |
+| `LANGSMITH_API_KEY` | optional | Only with `LANGSMITH_TRACING=true`. |
 
-Without the AI variables the app still runs end to end, with in-browser OCR and the help
-guide.
+Without the AI variables the app still runs end to end, with in-browser OCR, the help
+guide and template explanations in the AI appraisal.
+
+The AI appraisal keeps its paused runs in the app database (LangGraph checkpoint tables,
+created on first use, plus `agent_runs` and `agent_steps`). With Neon this needs no setup.
+The agent packages add about 118 MiB to the Python function's installed size (82 MiB before, 200 MiB after, measured with pip on 15 Dec 2026; no numpy).
 
 ## 3. Redeploy and seed
 
