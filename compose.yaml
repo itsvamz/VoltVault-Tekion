@@ -14,5 +14,34 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  # Turn 6 optional extras (not run in Turn 6: no Docker on the build machine).
+  # docker compose --profile platform up   -> Postgres, the APC sandbox and the worker.
+  # The API and web app run on the host with ./scripts/start.sh or run_local.sh.
+  sandbox:
+    profiles: ["platform"]
+    image: python:3.12-slim
+    working_dir: /app
+    volumes: [".:/app"]
+    command: sh -c "pip install -q -r api/requirements.txt && uvicorn apps.apc_sandbox.main:app --host 0.0.0.0 --port 8100"
+    environment:
+      SANDBOX_WEBHOOK_SECRET: local-sandbox-webhook-secret
+      SANDBOX_WEBHOOK_URL: http://host.docker.internal:8000/api/integrations/apc/webhooks/{dealer}
+    ports:
+      - "127.0.0.1:8100:8100"
+  worker:
+    profiles: ["platform"]
+    image: python:3.12-slim
+    working_dir: /app
+    volumes: [".:/app"]
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "pip install -q -r api/requirements.txt && python -m scripts.platform.worker"
+    environment:
+      DATABASE_URL: postgresql://battery:local-demo-only@db/battery_timeline
+      APC_WEBHOOK_SECRET: local-sandbox-webhook-secret
+      TEKION_APC_BASE_URL: http://sandbox:8100
+      TEKION_APC_CLIENT_ID: voltvault-sandbox
+      TEKION_APC_CLIENT_SECRET: sandbox-secret
 volumes:
   battery_pg:

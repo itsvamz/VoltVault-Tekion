@@ -444,6 +444,111 @@ Turns 6 to 10.
 - **Run it at the end of every turn** and record the size here.
 - First run (15 Dec 2026): **128.0 MB** (packages 127.5 MB + app files 0.5 MB), within budget. Largest: zstandard 22.8, sqlalchemy 12.2, psycopg_binary.libs 10.4, openai 9.7, anthropic 9.3 MB. Turn 5's 200 MiB figure was a macOS venv's whole site-packages, pip included, so the two numbers are not comparable.
 
+### PostgreSQL run
+
+**Not run: no PostgreSQL here.** The brief says a local Postgres 16 runs on this Mac with `voltvault_test`. On 15 Dec 2026 nothing was listening on port 5432 (connection refused on `::1` and `127.0.0.1`). There was no `postgres` process, no Unix socket in `/tmp`, no `psql` or `pg_ctl` on the PATH, and no Homebrew. Installing a bundled Postgres into a scratch venv (`pgserver`) was blocked by the session's permission check, so it was not used. Neither run has happened: the full pytest suite with `TEST_DATABASE_URL`, including `test_a_paused_run_resumes_after_a_restart` on the Postgres checkpointer, and the app on `DATABASE_URL=postgresql://localhost/voltvault` with the reset and `scripts/smoke_deploy.py --write --reset`. Turn 6 adds Postgres-only code (SKIP LOCKED claiming, row-level security and its role) that has also not run against a real server. See "Needs the team" under Turn 6.
+
 ### Real LLM appraisal on EV-2508
 
 **Skipped: no key.** There is no `.env` file in the repo and `ANTHROPIC_API_KEY` is not set in the shell. The real-model run on EV-2508 and the number-match check against a real draft have not happened. The matcher and prompt are unchanged. To run it later, put the key in `.env`, start the app with `./scripts/start.sh`, reset the demo, and start an AI appraisal on EV-2508 from the appraisal desk. The step trace shows whether the draft was accepted or replaced by the template, and why.
+
+## Turn 6: Tekion data platform with an APC sandbox (15 Dec 2026, branch `semifinal`, not pushed)
+
+### What changed
+
+- **APC sandbox** (`apps/apc_sandbox/main.py`, 6.1): client-credentials token; paged inventory, repair-order and deal lists with modified-since cursors and 429 + `Retry-After`; an appraisal write-back that dedupes on `Idempotency-Key`; HMAC-signed webhook delivery with retries, configurable duplicates and reordering; a per-dealer switch that also sends `app.disabled`. Data comes from `scripts/sandbox/generate.py`: 3 dealers, 20 vehicles each (14 EV, 6 non-EV), repair orders with free-text battery notes and some tool reports, EV trade-ins and their later retail or wholesale sales, and 81 to 82 webhook events per dealer including later updates. Every record is `synthetic: true`. `--check` keeps the committed files fresh.
+- **Pilot platform** (`apps/api/app/platform/`, 6.2):
+  - `apc.py` is the only module with Tekion-specific names. The CSV column aliases moved there too.
+  - The receiver verifies the signature (401 and a log line on failure, 5-minute replay window), drops non-EV records and customer fields, stores one raw event per event id, and acks in under a second (tested).
+  - The worker claims with `FOR UPDATE SKIP LOCKED` on PostgreSQL and `BEGIN IMMEDIATE` on SQLite. It maps, applies rows only when newer, lists unmappable records per dealer with the reason, releases dead claims after 10 minutes, and projects into the app. It runs as `python -m scripts.platform.worker`, drains up to 25 events or 5 s after each webhook, and has a manager "Process now" endpoint.
+  - Seven clean tables follow the data contracts. Every row carries `dealer_id`, `source`, `received_at`, `raw_event_id`, `modified_at` and `synthetic`.
+  - **CSV imports moved onto this path.** One raw event per row with source `csv_export`; the existing Tekion import tests pass unchanged.
+  - Customer fields are removed before the raw write, and the clean mappers copy allow-listed fields only.
+  - Consent scopes filter `governance.training_rows()`.
+  - PostgreSQL row-level security: `dealer_isolation` policies on `app.dealer`, set with `SET LOCAL`, under a non-owner role `voltvault_dealer`.
+  - Backfill and reconcile: cursor pulls that honour `Retry-After`, 02:00 to 05:00 in the dealer's time zone.
+  - The outbox delivers after commit with backoff from 30 s doubling to a 1 h cap, 10 attempts, and one idempotency key per appraisal version. The desk's "Send to Tekion" and the agent's send step both use it.
+  - Kill switch: local, or from the sandbox.
+  - Deletion: rows go, retraining marks are set, and a counts-only receipt is kept.
+  - A nightly raw copy goes to `OBJECT_STORE_URL`.
+- **Repair-order extraction** (`platform/ro_extract.py`, 6.3): LangChain `with_structured_output` with the configured LLM (the agent's settings), the rule parser otherwise, and a fallback on LLM failure. Charge level is rejected as health. Candidates become capture drafts that a person confirms on the Tekion sync page, or are marked `matched_tool_report` when a tool report on the same repair order agrees.
+- **Tekion sync page** (manager, 6.4 and 6.5): event delay, unmapped list, outbox with "Waiting to sync" / "Stopped retrying" and Retry, last successful sync, model versions, alerts (in-app, plus email when `ALERT_EMAIL` and `SMTP_HOST` are set), rollout mode, the on/off switch, candidates to confirm, consent, and the shadow comparison with a JSON export. The desk and the AI appraisal panel show the outbox state. `docs/runbook.md` covers every failure in the plan's reliability table and every alert.
+- **Rollout modes:** sandbox, shadow (computes and compares, posts nothing, outbox state `shadow`), write_back and pilot.
+- **Running it together:** `./scripts/platform/run_local.sh` starts the sandbox, API, worker and web app with no Docker. `compose.yaml` gains `sandbox` and `worker` services under the `platform` profile; they were not run because there is no Docker here.
+- Docs: `docs/data-platform.md` (with the Vercel scheduling choice) and `docs/runbook.md`. New env variables are in `.env.example` and DEPLOY.md.
+
+### Repair-order extraction report (`docs/ml/reports/ro_extraction.json`)
+
+500 synthetic templated notes, rule parser (no LLM key here). **Synthetic, not real-world performance.**
+
+| Field | Precision | Recall |
+| --- | --- | --- |
+| value | 1.0 | 0.971 |
+| unit | 1.0 | 0.971 |
+| tool | 1.0 | 1.0 |
+| date | 1.0 | 1.0 |
+| measurement type | 1.0 | 0.971 |
+
+Charge levels accepted as health: 0. The misses come from one template ("State-of-health test with MDI 2: 74.7 pct"). The parser was not tuned to it, because tuning to the evaluation set would inflate the score. The rule parser and the templates were written together, so these scores are an upper bound. TECH_PLAN's 500 hand-labelled **real** repair orders are still needed. `nightly.py` re-runs this report.
+
+### Local run of the whole stack (15 Dec 2026, scratch SQLite database)
+
+`run_local.sh` started the sandbox, API and worker. Over real HTTP:
+- **Deliveries:** 93 webhook deliveries (with duplicates and reordering), all answered 200. 70 raw events were stored, because the 12 non-EV records were dropped at the receiver. 67 were applied and 3 older updates ended `stale`; 0 were unmapped.
+- **Clean tables:** 14 vehicles, 42 service visits, 53 battery readings, 10 deals. 13 note candidates waited for confirmation.
+- **Signature check:** a request with a bad signature got 401 and raised the `signatures` alert.
+- **AI appraisal:** an AI appraisal on `tk-sbx1ev00000000001` was approved. The outbox posted it to the sandbox in one attempt with key `voltvault:demo:agent-…:v1`, and the sandbox recorded one appraisal.
+- **Reconcile:** `scripts.platform.worker reconcile` made 3 requests and pulled 66 records. All of them were already applied, so none changed anything.
+
+### Verification run (15 Dec 2026)
+
+| Check | Result |
+| --- | --- |
+| `.venv/bin/python -m pytest apps/api/tests -q` (SQLite) | **238 passed, 1 skipped** (the row-level security test, PostgreSQL only). New: `test_platform.py` 26 (+1 skipped), `test_ro_extraction.py` 13, `test_apc_sandbox.py` 5, `test_function_size.py` 3 |
+| PostgreSQL (`TEST_DATABASE_URL`) | **Not run**: no PostgreSQL server here (see "Before Turn 6") |
+| `ruff check apps/api apps/apc_sandbox scripts` | pass |
+| `npm run typecheck` / `build` / `format:check` | pass / pass / pass |
+| `npm run test:e2e` (Chromium) | **17 passed, 1 skipped** (photo OCR journey, as before). New `tests/tekion-sync.spec.ts`: connect, process now, shadow mode, axe scan; the technician has no Tekion sync link |
+| `scripts/check_function_size.py` | **128.7 MB** of 400 MB (packages 128.0 + app files 0.7). `tzdata` was added to `api/requirements.txt`; the sandbox, generator data and `boto3` are not in the function |
+
+`facts.ts` now holds 238 + 17 = 255. TECH_PLAN rule 13 and the README say the same.
+
+### Decisions
+
+- **Plan sections implemented:**
+  - "Tekion data platform": Layers and tools, Data contracts, Battery results inside repair orders, Multi-dealer rules.
+  - "For Tekion's engineers": Dealer control, Load on Tekion, Reliability, Security (signatures), Rollout, Observability.
+  - Alert thresholds come from the plan's targets: event delay over 5 min. The outbox alerts at 5 min (the plan's write-back target is 1 min), or above 10 waiting. These are new thresholds, not model changes.
+  - No model, health threshold or pricing rule changed.
+- **Customer fields are removed before the raw write, not only in the clean layer.** This is safer: the raw table and its nightly copy hold no contact data either.
+- **Non-EV records are dropped at the receiver** (the plan) **and again in the worker** (the turn). A record without a fuel type goes to the error list. CSV inventory exports have no fuel type, so they are taken as EV reports, as before.
+- **Sandbox dealer ids equal app dealer ids** (`demo`, `lakeside`, `harbor`), so the sandbox's `demo` feeds the demo dealer. A mapping from Tekion dealer ids belongs in `apc.py` once real ids exist.
+- **APC posting now needs only the base URL, client ID and secret.** The dealer ID and paths default to the app dealer and the sandbox contract paths. `test_apc_stays_off_without_partner_configuration` still holds.
+- **A dealer not connected to the platform** keeps the old behaviour: post when APC is configured. The kill switch and modes apply to connected dealers.
+- **One webhook secret** (`APC_WEBHOOK_SECRET`) for all dealers until Tekion says how it signs.
+- **The status page shows the signed-in manager's own dealer only.** A cross-dealer support view is the CLI (`scripts.platform.worker status`), so no manager sees another dealer's data.
+- **Repair orders often arrive before the car is in inventory.** When the app vehicle is created, its clean history (tool reports, candidates) is projected then.
+- **Projected vehicles keep "battery included: unknown".** The manager answers it (the existing valuation step) before an offer, as for CSV imports.
+- **Pulled records use their own event ids** (`pull:<resource>:<id>:<modified>`), so a reconcile stores them again. The modified-time rule makes them `stale`. That is wasted rows, not wrong data; noted for the scale step.
+- **No Vercel Cron**; see `docs/data-platform.md` "Scheduling on Vercel".
+- **`tzdata` added to the function** so dealer time zones work without OS zone files (0.5 MB). `boto3` is in `apps/api/requirements-platform.txt`, worker only.
+- **Test change:** `test_agent.py` expects the send result's new `state` field (`held`).
+- **Demo reset** deletes the demo dealer's platform rows. Projected sandbox cars stay in the demo fleet until a full reset, so try the sandbox on a scratch database.
+
+### Needs the team
+
+1. **Start PostgreSQL**, then run the Turn 5 gap item:
+   - `TEST_DATABASE_URL=postgresql://localhost/voltvault_test .venv/bin/python -m pytest apps/api/tests -q`. This now also runs the row-level security test, SKIP LOCKED claiming and the `voltvault_dealer` role setup.
+   - `createdb voltvault`, then start the app on `DATABASE_URL=postgresql://localhost/voltvault`, reset, and run `scripts/smoke_deploy.py --write --reset`.
+   - Or allow Claude to run a bundled Postgres in a scratch folder.
+2. **Real LLM check:** add `ANTHROPIC_API_KEY` to `.env` and run one AI appraisal on EV-2508 (see "Before Turn 6"). With the key set, `python -m scripts.platform.ro_eval` also scores the LLM extractor on the 500 notes.
+3. **Neon role:** on the deployed database, check that the app user can `CREATE ROLE`. If not, the policies exist but do not bind the owner; the log says "Row-level security role voltvault_dealer not available".
+4. **Push and preview** when ready (`git push -u origin semifinal`). Set `APC_WEBHOOK_SECRET` only if you want the receiver live on the preview.
+5. **Rehearse** the Tekion sync page on a scratch database with `./scripts/platform/run_local.sh`.
+
+### What's left
+
+- Real Tekion mapping, sandbox access and shadow mode at a dealer (build-order tasks 7, 9 and 10).
+- 500 hand-labelled real repair orders for task 11.
+- The PostgreSQL runs above.
+- Turns 7 to 10.

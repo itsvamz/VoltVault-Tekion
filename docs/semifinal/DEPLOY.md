@@ -40,6 +40,12 @@ Go to **Settings**, then **Environment Variables**. Unless noted, set each one f
 | `AGENT_ANTHROPIC_MODEL` | optional | Defaults to `claude-haiku-5-5`. |
 | `LANGSMITH_TRACING` | optional | `true` with `LANGSMITH_API_KEY` sends agent traces to LangSmith. Leave unset for the demo: traces would leave the app. |
 | `LANGSMITH_API_KEY` | optional | Only with `LANGSMITH_TRACING=true`. |
+| `APC_WEBHOOK_SECRET` | optional | Turn 6. HMAC key for `POST /api/integrations/apc/webhooks/{dealer}`. Unset: the receiver answers 503. Must equal the sender's key (the sandbox's `SANDBOX_WEBHOOK_SECRET`). `openssl rand -hex 32`. |
+| `TEKION_APC_BASE_URL`, `TEKION_APC_CLIENT_ID`, `TEKION_APC_CLIENT_SECRET` | optional | Turn 6: these three now turn on APC write-back and reconcile. Point the base URL at the APC sandbox to try it. |
+| `TEKION_APC_DEALER_ID`, `TEKION_APC_TOKEN_PATH`, `TEKION_APC_APPRAISAL_PATH` | optional | Now optional. Unset: the app's dealer and the sandbox contract paths in `apps/api/app/platform/apc.py`. Set from Tekion's partner documentation. |
+| `TEKION_APC_SANDBOX` | optional | `true` labels a non-localhost base URL as the synthetic sandbox in the UI. |
+| `ALERT_EMAIL`, `SMTP_HOST` | optional | Both set: each new Tekion sync alert is emailed once. Also `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS` (`true`). |
+| `OBJECT_STORE_URL` | optional | Worker only. Nightly raw-event copy: a folder (default `data/object-store`) or `s3://bucket/prefix` with `OBJECT_STORE_ENDPOINT` and the usual `AWS_*` keys (needs `apps/api/requirements-platform.txt`). |
 
 Without the AI variables the app still runs end to end, with in-browser OCR, the help
 guide and template explanations in the AI appraisal.
@@ -105,6 +111,15 @@ codes keep working. Reports published during a rehearsal stop working after a re
 
 It shows no secrets. `persistent: false` means the database variables did not reach this
 deployment: check step 1, then redeploy.
+
+## Tekion data platform (Turn 6, optional)
+
+The webhook receiver, the "Tekion sync" page and the outbox run inside the function. The
+worker loop (`python -m scripts.platform.worker`: scheduled reconcile, outbox retries and the
+nightly raw copy) runs on a machine with the repo, pointed at the same database. There is
+no Vercel Cron job: each webhook drains a bounded batch after its acknowledgement, and
+"Process now" on the Tekion sync page does the rest by hand. See `docs/data-platform.md`.
+Function size after Turn 6: run `scripts/check_function_size.py` (figures in PROGRESS.md).
 
 ## Nightly model checks (optional)
 

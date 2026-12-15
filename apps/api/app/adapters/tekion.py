@@ -8,9 +8,10 @@ guesses an endpoint. It works in two modes:
   reports exported out of the DMS. Column names are matched loosely ("Stock #",
   "Stock Number", "stock" all work). Appraisals are written to an outbox as a
   versioned JSON payload ready to attach to the deal.
-* apc (after partner approval): set the TEKION_APC_* environment variables with the
-  base URL, OAuth client credentials, dealer ID and the token and appraisal paths
-  from the partner documentation. Appraisals are then POSTed to APC as well.
+* apc: set TEKION_APC_BASE_URL and the OAuth client credentials. Approved appraisals
+  are then POSTed by the outbox worker (platform/outbox.py). Until Tekion's partner
+  documentation arrives, the paths are those of our local APC sandbox
+  (apps/apc_sandbox), kept with every other Tekion name in platform/apc.py.
 """
 
 import os
