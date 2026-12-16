@@ -29,13 +29,28 @@ The settings are in `.env.ml` (never committed): `ML_DATABASE_URL`, `ML_STORE_UR
 
 ### Left in step 2
 
-- Tekion rows, read through `governance.training_rows`.
 - RWTH repeat tests. They need `Electric_Vehicle_and_Battery_Data.zip`, which is not on Vamika's laptop.
 - Training scripts read dataset versions instead of files; then the CSV leaves the repository.
 - MLflow runs and `ml.model_version`.
 
+## 17 Dec 2026: step 2, Tekion rows
+
+- **Loader:** `python -m scripts.ml.pipeline tekion` reads consented dealers through `governance.training_rows` and fills `health_test` and `price_example`. It runs only on a private machine, with `DATABASE_URL` and `CAR_KEY_SECRET`. It refuses to run on GitHub. It changes nothing in the app database.
+- **Not run on real data:** there is none. A synthetic sandbox dealer went through the real path (pull, worker, clean tables, loader): 5 trade-ins passed the row checks. Its battery readings are all BMS values, so none became a label. Synthetic rows are dropped before the training database.
+- **Privacy:** no VIN, dealer id or deal id leaves the app, only keyed hashes.
+- **Withdrawn consent:** each row lists every dealer whose records it was made from. When one withdraws, the row is deleted and each dataset version that used it is marked withdrawn. If the app database or the key looks wrong (every row would go), the loader stops and changes nothing.
+- **Current version:** `ml.dataset_current` names the version in use for each dataset. The newest version is not always the right one.
+- **Bug fixed: petrol cars in the price data.** A deal is stored when either car in it is electric, so a petrol car traded in for an EV became a price example with an estimated battery health. Now a trade-in counts only if the dealer's records show it as an electric car. No real rows were affected.
+- **Tests:** 358 backend tests passed, 5 skipped. Two of the skipped tests need a database and passed on a throwaway Neon database. The browser tests were not rerun on the laptop; GitHub runs them.
+
+### Decisions
+
+- **Currency:** USD for dealers in a US time zone. Any other dealer's trade-ins are rejected, because the platform stores no currency.
+- **Electric trade-ins that never reach the dealer's inventory, service or odometer records are left out.** Storing the trade-in's fuel type would bring them back (see below).
+
 ### For Sneha
 
-- You do not need any keys for step 7, or for this.
-- Step 8 needs the Tekion part above. It is not here yet.
+- **The part of step 2 that step 8 needs is here.** When staff readings reach `battery_readings` with a real method and pooled consent, the loader picks them up with no change on this side.
+- You do not need any keys for step 7 or step 8.
+- **Request for your files:** store the trade-in's fuel type on `deals` (`apc.map_deal`, `dbt/models/clean/deals.sql`), and later a dealer's country and currency.
 - At the next edit of your files: `.env.example` and `DEPLOY.md` need the five `ML_` names above, and `docs/security/README.md` should say `scripts/ml/sources/zenodo.py` instead of `prepare_zenodo.py`.

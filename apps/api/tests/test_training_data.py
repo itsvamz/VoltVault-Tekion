@@ -126,7 +126,7 @@ def test_rows_versions_and_withdrawal_on_postgres(monkeypatch):
     from sqlalchemy import text
 
     monkeypatch.setenv("ML_DATABASE_URL", os.environ["ML_TEST_DATABASE_URL"])
-    monkeypatch.setitem(datasets.SPECS, "probe", {"table": "health_test", "split": "train", "where": {"source": "probe"}})
+    monkeypatch.setitem(datasets.SPECS, "probe", {"table": "health_test", "split": "train", "needs": datasets.CAR, "where": {"source": "probe"}})
     db.migrate()
 
     def rows(health):

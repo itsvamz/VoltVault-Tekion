@@ -237,7 +237,7 @@ The browser tests rewrite screenshots and sample files in `docs/`. Commit your o
 | Needed for | What |
 |---|---|
 | Step 7, and starting 11 and 12 | Nothing. No keys |
-| Step 8 | Step 2 finished in `semifinal`. Its first part is there since 17 Dec 2026: see `PROGRESS_MODELS.md`. No keys |
+| Step 8 | The Tekion loader from step 2. In `semifinal` since 17 Dec 2026: see `PROGRESS_MODELS.md`. No keys |
 | Step 9 | Access to a Neon test branch, and a private B2 bucket for the app with its own key |
 | Step 11 | The list of training jobs |
 | Step 12 | A yes before anything touches the live site |

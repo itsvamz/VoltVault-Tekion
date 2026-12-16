@@ -10,3 +10,4 @@ sources:
       - name: source
       - name: dataset_member
       - name: dataset_version
+      - name: dataset_current

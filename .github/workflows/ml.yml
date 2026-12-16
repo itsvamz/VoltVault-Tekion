@@ -4,9 +4,9 @@ name: Training data
 on:
   push:
     branches: [semifinal]
-    paths: ["scripts/ml/**", "scripts/train_health_model.py", "ml_migrations/**", "dbt_ml/**", "alembic_ml.ini", "requirements-ml.txt", "apps/api/tests/test_training_data.py", ".github/workflows/ml.yml"]
+    paths: ["scripts/ml/**", "scripts/train_health_model.py", "ml_migrations/**", "dbt_ml/**", "alembic_ml.ini", "requirements-ml.txt", "apps/api/app/ml/**", "apps/api/app/platform/governance.py", "apps/api/tests/test_training_*.py", ".github/workflows/ml.yml"]
   pull_request:
-    paths: ["scripts/ml/**", "scripts/train_health_model.py", "ml_migrations/**", "dbt_ml/**", "alembic_ml.ini", "requirements-ml.txt", "apps/api/tests/test_training_data.py", ".github/workflows/ml.yml"]
+    paths: ["scripts/ml/**", "scripts/train_health_model.py", "ml_migrations/**", "dbt_ml/**", "alembic_ml.ini", "requirements-ml.txt", "apps/api/app/ml/**", "apps/api/app/platform/governance.py", "apps/api/tests/test_training_*.py", ".github/workflows/ml.yml"]
 permissions:
   contents: read
 jobs:
@@ -39,4 +39,4 @@ jobs:
         run: python -m scripts.ml.pipeline all | tee again.txt && grep -q " 0 added" again.txt && test "$(grep -c unchanged again.txt)" = 2
       - name: Same dataset versions as the team's database
         run: python -m scripts.ml.pipeline status | tee status.txt && grep -q health-bev-6c39779101dc status.txt && grep -q health-phev-a99078d0ef90 status.txt
-      - run: python -m pytest apps/api/tests/test_training_data.py -q -rs
+      - run: python -m pytest apps/api/tests/test_training_data.py apps/api/tests/test_training_tekion.py -q -rs
