@@ -28,9 +28,8 @@ Write at most 90 words of plain text, no markdown, no lists, no em dashes.
 Use only the facts in TOOL OUTPUTS. Copy every number exactly as it appears there. Do not
 compute, round, convert or add any number of your own (no sums, differences, percentages or unit conversions).
 Say which figures are ranges. If the car is outside the model's training range, say the fleet prior is used.
-Say that remaining life comes from the forecast because Model L is not shipped yet. Say the price comes from
-Model P if the price output's "applied" is "model_p", otherwise from the dealer pricing rule because Model P
-is not shipped yet. The manager approves the offer; do not say it is final."""
+Say that remaining life comes from the Bayesian forecast. Say the price comes from Model P if the price
+output's "applied" is "model_p", otherwise from the dealer pricing rule. The manager approves the offer; do not say it is final."""
 
 
 def chat_model():
@@ -147,7 +146,7 @@ def strip_reasoning(text):
 
 _FIELD_NAMES = re.compile(r"\bmodel_p\b|\bmodel_l\b|\"applied\"|\binside_training_range\b|\bprice_model\b", re.I)
 _SAYS_MODEL_P_PRICED = re.compile(r"(?:price|offer)[^.]*\b(?:comes|come|is|are)\s+(?:from|by)\s+model p\b|\bmodel p\b[^.]*\b(?:sets|set|priced|prices)\b", re.I)
-_SAYS_RULE_PRICED = re.compile(r"(?:dealer )?pricing rule because model p is not shipped", re.I)
+_SAYS_RULE_PRICED = re.compile(r"\b(?:comes?|is|are)\s+from the (?:dealer )?pricing rule\b", re.I)
 _SAYS_FLEET_PRIOR = re.compile(r"\bfleet prior\b[^.]*\b(?:is|was|are)\s+used\b|\buses? the fleet prior\b", re.I)
 
 
@@ -210,7 +209,7 @@ def template(facts):
         parts.append(f"Forecast reaches {ahead['percent']:g}% health in {lo} to {hi} years{more}.")
     elif life.get("status") and not below:
         parts.append(f"Remaining life: {life['reason']}.")
-    parts.append("Life comes from the Bayesian forecast because Model L is not shipped yet.")
+    parts.append("Remaining life comes from the Bayesian forecast.")
     if p.get("interval"):
         adj = p.get("adjustment") or [0, 0]
         parts.append(
@@ -220,7 +219,7 @@ def template(facts):
         if p.get("applied") == "model_p":
             parts.append("The price comes from Model P, learned from measured trade-ins.")
         else:
-            parts.append("The price comes from the dealer pricing rule because Model P is not shipped yet.")
+            parts.append("The price comes from the dealer pricing rule.")
     if offer.get("amount") is not None:
         who = "the manager's edit" if offer.get("source") == "manager edit" else "the midpoint of the suggested range"
         parts.append(f"Draft offer {_money(offer['amount'])}, {who}. A manager approves it before it goes to Tekion.")

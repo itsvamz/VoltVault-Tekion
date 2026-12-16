@@ -53,22 +53,6 @@ export type Forecast = {
   disclaimer?: string;
 };
 
-function years(months: number | null) {
-  if (months === null) return "20+";
-  return (months / 12).toFixed(1);
-}
-
-function crossing(t: { state: string; months: Months }) {
-  if (t.state === "at_or_below")
-    return { value: "Now", range: "Already at or below" };
-  if (t.state === "beyond_horizon")
-    return { value: "20+ yrs", range: "Beyond the 20-year horizon" };
-  return {
-    value: `~${years(t.months.expected)} yrs`,
-    range: `${years(t.months.pessimistic)}–${years(t.months.optimistic)} yrs`,
-  };
-}
-
 export function ForecastCard({ f }: { f: Forecast }) {
   if (f.status === "unavailable" || f.estimate === undefined) return null;
   const [lo, hi] = f.interval!;
@@ -88,7 +72,6 @@ export function ForecastCard({ f }: { f: Forecast }) {
     { length: (100 - floor) / 5 + 1 },
     (_, i) => floor + i * 5,
   );
-  const eighty = f.thresholds?.find((t) => t.percent === 80);
 
   return (
     <section className="card forecast-card" aria-labelledby="forecast-title">
@@ -238,13 +221,6 @@ export function ForecastCard({ f }: { f: Forecast }) {
             </span>
           </div>
         ))}
-        {eighty && (
-          <div>
-            <small>Reaches 80%</small>
-            <strong>{crossing(eighty).value}</strong>
-            <span>{crossing(eighty).range}</span>
-          </div>
-        )}
         <div>
           <small>Capacity loss</small>
           <strong>{f.annual_loss}%/yr</strong>
@@ -364,26 +340,31 @@ export function ForecastBacktest({
           </p>
           {misses.length > 0 && (
             <>
-              <h3>Outside the range</h3>
-              <ul className="backtest-misses">
-                {misses.map((r) => (
-                  <li key={r.vehicle}>
-                    <span>
-                      {r.name} <small>{r.stock}</small>
-                    </span>
-                    <span>
-                      predicted {r.interval[0]}–{r.interval[1]}%, read{" "}
-                      {r.actual}%
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p className="muted">
-                A reading above its range is often a sudden jump, which the
-                evidence engine flags as a conflicting reading for review. A
-                reading below it means the pack is losing capacity faster than
-                its history predicted.
-              </p>
+              <details>
+                <summary>
+                  {misses.length} reading{misses.length === 1 ? "" : "s"}{" "}
+                  outside the range
+                </summary>
+                <ul className="backtest-misses">
+                  {misses.map((r) => (
+                    <li key={r.vehicle}>
+                      <span>
+                        {r.name} <small>{r.stock}</small>
+                      </span>
+                      <span>
+                        predicted {r.interval[0]}–{r.interval[1]}%, read{" "}
+                        {r.actual}%
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="muted">
+                  A reading above its range is often a sudden jump, which the
+                  evidence engine flags as a conflicting reading for review. A
+                  reading below it means the pack is losing capacity faster than
+                  its history predicted.
+                </p>
+              </details>
             </>
           )}
         </>

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ClipboardList, Pencil, Sparkles, X } from "lucide-react";
 import { How, type ExplainKey } from "./explain";
-import { Badge, ErrorBox, money } from "./core";
+import { ErrorBox, money } from "./core";
 
 type Api = <T = any>(path: string, body?: unknown) => Promise<T>;
 
@@ -114,19 +114,19 @@ function stepSummary(node: string, o: Record<string, any> | null | undefined) {
       (x: any) => x.state === "projected" && x.years_range,
     );
     return t
-      ? `${t.percent}% health in ${t.years_range.join("–")} yrs${t.open_ended ? " or more" : ""} (forecast; Model L not shipped yet)`
-      : "No crossing projected (forecast; Model L not shipped yet)";
+      ? `${t.percent}% health in ${t.years_range.join("–")} yrs${t.open_ended ? " or more" : ""} (Bayesian forecast)`
+      : "No crossing projected (Bayesian forecast)";
   }
   if (node === "price")
     return o.price.interval
-      ? `${o.price.interval.map(money).join(" – ")} (${o.price.range_level}% range; ${o.price.applied === "model_p" ? "Model P" : "pricing rule, Model P not shipped yet"})`
+      ? `${o.price.interval.map(money).join(" – ")} (${o.price.range_level}% range; ${o.price.applied === "model_p" ? "Model P" : "dealer pricing rule"})`
       : o.price.reason;
   if (node === "explain")
     return o.explanation.source === "llm"
       ? `Drafted by ${o.explanation.model}; every number matched a tool output`
       : o.explanation.fallback_reason
         ? `Template used: ${o.explanation.fallback_reason}`
-        : "Written from the template (no language model configured)";
+        : "Written from a fixed template, using only the numbers above";
   if (node === "approve")
     return o.decision
       ? `${o.decision.action} by ${o.decision.actor}${o.decision.reason ? `: ${o.decision.reason}` : ""}`
@@ -259,6 +259,7 @@ export function AgentPanel({
   return (
     <section
       className="card agent-panel"
+      id="ai-appraisal"
       aria-labelledby="agent-title"
       data-testid="agent-panel"
     >
@@ -297,12 +298,15 @@ export function AgentPanel({
           {r.health?.inside_training_range === false && (
             <div className="warning">{r.health.domain_message}.</div>
           )}
-          <p className="agent-explanation">{r.explanation?.text}</p>
-          <p className="muted small">
-            {r.explanation?.source === "llm"
-              ? `Text drafted by ${r.explanation.model}. Every number was checked against the tool outputs.`
-              : "Text written from a fixed template."}
-          </p>
+          <details>
+            <summary>Read the explanation</summary>
+            <p className="agent-explanation">{r.explanation?.text}</p>
+            <p className="muted small">
+              {r.explanation?.source === "llm"
+                ? `Text drafted by ${r.explanation.model}. Every number was checked against the tool outputs.`
+                : "Text written from a fixed template."}
+            </p>
+          </details>
           {mode && (
             <div className="agent-edit">
               {mode === "edit" && (
@@ -427,7 +431,9 @@ export function AgentDrafts({ api }: { api: Api }) {
         <ol className="ai-queue">
           {items.slice(0, 4).map((d) => (
             <li key={d.id}>
-              <Badge tone="amber">Draft</Badge>
+              <span className="ai-rank">
+                <ClipboardList size={13} />
+              </span>
               <div>
                 <strong>{d.stock}</strong>
                 <small>

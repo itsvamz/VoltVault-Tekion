@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { PageBanner } from "./PageBanner";
+import { TekionLoop } from "./TechBoard";
 import { Badge, date, money } from "./core";
 
 type Api = <T = any>(path: string, body?: unknown) => Promise<T>;
@@ -140,9 +141,12 @@ export function TekionSync({ api }: { api: Api }) {
         <section className="card" aria-labelledby="apc-connect-title">
           <h2 id="apc-connect-title">Not connected</h2>
           <p>
-            Connect this dealer to the APC sandbox to try the pipeline with
-            synthetic data. Real Tekion access needs partner approval.
+            Real Tekion access needs partner approval. Until then, try the
+            pipeline on our own sandbox with synthetic data.
           </p>
+          <div className="tb-light">
+            <TekionLoop />
+          </div>
           <button
             className="btn primary"
             disabled={act.isPending}

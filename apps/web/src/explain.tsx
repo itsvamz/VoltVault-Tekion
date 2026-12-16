@@ -55,7 +55,7 @@ export const EXPLAIN = {
     how: "A LangGraph workflow: gather the record and readings, read any saved screen photo, call Model H, the life forecast and the pricing rule, draft the explanation, then pause. Approve writes the decision and the Tekion outbox entry. Edit or reject goes back to pricing with your reason. With no confirmed reading it adds a capture task instead.",
     data: "This dealer's vehicle record, confirmed readings and pricing policy. A language model, if one is configured, sees only the tool outputs.",
     accuracy:
-      "The agent computes no numbers. Every number in the explanation must match a tool output, or the fixed template is used. Model L and Model P are not shipped yet, so life and price come from the forecast and the pricing rule.",
+      "The agent computes no numbers. Every number in the explanation must match a tool output, or the fixed template is used. Life uses the Bayesian forecast because the trained life model did not beat it on real cars. Price uses the dealer pricing rule until enough measured trade-ins exist to train a model.",
     code: "agent/graph.py, agent/tools.py, agent/explain.py",
     shown: "Appraisal desk, dashboard",
   },

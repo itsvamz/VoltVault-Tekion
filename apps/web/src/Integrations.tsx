@@ -139,26 +139,29 @@ export function RealWorldCheck({ api }: { api: Api }) {
           ))}
         </tbody>
       </table>
-      <p className="muted small">
-        {m.selection_reason}. The 80% range is calibrated per age group:{" "}
-        {m.by_age_group.model
-          .map((g) => `${pct(g.coverage)} at ${g.from_years}+ yrs`)
-          .join(", ")}
-        .
-      </p>
-      <p className="muted small">
-        Learned from the data: {Math.abs(m.per_year)} points a year plus{" "}
-        {Math.abs(m.per_10k_miles)} per 10,000 miles. Car dashboards read{" "}
-        {Math.abs(m.reading_bias)} points low on average with ±{m.reading_noise}{" "}
-        noise, so their readings are corrected and weighted accordingly.{" "}
-        {d.note}
-      </p>
-      <p className="muted small">
-        Data:{" "}
-        <a href={d.source.url} target="_blank" rel="noreferrer">
-          {d.source.label}
-        </a>
-      </p>
+      <details>
+        <summary>Why this model, and what it learned</summary>
+        <p className="muted small">
+          {m.selection_reason}. The 80% range is calibrated per age group:{" "}
+          {m.by_age_group.model
+            .map((g) => `${pct(g.coverage)} at ${g.from_years}+ yrs`)
+            .join(", ")}
+          .
+        </p>
+        <p className="muted small">
+          Learned from the data: {Math.abs(m.per_year)} points a year plus{" "}
+          {Math.abs(m.per_10k_miles)} per 10,000 miles. Car dashboards read{" "}
+          {Math.abs(m.reading_bias)} points low on average with ±
+          {m.reading_noise} noise, so their readings are corrected and weighted
+          accordingly. {d.note}
+        </p>
+        <p className="muted small">
+          Data:{" "}
+          <a href={d.source.url} target="_blank" rel="noreferrer">
+            {d.source.label}
+          </a>
+        </p>
+      </details>
     </section>
   );
 }
@@ -329,7 +332,8 @@ export function TekionConnector({ api }: { api: Api }) {
             <a href="/samples/tekion-closed-deals-sample.csv" download>
               closed deals
             </a>
-            . {d.imported_vehicles} vehicles imported from Tekion so far.
+            . {d.imported_vehicles} vehicle
+            {d.imported_vehicles === 1 ? "" : "s"} imported from Tekion so far.
           </p>
           {message && (
             <p className="tekion-message" aria-live="polite">

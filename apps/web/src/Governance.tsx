@@ -146,9 +146,9 @@ export function ValuationEditor({
             value={included}
             onChange={(e) => setIncluded(e.target.value)}
           >
-            <option value="unknown">Unknown — resolve before applying</option>
-            <option value="no">No — apply battery policy</option>
-            <option value="yes">Yes — no additional battery adjustment</option>
+            <option value="unknown">Unknown: resolve before applying</option>
+            <option value="no">No: apply battery policy</option>
+            <option value="yes">Yes: no additional battery adjustment</option>
           </select>
         </label>
         <label>

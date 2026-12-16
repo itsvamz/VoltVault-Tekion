@@ -131,7 +131,7 @@ export function LifeBlock({
       </div>
       {life.status === "projected" ? (
         <>
-          {lead && (
+          {lead && variant === "buyer" && (
             <p className="life-lead">
               At the forecast rate this pack stays above{" "}
               <strong>{lead.percent}%</strong> for about{" "}
@@ -166,7 +166,14 @@ export function LifeBlock({
             : `not shown. ${life.observed_trend.reason}.`}
         </p>
       )}
-      <p className="life-note">{life.disclaimer}</p>
+      {variant === "buyer" ? (
+        <p className="life-note">{life.disclaimer}</p>
+      ) : (
+        <details>
+          <summary>What this projection is, and is not</summary>
+          <p className="life-note">{life.disclaimer}</p>
+        </details>
+      )}
     </section>
   );
 }
@@ -335,56 +342,6 @@ export function TrendStrip({
     </svg>
   );
 }
-export function WorkflowBanner() {
-  const steps = [
-    {
-      icon: Camera,
-      label: "Capture reading",
-      hint: "Typed, or pulled from a diagnostic photo by on-device OCR, then reviewed.",
-      dot: "dot-1",
-    },
-    {
-      icon: TrendingUp,
-      label: "Timeline history",
-      hint: "Every reading becomes a dated, sourced observation; the engine makes an honest interval.",
-      dot: "dot-2",
-    },
-    {
-      icon: Gauge,
-      label: "Appraisal",
-      hint: "Evidence quality, warranty headroom and a transparent price breakdown.",
-      dot: "dot-3",
-    },
-    {
-      icon: QrCode,
-      label: "Buyer report",
-      hint: "Privacy-safe summary with a masked VIN and QR code.",
-      dot: "dot-4",
-    },
-  ];
-  return (
-    <div
-      className="workflow-banner"
-      role="region"
-      aria-label="How the evidence flows through the store"
-    >
-      {steps.map((s, i) => (
-        <React.Fragment key={s.label}>
-          <div className="wf-step">
-            <span className={"wf-dot " + s.dot}>
-              {React.createElement(s.icon, { size: 15 })}
-            </span>
-            <strong className="wf-label">{s.label}</strong>
-            <span className="wf-hint">{s.hint}</span>
-          </div>
-          {i < steps.length - 1 && (
-            <span className="wf-arrow" aria-hidden="true" />
-          )}
-        </React.Fragment>
-      ))}
-    </div>
-  );
-}
 export function VehicleCard({ v, needs }: { v: Vehicle; needs: boolean }) {
   const h = v.assessment;
   const target = h.count
@@ -474,6 +431,20 @@ export function DashWelcome({ role, name }: { role: string; name: string }) {
     </PageBanner>
   );
 }
+/** Legend words stay dark; only the marker carries the series colour. */
+const legendText = (value: string) => (
+  <span className="legend-text">{value}</span>
+);
+
+/** Why a car is on the review list, read from its own evidence. */
+function reviewReason(a: Vehicle["assessment"]) {
+  if (!a.count) return "No confirmed reading";
+  if (a.age_days != null && a.age_days > 180)
+    return `Last reading ${a.age_days} days ago`;
+  if (a.count === 1) return "Only one reading";
+  return a.quality === "limited" ? "Limited evidence" : "Evidence is ready";
+}
+
 export function Dashboard() {
   const session = qc.getQueryData(["session"]) as
     | { role: string; dealer_name: string; as_of: string }
@@ -494,6 +465,11 @@ export function Dashboard() {
   const needing = items.filter(
     (v) => v.assessment.quality === "limited",
   ).length;
+  // Cars with thin evidence come first; the rest fill up the short list.
+  const reviewFirst = [
+    ...items.filter((v) => v.assessment.quality === "limited"),
+    ...items.filter((v) => v.assessment.quality !== "limited"),
+  ].slice(0, 6);
   const healthy = items.filter(
     (v) => v.assessment.interval && v.assessment.interval[1] >= 85,
   ).length;
@@ -565,8 +541,6 @@ export function Dashboard() {
           name={session?.dealer_name || "Northline Motors"}
         />
         <CaptureTasks api={api} />
-        <AiCopilot api={api} role={role} />
-
         <div className="dash-kpi-row">
           <div className="dash-kpi">
             <span className="dash-kpi-num">{items.length}</span>
@@ -576,17 +550,18 @@ export function Dashboard() {
             <span className="dash-kpi-num">{healthy}</span>
             <span className="dash-kpi-label">Healthy packs</span>
           </div>
-          <div className="dash-kpi accent">
-            <span className="dash-kpi-num">{needing || 0}</span>
+          <Link className="dash-kpi accent" to="/vehicles?view=needs">
+            <span className="dash-kpi-num">{needing}</span>
             <span className="dash-kpi-label">Need review</span>
-          </div>
+          </Link>
           <div className="dash-kpi">
             <span className="dash-kpi-num">{avg}%</span>
             <span className="dash-kpi-label">Avg health</span>
           </div>
         </div>
+        <AiCopilot api={api} role={role} />
 
-        <div className="dash-analytics">
+        <div className="dash-analytics two">
           <div className="dash-chart-card">
             <h3>Fleet health</h3>
             <p className="sr-only">
@@ -610,36 +585,14 @@ export function Dashboard() {
                     ))}
                   </Pie>
                   <Tooltip />
-                  <Legend verticalAlign="bottom" height={36} />
+                  <Legend
+                    formatter={legendText}
+                    verticalAlign="bottom"
+                    height={36}
+                  />
                 </PieChart>
               </ResponsiveContainer>
             </div>
-          </div>
-          <div className="dash-chart-card">
-            <h3>Inventory by make</h3>
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart
-                data={makeDistribution}
-                layout="vertical"
-                margin={{ left: 10, right: 20 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis type="number" tick={{ fontSize: 12 }} />
-                <YAxis
-                  dataKey="make"
-                  type="category"
-                  width={80}
-                  tick={{ fontSize: 12 }}
-                />
-                <Tooltip />
-                <Bar
-                  dataKey="count"
-                  fill="#0e7a55"
-                  radius={[0, 3, 3, 0]}
-                  barSize={16}
-                />
-              </BarChart>
-            </ResponsiveContainer>
           </div>
           <div className="dash-chart-card">
             <h3>Latest reading, by month</h3>
@@ -663,38 +616,17 @@ export function Dashboard() {
           </div>
         </div>
 
-        {needing > 0 && (
-          <section className="dash-alert-card">
-            <div className="dash-alert-icon">
-              <Clock size={18} />
-            </div>
-            <div>
-              <strong>
-                {needing} vehicle{needing > 1 ? "s" : ""} need
-                {needing === 1 ? "s" : ""} attention
-              </strong>
-              <small>
-                Limited evidence — capture more readings or review existing
-                evidence
-              </small>
-            </div>
-            <Link to="/vehicles?view=needs" className="btn-minimal">
-              Review →
-            </Link>
-          </section>
-        )}
-
         <section className="dash-table-section">
           <div className="section-title">
-            <h2>Recent vehicles</h2>
-            <Badge>{items.length} in inventory</Badge>
+            <h2>Review these first</h2>
+            <Badge tone="amber">{needing} need review</Badge>
           </div>
           <div className="table-wrap">
             <table className="tbl hide-pack-sm">
               <thead>
                 <tr>
                   <th>Vehicle</th>
-                  <th>Pack</th>
+                  <th>Why</th>
                   <th className="num">Health</th>
                   <th className="num">Last reading</th>
                   <th>Appraisal</th>
@@ -702,7 +634,7 @@ export function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {items.slice(0, 10).map((v) => (
+                {reviewFirst.map((v) => (
                   <tr key={v.id}>
                     <td>
                       <strong>
@@ -713,9 +645,7 @@ export function Dashboard() {
                         {v.stock} · {v.miles.toLocaleString()} mi
                       </span>
                     </td>
-                    <td>
-                      <span className="prod-chip">{v.pack}</span>
-                    </td>
+                    <td>{reviewReason(v.assessment)}</td>
                     <td className="num">
                       {v.assessment.interval
                         ? `${v.assessment.interval[0]}–${v.assessment.interval[1]}%`
@@ -741,7 +671,7 @@ export function Dashboard() {
               </tbody>
             </table>
           </div>
-          {items.length > 10 && (
+          {items.length > reviewFirst.length && (
             <Link to="/vehicles" className="dash-table-more">
               View all {items.length} vehicles <ArrowRight size={14} />
             </Link>
@@ -812,7 +742,11 @@ export function Dashboard() {
                     ))}
                   </Pie>
                   <Tooltip />
-                  <Legend verticalAlign="bottom" height={36} />
+                  <Legend
+                    formatter={legendText}
+                    verticalAlign="bottom"
+                    height={36}
+                  />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -1009,7 +943,11 @@ export function Dashboard() {
                   ))}
                 </Pie>
                 <Tooltip />
-                <Legend verticalAlign="bottom" height={36} />
+                <Legend
+                  formatter={legendText}
+                  verticalAlign="bottom"
+                  height={36}
+                />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -1193,7 +1131,6 @@ export function Queue({ all = false }: { all?: boolean }) {
       >
         Turn service-lane evidence into your next informed decision.
       </PageBanner>
-      <WorkflowBanner />
       {role !== "sales" && <CaptureTasks api={api} />}
       <section className="card queue-card">
         <div className="toolbar">
@@ -1397,6 +1334,71 @@ export function Chart({
     </>
   );
 }
+/** The three questions, answered side by side, before any detail. */
+function Answers({ v, role }: { v: Vehicle; role?: string }) {
+  const h = v.assessment;
+  const at = (percent: number) =>
+    v.life?.thresholds.find((t) => t.percent === percent);
+  const eighty = at(80);
+  const seventy = at(70);
+  const offer = v.recommendation;
+  return (
+    <section className="answers" aria-label="The three answers">
+      <div className="answer">
+        <HealthGauge interval={h.interval} size={92} />
+        <div>
+          <h2>Battery health</h2>
+          <strong>
+            {h.interval ? interval(h.interval) : "No reading yet"}
+          </strong>
+          <p>
+            <Badge tone={h.quality === "limited" ? "amber" : "teal"}>
+              {h.quality} evidence
+            </Badge>{" "}
+            <How k="measured_health" align="start" />
+          </p>
+        </div>
+      </div>
+      <div className="answer">
+        <div>
+          <h2>Remaining life</h2>
+          <strong>{eighty ? lifeRange(eighty) : "Needs evidence"}</strong>
+          <p>
+            {eighty && "until 80% health"}
+            {seventy && `. To 70%: ${lifeRange(seventy)}`}
+          </p>
+        </div>
+      </div>
+      {role === "manager" ? (
+        <div className="answer offer-answer">
+          <div>
+            <h2>Fair trade-in</h2>
+            <strong>
+              {offer.interval
+                ? offer.interval.map(money).join(" – ")
+                : "Needs evidence"}
+            </strong>
+            <p>
+              Starts at {money(v.base)}
+              {offer.adjustment &&
+                `, battery ${offer.adjustment.map(money).join(" to ")}`}
+            </p>
+            <a href="#ai-appraisal">
+              <Sparkles size={14} /> Let the AI draft the offer
+            </a>
+          </div>
+        </div>
+      ) : (
+        <div className="answer">
+          <div>
+            <h2>Next step</h2>
+            <strong className="answer-text">{h.action}</strong>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
 export function Detail() {
   const role = (qc.getQueryData(["session"]) as { role: string })?.role;
   const { id } = useParams();
@@ -1513,17 +1515,20 @@ export function Detail() {
       )}
       {role !== "sales" && v.evidence_state === "baseline_only" && (
         <div className="warning">
-          Acquisition baseline only — no dealer service history yet. The next
+          Acquisition baseline only: no dealer service history yet. The next
           service reading starts the trend a buyer can actually verify.
         </div>
       )}
+      <Answers v={v} role={role} />
       <div className="detail-grid">
         <div>
+          {v.forecast && <ForecastCard f={v.forecast} />}
+          {v.life && <LifeBlock life={v.life} />}
           <section className="card summary">
             <div className="health-overview">
               <div className="summary-top">
                 <span>
-                  Battery health from readings{" "}
+                  Evidence behind the health figure{" "}
                   <How k="measured_health" align="start" />
                 </span>
                 <div className="badge-row">
@@ -1535,10 +1540,6 @@ export function Detail() {
                   </Badge>
                 </div>
               </div>
-              <HealthGauge
-                interval={h.interval}
-                explain="of reference capacity"
-              />
               <p>{h.reason}</p>
               <div className="summary-bottom">
                 <div>
@@ -1616,8 +1617,6 @@ export function Detail() {
               )}
             </div>
           </section>
-          {v.life && <LifeBlock life={v.life} />}
-          {v.forecast && <ForecastCard f={v.forecast} />}
           <CircularityCard plan={v.circularity} />
           <div className="tabs">
             {(role === "sales"
@@ -1775,7 +1774,6 @@ export function Detail() {
               id="appraisal-decision"
               tabIndex={-1}
             >
-              <div className="eyebrow">APPRAISAL DESK</div>
               <h2>Evidence into an offer</h2>
               <p>Illustrative dealer policy · {v.policy.version}</p>
               <div className="price-row">
@@ -1797,10 +1795,12 @@ export function Detail() {
                     : "Pending"}
                 </strong>
               </div>
-              <div className="price-row">
-                <span>Uncertainty reserve</span>
-                <strong>{money(v.recommendation.reserve)}</strong>
-              </div>
+              {v.recommendation.reserve !== 0 && (
+                <div className="price-row">
+                  <span>Uncertainty reserve</span>
+                  <strong>{money(v.recommendation.reserve)}</strong>
+                </div>
+              )}
               <div className="offer">
                 <small>
                   Suggested appraisal{" "}
@@ -2454,7 +2454,7 @@ export function Capture() {
                 >
                   <option>BMS capacity estimate</option>
                   <option>Measured usable energy</option>
-                  <option value="unknown">Unknown — needs review</option>
+                  <option value="unknown">Unknown: needs review</option>
                 </select>
               </label>
               <label>
@@ -2465,7 +2465,7 @@ export function Capture() {
                 >
                   <option>Original usable capacity</option>
                   <option>Documented replacement reference</option>
-                  <option value="unknown">Unknown — needs review</option>
+                  <option value="unknown">Unknown: needs review</option>
                 </select>
               </label>
               <label>
@@ -2477,7 +2477,7 @@ export function Capture() {
                   <option value="usable capacity">
                     Usable capacity relative to reference
                   </option>
-                  <option value="unknown">Unknown — needs review</option>
+                  <option value="unknown">Unknown: needs review</option>
                 </select>
               </label>
               <details>
@@ -2619,11 +2619,6 @@ export function Reports() {
     ? Math.round((liveByVehicle.size / vehicles.length) * 100)
     : 0;
 
-  const statusData = REPORT_STATUS.map((s) => ({
-    name: s.label,
-    value: reports.filter((r) => r.status === s.key).length,
-    color: s.color,
-  })).filter((d) => d.value > 0);
   const makes = [...new Set(vehicles.map((v) => v.make))].sort();
   const coverageData = makes.map((make) => {
     const own = vehicles.filter((v) => v.make === make);
@@ -2800,35 +2795,7 @@ export function Reports() {
             )}
           </div>
 
-          <div className="dash-analytics">
-            <div className="dash-chart-card">
-              <h3>Report status</h3>
-              <p className="sr-only">
-                {statusData.map((b) => `${b.name}: ${b.value}`).join(", ")}
-              </p>
-              <div aria-hidden="true">
-                <ResponsiveContainer width="100%" height={220}>
-                  <PieChart accessibilityLayer={false}>
-                    <Pie
-                      rootTabIndex={-1}
-                      data={statusData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={55}
-                      outerRadius={85}
-                      paddingAngle={2}
-                      dataKey="value"
-                    >
-                      {statusData.map((d) => (
-                        <Cell key={d.name} fill={d.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                    <Legend verticalAlign="bottom" height={36} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
+          <div className="dash-analytics two">
             <div className="dash-chart-card">
               <h3>Coverage by make</h3>
               <ResponsiveContainer width="100%" height={220}>
@@ -2850,7 +2817,11 @@ export function Reports() {
                     tick={{ fontSize: 12 }}
                   />
                   <Tooltip />
-                  <Legend verticalAlign="bottom" height={30} />
+                  <Legend
+                    formatter={legendText}
+                    verticalAlign="bottom"
+                    height={30}
+                  />
                   <Bar
                     dataKey="With live report"
                     stackId="c"
@@ -3224,79 +3195,117 @@ export function PublicReport() {
     </div>
   );
 }
+const SOURCE_TABS = [
+  ["checks", "Model checks"],
+  ["data", "Data sources"],
+  ["policy", "Pricing policy"],
+  ["tekion", "Tekion data"],
+  ["numbers", "Every number"],
+] as const;
 export function Sources() {
+  const [sp, setSp] = useSearchParams();
+  const tab = SOURCE_TABS.some(([k]) => k === sp.get("tab"))
+    ? sp.get("tab")
+    : "checks";
   const q = useQuery({ queryKey: ["sources"], queryFn: () => api("/sources") });
   return (
     <div className="page">
       <PageBanner label="Governance" title="Sources & Settings">
-        Know where the evidence comes from, and where its limits are.
+        Where the evidence comes from, and where its limits are.{" "}
+        <a href="/technology" target="_blank" rel="noreferrer">
+          See the full technology page ↗
+        </a>
       </PageBanner>
-      <div className="settings-grid">
-        <section
-          className="card real-data-card"
-          aria-labelledby="real-data-title"
-        >
-          <h2 id="real-data-title">Real data behind the numbers</h2>
-          <Badge tone="teal">Published, real-world sources</Badge>
-          <p>
-            The forecast, pricing and sustainability figures are built on, and
-            checked against, published data from real EVs.
-          </p>
-          <ul className="dataset-list">
-            {q.data?.datasets?.map((d: any) => (
-              <li key={d.title}>
-                <a
-                  href={d.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={d.source}
-                >
-                  {d.title} ↗
+      <div className="tabs" role="group" aria-label="Sources sections">
+        {SOURCE_TABS.map(([k, label]) => (
+          <button
+            key={k}
+            aria-pressed={tab === k}
+            className={tab === k ? "selected" : ""}
+            onClick={() => setSp({ tab: k }, { replace: true })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "checks" && (
+        <div className="settings-grid">
+          <RealWorldCheck api={api} />
+          <ForecastBacktest api={api} />
+          {q.data?.policy && <ModelHealth api={api} />}
+        </div>
+      )}
+      {tab === "data" && (
+        <div className="settings-grid">
+          <section
+            className="card real-data-card"
+            aria-labelledby="real-data-title"
+          >
+            <h2 id="real-data-title">Real data behind the numbers</h2>
+            <Badge tone="teal">Published, real-world sources</Badge>
+            <p>
+              The forecast, pricing and sustainability figures are built on, and
+              checked against, published data from real EVs.
+            </p>
+            <ul className="dataset-list">
+              {q.data?.datasets?.map((d: any) => (
+                <li key={d.title}>
+                  <a
+                    href={d.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={d.source}
+                  >
+                    {d.title} ↗
+                  </a>
+                  <span>{d.scale}</span>
+                  <small>Used for: {d.use}</small>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="card">
+            <h2>Demo dealership</h2>
+            <Badge tone="amber">Synthetic inventory</Badge>
+            <p>
+              Northline Motors and its {q.data?.vehicle_count ?? "…"} vehicles
+              are synthetic, so no real customer or VIN data is exposed. The
+              models and checks above run on the real datasets. Assessment
+              clock: {q.data?.as_of ? date(q.data.as_of) : "…"}. Dealer
+              timezone: America/Chicago. Currency: USD.
+            </p>
+            <p>
+              Public-data adapters run in {q.data?.mode || "…"} mode. Optional
+              local Tesseract OCR proposes fields for review; manual capture
+              always works.
+            </p>
+            <h3>Live services</h3>
+            {q.data?.sources.map((s: any) => (
+              <p key={s.title}>
+                <a href={s.url} target="_blank" rel="noreferrer">
+                  {s.title} ↗
                 </a>
-                <span>{d.scale}</span>
-                <small>Used for: {d.use}</small>
-              </li>
+                <small>{s.status}</small>
+              </p>
             ))}
-          </ul>
-        </section>
-        <RealWorldCheck api={api} />
-        {q.data?.policy && (
+          </section>
+        </div>
+      )}
+      {tab === "policy" && q.data?.policy && (
+        <div className="settings-grid single">
           <PolicyEditor
             key={q.data.policy.version}
             policy={q.data.policy}
             api={api}
           />
-        )}
-        {q.data?.policy && <ModelHealth api={api} />}
-        {q.data?.policy && <TekionConnector api={api} />}
-        <ForecastBacktest api={api} />
-        <CalcMap />
-        <section className="card">
-          <h2>Demo dealership</h2>
-          <Badge tone="amber">Synthetic inventory</Badge>
-          <p>
-            Northline Motors and its {q.data?.vehicle_count ?? "…"} vehicles are
-            synthetic, so no real customer or VIN data is exposed. The models
-            and checks above run on the real datasets. Assessment clock:{" "}
-            {q.data?.as_of ? date(q.data.as_of) : "…"}. Dealer timezone:
-            America/Chicago. Currency: USD.
-          </p>
-          <p>
-            Public-data adapters run in {q.data?.mode || "…"} mode. Optional
-            local Tesseract OCR proposes fields for review; manual capture
-            always works.
-          </p>
-          <h3>Live services</h3>
-          {q.data?.sources.map((s: any) => (
-            <p key={s.title}>
-              <a href={s.url} target="_blank" rel="noreferrer">
-                {s.title} ↗
-              </a>
-              <small>{s.status}</small>
-            </p>
-          ))}
-        </section>
-      </div>
+        </div>
+      )}
+      {tab === "tekion" && q.data?.policy && (
+        <div className="settings-grid single">
+          <TekionConnector api={api} />
+        </div>
+      )}
+      {tab === "numbers" && <CalcMap />}
     </div>
   );
 }

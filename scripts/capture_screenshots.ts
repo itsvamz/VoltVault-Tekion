@@ -13,7 +13,7 @@ import { spawn } from "node:child_process";
 import { chromium, type Page } from "@playwright/test";
 
 const BASE = "http://127.0.0.1:5175";
-const VEHICLE = process.argv[2] ?? "sf-03";
+const VEHICLE = process.argv[2] ?? "9";
 const WIDTH = 1440;
 const HEIGHT = 900;
 
@@ -85,9 +85,9 @@ async function main() {
       quality: 85,
     });
     const appraisal = {
-      "Health range": await pin(page, "text=Battery health from readings"),
-      "Remaining life": await pin(page, "text=Projected usable life"),
-      Offer: await pin(page, "h2", "Evidence into an offer"),
+      "Health range": await pin(page, ".answer h2", "Battery health"),
+      "Remaining life": await pin(page, ".answer h2", "Remaining life"),
+      Offer: await pin(page, ".answer h2", "Fair trade-in"),
     };
     console.log(JSON.stringify({ vehicle: VEHICLE, dashboard, appraisal }));
 

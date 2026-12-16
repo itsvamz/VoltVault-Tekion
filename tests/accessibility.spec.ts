@@ -51,6 +51,18 @@ test("core desktop and mobile screens pass automated accessibility checks", asyn
     page.getByRole("heading", { name: "Sources & settings" }),
   ).toBeVisible();
   await scan("sources and policy / desktop");
+  for (const name of [
+    "Data sources",
+    "Pricing policy",
+    "Tekion data",
+    "Every number",
+  ]) {
+    await page.getByRole("button", { name }).click();
+    await scan(`sources, ${name} / desktop`);
+  }
+  await page.goto("/technology");
+  await expect(page.getByText("How far off is it?")).toBeVisible();
+  await scan("technology board / desktop");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/service/1/capture");
   await expect(page.getByLabel("Reading (%)")).toBeVisible();
