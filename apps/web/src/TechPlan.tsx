@@ -905,10 +905,11 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
         <section className="tp-hero">
           <h1>The technology behind VoltVault</h1>
           <p>
-            Three trained models answer the three questions in the problem
-            statement: battery health, remaining life and fair trade-in price.
-            An appraisal agent ties them into one offer that a person approves.
-            A model ships only if it beats the simpler one already in use.
+            A health model trained on 2,742 real EVs, a life forecast and a
+            pricing rule answer the three questions in the problem statement:
+            battery health, remaining life and fair trade-in price. An appraisal
+            agent ties them into one offer that a person approves. A model ships
+            only if it beats the simpler one already in use.
           </p>
           {reg.isError && (
             <p className="tp-none">

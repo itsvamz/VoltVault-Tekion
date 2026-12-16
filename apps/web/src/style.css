@@ -1481,7 +1481,8 @@ main {
 /* NEW LANDING PAGE                                                   */
 /* ================================================================== */
 .lp {
-  overflow-x: hidden;
+  /* clip, not hidden: hidden makes .lp a scroll container and unsticks the nav */
+  overflow-x: clip;
   background: var(--bg);
   color: var(--ink);
 }
@@ -1736,7 +1737,7 @@ main {
 /* -- Sections ------------------------------------------------------- */
 .lp-section {
   padding: 52px var(--s5);
-  scroll-margin-top: 60px;
+  scroll-margin-top: 88px;
 }
 .lp-section-head {
   max-width: 740px;
@@ -6235,7 +6236,7 @@ main .segments button span {
 .lp-problem {
   background: var(--paper);
   padding: 40px var(--s5) 32px;
-  scroll-margin-top: 60px;
+  scroll-margin-top: 88px;
 }
 .lp-problem-inner {
   max-width: 1100px;
@@ -7602,6 +7603,9 @@ main .segments button span {
   color: var(--ink);
 }
 .tp-top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
   background: #0b261e;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
