@@ -14,6 +14,8 @@ import os
 import shutil
 from pathlib import Path
 
+from scripts.ml import settings
+
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "data/ml/cache"
 
@@ -109,6 +111,7 @@ class S3:
 
 
 def store():
+    settings.load()
     url = os.getenv("ML_STORE_URL", "").strip()
     return S3(url) if url.startswith("s3://") else Folder(url or ROOT / "data/ml/store")
 

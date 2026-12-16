@@ -29,6 +29,6 @@ Checked on 14 Dec 2026, and again on 17 Dec 2026 by the loader that replaced tha
 
 - **One PHEV row has missing values.** Row 2,744 has `999999` as its BMS reading and 0 km at 650 days old. The loader stores both as missing. No BEV row is affected.
 - **No make, model, trim, chemistry or climate column.** The pack-size band is the only vehicle attribute. Chemistry cannot be derived without make and model, so no chemistry lookup table is built.
-- **The processed copy is complete.** `apps/api/app/data/used_ev_soh_cz_sk_pl.csv` holds exactly the 2,742 BEV rows (test date, age in days, Aviloo and BMS values match row for row), so it is unchanged.
+- **The processed copy is complete.** `apps/api/app/data/used_ev_soh_cz_sk_pl.csv` holds exactly the 2,742 BEV rows (test date, age in days, Aviloo and BMS values match row for row), so it was unchanged. On 17 Dec 2026 that copy left the repo: the same 2,742 rows, in the same order, are dataset `health-bev-6c39779101dc`.
 - **The Model H challengers (Turn 9) train on the available features:** age, odometer, pack-size band, registration year and the BMS reading. Make, model and chemistry features wait for Tekion VIN-linked service tests.
 - **Not used yet:** the 429 PHEV rows and the registration year. PHEV packs are a different product, so they stay out of the BEV model unless a challenger tests them under rule 9.

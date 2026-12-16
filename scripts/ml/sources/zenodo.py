@@ -42,6 +42,10 @@ def original(path=RAW):
     return path, path.name, URL
 
 
+def originals():
+    return [original()]
+
+
 def read_rows(path=RAW):
     """(column names, one dict per row), every value as text."""
     with zipfile.ZipFile(path) as z:

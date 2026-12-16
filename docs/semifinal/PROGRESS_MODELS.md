@@ -10,7 +10,7 @@ The training data now lives in its own database and file store, not in local fil
 - **Checked:** the rows in Neon have the same values, order and split as the CSV behind the model in use. A second run adds nothing and gives the same versions. A planted fault stopped the pipeline.
 - **Rules in the database:** a saved row cannot be edited, a BMS value cannot be a label, and deleting a car's rows marks every version that used it as withdrawn.
 - **Tests:** 352 backend tests passed, 4 skipped. The skipped database test passed on a throwaway Neon database, where the same files gave the same version ids. The browser tests were not rerun on the laptop, because the app did not change.
-- **No model changed.** The training scripts still read the CSV.
+- **No model changed.**
 
 ### Commands
 
@@ -27,12 +27,6 @@ The settings are in `.env.ml` (never committed): `ML_DATABASE_URL`, `ML_STORE_UR
 - **PHEV row 2,744** has `999999` as its BMS reading and 0 km at 650 days old. Both are stored as missing, so it is in the database but not in a dataset. A future run of the Bayesian challenger uses 428 PHEV cars, not 429. That challenger is not in use.
 - `scripts/ml/prepare_zenodo.py` is replaced by `scripts/ml/sources/zenodo.py`.
 
-### Left in step 2
-
-- RWTH repeat tests. They need `Electric_Vehicle_and_Battery_Data.zip`, which is not on Vamika's laptop.
-- Training scripts read dataset versions instead of files; then the CSV leaves the repository.
-- MLflow runs and `ml.model_version`.
-
 ## 17 Dec 2026: step 2, Tekion rows
 
 - **Loader:** `python -m scripts.ml.pipeline tekion` reads consented dealers through `governance.training_rows` and fills `health_test` and `price_example`. It runs only on a private machine, with `DATABASE_URL` and `CAR_KEY_SECRET`. It refuses to run on GitHub. It changes nothing in the app database.
@@ -47,6 +41,15 @@ The settings are in `.env.ml` (never committed): `ML_DATABASE_URL`, `ML_STORE_UR
 
 - **Currency:** USD for dealers in a US time zone. Any other dealer's trade-ins are rejected, because the platform stores no currency.
 - **Electric trade-ins that never reach the dealer's inventory, service or odometer records are left out.** Storing the trade-in's fuel type would bring them back (see below).
+
+## 17 Dec 2026: step 2, scripts read the training database
+
+- **Every training and evaluation script reads a dataset version** from Neon. The CSV of 2,742 cars is no longer in the repo.
+- **Nothing changed in the results.** The rebuilt health model and the app's real-car page are identical to before. `health_model.json` now also names its dataset version.
+- **Repeat tests (RWTH):** dataset `life-rwth-6870633f5192`, 27 tests on 9 cars. The stored originals are the two small derived tables, because the 320 MB archive has to be downloaded by hand and is not on this laptop.
+- **Run tracking:** MLflow writes to the same Neon project (schema `mlflow`) and the same bucket. `ml.model_version` links each model to its dataset version and scores.
+- **GitHub** rebuilds the tables from an empty database, then rebuilds the model in use and compares it with the shipped file.
+- **Tests:** 359 backend tests passed, 8 skipped. The skipped ones that need a training database passed on a throwaway Neon database.
 
 ### For Sneha
 

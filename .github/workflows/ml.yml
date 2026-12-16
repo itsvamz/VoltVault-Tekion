@@ -36,7 +36,8 @@ jobs:
       - run: pip install -r apps/api/requirements-dev.txt $(grep -E '^dbt-' requirements-ml.txt)
       - run: python -m scripts.ml.pipeline all
       - name: A second run changes nothing
-        run: python -m scripts.ml.pipeline all | tee again.txt && grep -q " 0 added" again.txt && test "$(grep -c unchanged again.txt)" = 2
+        run: python -m scripts.ml.pipeline all | tee again.txt && test "$(grep -c " 0 added" again.txt)" = 2 && test "$(grep -c unchanged again.txt)" = 3
       - name: Same dataset versions as the team's database
-        run: python -m scripts.ml.pipeline status | tee status.txt && grep -q health-bev-6c39779101dc status.txt && grep -q health-phev-a99078d0ef90 status.txt
-      - run: python -m pytest apps/api/tests/test_training_data.py apps/api/tests/test_training_tekion.py -q -rs
+        run: python -m scripts.ml.pipeline status | tee status.txt && grep -q health-bev-6c39779101dc status.txt && grep -q health-phev-a99078d0ef90 status.txt && grep -q life-rwth-6870633f5192 status.txt
+      # Includes rebuilding the model in use from its dataset and comparing it with the shipped file.
+      - run: python -m pytest apps/api/tests/test_training_data.py apps/api/tests/test_training_tekion.py apps/api/tests/test_measurement.py apps/api/tests/test_ml_evaluation.py -q -rs

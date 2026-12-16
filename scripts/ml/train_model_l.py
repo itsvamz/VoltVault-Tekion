@@ -2,7 +2,7 @@
 
     .venv-ml/bin/python -m scripts.ml.train_model_l
 
-Reads docs/ml/trajectories.csv (labelled capacity tests only, rule 1) and writes
+Reads the `life-rwth` dataset from ML_DATABASE_URL (labelled capacity tests only, rule 1) and writes
 apps/api/app/data/model_l.json for the pure-Python filter in apps/api/app/ml/model_l.py:
 - noise: capacity-test noise R and process noise Q, learned with OKF (the
   Optimized-Kalman-Filter package): its SPD parameterisation of Q and R, optimised by
@@ -17,7 +17,6 @@ Also writes apps/api/tests/fixtures/lgbm_parity.json: a LightGBM model trained o
 data, its JSON dump and its predictions, for the tree-walker parity test.
 """
 
-import csv
 import json
 import math
 import os
@@ -35,12 +34,11 @@ from okf import OKF
 
 from apps.api.app.domain import ALLOWANCE
 from apps.api.app.forecast import MODEL_NOISE
+from scripts.ml import datasets
 from scripts.ml.fetch_field_data import register, require_train
 
 ROOT = Path(__file__).resolve().parents[2]
 DATASETS = ["bev-commercial-fleets"]
-TRAJECTORIES = ROOT / "docs/ml/trajectories.csv"
-USAGE = ROOT / "docs/ml/trajectories_usage.csv"
 OUT = ROOT / "apps/api/app/data/model_l.json"
 REPORT = ROOT / "docs/ml/reports/model_l.json"
 PARITY = ROOT / "apps/api/tests/fixtures/lgbm_parity.json"
@@ -55,26 +53,28 @@ PARAMS_LGBM = {
 }
 
 
-def load(path=TRAJECTORIES):
-    """car -> list of {t (years since the car's first test), value, date, km, model, kind}."""
+def load(records=None):
+    """{vehicle: its capacity tests, oldest first} from the training database."""
     cars = {}
-    with open(path) as f:
-        for r in csv.DictReader(f):
-            cars.setdefault(r["vehicle_id"], []).append(r)
+    for r in records if records is not None else datasets.load("life-rwth")[1]:
+        cars.setdefault(r["extra"]["vehicle_id"], []).append(r)
     out = {}
     for car, rs in cars.items():
-        rs.sort(key=lambda r: r["date"])
-        d0 = date.fromisoformat(rs[0]["date"])
-        out[car] = [{
-            "t": (date.fromisoformat(r["date"]) - d0).days / 365.25, "value": float(r["value"]),
-            "date": r["date"], "km": float(r["km"]) if r["km"] else None, "model": r["model"], "kind": r["kind"],
-        } for r in rs]
+        rs.sort(key=lambda r: r["test_date"])
+        d0 = rs[0]["test_date"]
+        out[car] = [{"t": (r["test_date"] - d0).days / 365.25, "value": r["measured_health"], "date": r["test_date"].isoformat(),
+                     "km": r["odometer_km"], "model": r["model"], "kind": "capacity_test"} for r in rs]
     return out
 
 
-def load_usage(path=USAGE):
-    with open(path) as f:
-        return {r["vehicle_id"]: [float(r[k]) if r[k] != "" else float("nan") for k in FEATURES] for r in csv.DictReader(f)}
+def load_usage(records=None):
+    """{vehicle: usage features}, NaN where the car's log has none."""
+    out = {}
+    for r in records if records is not None else datasets.load("life-rwth")[1]:
+        u = r["extra"]["usage"]
+        if u:
+            out[r["extra"]["vehicle_id"]] = [float("nan") if u[k] is None else u[k] for k in FEATURES]
+    return out
 
 
 def slope(rs):
@@ -240,6 +240,7 @@ def main():
         "status": "in_use" if report.get("selection", {}).get("passes") else "challenger",
         "labelled_vehicles": n,
         "datasets": DATASETS,
+        "dataset_version": datasets.current_id("life-rwth"),
         "note": f"Noise learned from {n} labelled vehicles",
         "health_unit": "% of the best tested pack of the same model in the training data",
         "rate_prior": {k: round(v, 4) if isinstance(v, float) else v for k, v in p["rate_prior"].items()},

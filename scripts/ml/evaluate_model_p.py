@@ -1,6 +1,6 @@
 """Evaluate Model P on held-out trade-ins (Turn 8; TECH_PLAN Model P "How it's tested").
 
-    .venv-ml/bin/python -m scripts.ml.evaluate_model_p [--data data/ml/trade_ins.json] [--out PATH]
+    .venv-ml/bin/python -m scripts.ml.evaluate_model_p [--data SYNTHETIC.json] [--out PATH]
 
 Steps, all on real measured trade-ins (synthetic files are refused unless --out points
 outside docs/, for pipeline checks):
@@ -34,10 +34,11 @@ from pathlib import Path
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 from apps.api.app.domain import POLICY  # noqa: E402
+from apps.api.app.measurement import is_label  # noqa: E402
 from apps.api.app.ml import hedonic as H  # noqa: E402
+from scripts.ml import datasets  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "data/ml/trade_ins.json"
 REPORT = ROOT / "docs/ml/reports/model_p.json"
 DATASETS = ["tekion-trade-ins", "tekion-service-tests"]
 CONSENT_GATED = True  # reads only rows exported through governance.training_rows
@@ -233,7 +234,7 @@ def evaluate(data):
     rows = data["rows"]
     gate = H.gate(rows) if not data.get("synthetic") else dict(H.gate([dict(r, synthetic=False) for r in rows]), synthetic=True)
     base = {"model": "P", "version": VERSION, "as_of": date.today().isoformat(), "synthetic": bool(data.get("synthetic")),
-            "target": "log ACV at trade-in", "gate": gate, "datasets": DATASETS}
+            "target": "log ACV at trade-in", "gate": gate, "datasets": DATASETS, "dataset_version": data.get("dataset_version")}
     if not gate["pooled_ready"]:
         return dict(base, status="not_evaluated",
                     reason=f"{gate['label']}; the plan needs {H.MIN_POOLED} before Model P is fitted",
@@ -277,12 +278,25 @@ def evaluate(data):
     )
 
 
+def load(path=None):
+    """Trade-ins from the training database, or a synthetic file for a pipeline check."""
+    if path:
+        return json.loads(Path(path).read_text())
+    if not datasets.exists("trade-ins"):
+        return {"rows": [], "synthetic": False, "dataset_version": None}
+    version, records = datasets.load("trade-ins")
+    rows = [{**r["extra"], "trade_id": r["source_ref"], "vin": r["car_key"], "date": r["observed_on"].isoformat(), "year": r["year"],
+             "model": f"{r['make']} {r['model']}", "pack_kwh": r["pack_kwh"], "acv": float(r["price"]), "health": r["health"],
+             "measured": is_label(r["health_method"]), "synthetic": False} for r in records]
+    return {"rows": rows, "synthetic": False, "dataset_version": version}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--data", type=Path, default=DATA)
+    parser.add_argument("--data", type=Path, help="a synthetic file (export_trade_ins --include-synthetic)")
     parser.add_argument("--out", type=Path, default=REPORT)
     args = parser.parse_args()
-    data = json.loads(args.data.read_text()) if args.data.exists() else {"rows": [], "synthetic": False}
+    data = load(args.data)
     if data.get("synthetic") and (ROOT / "docs") in args.out.resolve().parents:
         raise SystemExit("Refusing to write a report from synthetic rows into docs/ (CLAUDE.md rule 10)")
     report = evaluate(data)

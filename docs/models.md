@@ -32,7 +32,7 @@ The data has no make or model, so the Bayesian hierarchy is fleet, powertrain (B
 
 Limits: the cars are European and anonymised (no make or model), mostly under 8 years and 160,000 km. Estimates outside that range are flagged. The model describes a typical EV of a given age and mileage, not a specific model.
 
-Data: Zuvala, Bucsuhazy, Kadula & Dedek (2026), *State of Health of used EVs in Czechia, Slovakia and Poland: Aviloo test and BMS values*, Zenodo, [doi:10.5281/zenodo.22643868](https://doi.org/10.5281/zenodo.22643868), CC BY 4.0. The processed subset (age, odometer, both health values) is in `apps/api/app/data/used_ev_soh_cz_sk_pl.csv`.
+Data: Zuvala, Bucsuhazy, Kadula & Dedek (2026), *State of Health of used EVs in Czechia, Slovakia and Poland: Aviloo test and BMS values*, Zenodo, [doi:10.5281/zenodo.22643868](https://doi.org/10.5281/zenodo.22643868), CC BY 4.0. The cars are in the training database (`docs/ml/README.md`), loaded from the published file. The app holds only the stored results of the checks (`realworld_validation.json`).
 
 **On the demo fleet.** `GET /api/forecast/backtest` (shown on the Sources page) hides each pack's latest reading, refits on earlier readings only, and checks whether the hidden reading falls inside the 80% range. On the synthetic demo fleet (27 packs with three or more reading dates, run on 14 Dec 2026 with the demo clock at both 16 Nov and 17 Dec 2026): 85% coverage (target 80%) and a 1.9-point average error. The four misses are the three seeded "conflicting reading" cases the evidence engine flags and the heavy DC fast-charging Kia EV6, whose latest reading fell faster than its history predicted. This is a method check, not field validation.
 

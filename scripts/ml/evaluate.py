@@ -218,7 +218,7 @@ def evaluate(name, rows=None, folds=5, repeats=3, n_boot=metrics.BOOTSTRAP, cv=T
         "label": CANDIDATES[name]["label"],
         "kind": kind,
         "in_use": incumbent,
-        "dataset": {"id": DATASETS[0], "rows": len(rows), "grouping": "one row per car"},
+        "dataset": {"id": DATASETS[0], "version": getattr(rows, "version", None), "rows": len(rows), "grouping": "one row per car"},
         "seed": SEED,
         "bootstrap": n_boot,
         "learned": params,

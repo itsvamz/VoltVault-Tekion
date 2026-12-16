@@ -19,9 +19,9 @@ from sqlalchemy import text
 
 from scripts.ml import datasets, db, settings, storage
 from scripts.ml.rows import TABLES
-from scripts.ml.sources import zenodo
+from scripts.ml.sources import rwth, zenodo
 
-SOURCES = {"zenodo": zenodo}
+SOURCES = {"zenodo": zenodo, "rwth": rwth}
 LOCK = 7265743001  # one pipeline at a time
 
 
@@ -81,16 +81,15 @@ def write(c, source, table, good, bad, raw_id):
 def ingest(names=None):
     for name in names or SOURCES:
         adapter = SOURCES[name]
-        path, filename, url = adapter.original()
-        filed = storage.save(adapter.SOURCE["id"], path, filename)
-        # Rows come from the stored copy, checked again, not from the local file.
-        table, found = adapter.rows(storage.fetch(filed))
+        files = [(storage.save(adapter.SOURCE["id"], path, filename), url) for path, filename, url in adapter.originals()]
+        # Rows come from the stored copy, checked again, not from the local files.
+        table, found = adapter.rows(*(storage.fetch(f) for f, _ in files))
         good, bad = validate(table, found)
         if len({r.source_ref for r in good}) != len(good):
             raise SystemExit(f"{name}: two rows share one reference")
         with db.engine().begin() as c:
             c.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": LOCK})
-            raw_id = record_original(c, adapter.SOURCE, filed, url)
+            raw_id = [record_original(c, adapter.SOURCE, f, url) for f, url in files][0]  # the first file holds the rows
             added = write(c, adapter.SOURCE["id"], table, good, bad, raw_id)
         print(f"{name}: {len(found)} rows in the file, {added} added, {len(bad)} rejected")
 

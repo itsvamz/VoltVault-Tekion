@@ -3,6 +3,7 @@ exported challenger (scripts/scale/export_onnx.py) and runs in .venv-scale; the 
 token and client checks run everywhere."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -81,6 +82,7 @@ def test_client_sends_the_feature_vector_and_returns_low_mid_high(monkeypatch):
 
 
 @pytest.mark.skipif(not EXPORT.exists(), reason="run scripts/scale/export_onnx.py in .venv-scale first")
+@pytest.mark.skipif(not os.getenv("ML_DATABASE_URL"), reason="needs the training database (ML_DATABASE_URL)")
 def test_onnx_matches_the_tree_walker_on_real_rows():
     pytest.importorskip("onnxruntime")
     import numpy as np

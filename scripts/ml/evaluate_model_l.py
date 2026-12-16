@@ -35,6 +35,7 @@ import numpy as np  # noqa: E402
 from apps.api.app.domain import ALLOWANCE  # noqa: E402
 from apps.api.app.forecast import MODEL_NOISE, PRIOR  # noqa: E402
 from apps.api.app.ml import metrics, model_l  # noqa: E402
+from scripts.ml import datasets, tracking  # noqa: E402
 from scripts.ml import train_model_l as T  # noqa: E402
 
 REPORT = T.REPORT
@@ -176,6 +177,7 @@ NAMES = {
 
 
 def evaluate(cars=None, usage=None, n_boot=metrics.BOOTSTRAP):
+    version = None if cars else datasets.current_id("life-rwth")
     cars = cars or T.load()
     usage = usage if usage is not None else T.load_usage()
     results = {car: fold(cars, usage, car) for car in cars if len(cars[car]) >= 2}
@@ -204,6 +206,7 @@ def evaluate(cars=None, usage=None, n_boot=metrics.BOOTSTRAP):
         "version": T.VERSION,
         "as_of": date.today().isoformat(),
         "datasets": T.DATASETS,
+        "dataset_version": version,
         "held_out": {"label": LABEL, "vehicles": len(results), "rows": len(primary["model_l"]), "kind": "leave one vehicle out"},
         "range": "80%",
         "methods": {m: dict(summary[m], name=NAMES[m]) for m in METHODS},
@@ -238,6 +241,7 @@ def evaluate(cars=None, usage=None, n_boot=metrics.BOOTSTRAP):
 def main():
     report = evaluate()
     REPORT.write_text(json.dumps(report, indent=1) + "\n")
+    tracking.log_run("model_l", params={"vehicles": report["held_out"]["vehicles"]}, report=report, artifacts=[REPORT])
     print(f"{'method':32} {'MAE':>6} {'95% CI':>16} {'cover':>6} {'width':>6}")
     for m, s in report["methods"].items():
         print(f"{s['name']:32} {s['mean_abs_error']:6} {str(s['mean_abs_error_ci']):>16} {s['coverage']:6} {s['mean_width']:6}")

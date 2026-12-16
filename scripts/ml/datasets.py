@@ -19,6 +19,9 @@ SPECS = {
     "health-phev": {"table": "health_test", "split": "train",  # joins training only, never a score
                     "needs": CAR + " AND bms_health IS NOT NULL",
                     "where": {"source": "zenodo-22643868", "powertrain": "PHEV", "health_basis": "rated_capacity"}},
+    # Repeat capacity tests. Health is against the best tested pack, so never mixed with the rest.
+    "life-rwth": {"table": "health_test", "split": "train", "needs": "measured_method = 'measured_capacity'",
+                  "where": {"source": "bev-commercial-fleets", "health_basis": "best_tested_pack"}},
     # Dealer data. Empty until a dealer consents; never the locked US test's cars.
     "health-tekion": {"table": "health_test", "split": "train", "needs": CAR, "dealer_data": True,
                       "where": {"source": "tekion-service-tests", "powertrain": "BEV", "health_basis": "rated_capacity"}},
@@ -94,6 +97,20 @@ def current(c, name):
     if not v:
         raise SystemExit(f"{name}: no dataset yet. Run: python -m scripts.ml.pipeline all")
     return v
+
+
+def current_id(name):
+    with db.engine().connect() as c:
+        return current(c, name)
+
+
+def exists(name):
+    """Does a dealer dataset have rows? An open dataset always should, so load() it instead."""
+    with db.engine().connect() as c:
+        v = c.execute(text("SELECT v.status FROM ml.dataset_current x JOIN ml.dataset_version v ON v.id = x.dataset_version WHERE x.name = :n"), {"n": name}).scalar()
+    if v == "withdrawn":
+        raise SystemExit(f"{name}: a dealer withdrew. Run: python -m scripts.ml.pipeline build")
+    return v is not None
 
 
 def load(name, version=None):

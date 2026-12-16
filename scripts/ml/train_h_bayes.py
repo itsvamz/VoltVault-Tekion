@@ -10,7 +10,7 @@ The plan's hierarchy is model -> make -> fleet. The Zenodo file has no make or m
 health = b0[g] + b_age[g] * age + b_km[g] * odometer/10,000 km + b_reg[g] * (registration
 year - 2021) + noise, with noise sd learned per age group (older cars scatter more).
 Each band's coefficients are drawn around its powertrain's, and those around the
-fleet's (non-centred). The 429 PHEV cars join training only; every reported number is
+fleet's (non-centred). The 428 usable PHEV cars join training only; every reported number is
 on BEV cars. Ranges are the posterior predictive 80% interval, with no conformal step,
 so the small groups' ranges are the model's own; the report lists them per group.
 
@@ -34,6 +34,7 @@ from apps.api.app.ml import h_challengers as C  # noqa: E402
 from scripts import train_health_model as T  # noqa: E402
 from scripts.ml import evaluate as E  # noqa: E402
 from scripts.ml import h_common  # noqa: E402
+from scripts.ml.sources import zenodo  # noqa: E402
 
 DATASETS = ["zenodo-22643868", "tekion-service-tests"]
 CONSENT_GATED = True  # Tekion rows come only through governance.training_rows (pooled consent)
@@ -48,15 +49,10 @@ _CACHE = {}
 
 
 def phev_rows():
-    """The PHEV cars with a mileage and a BMS reading: 428 of the file's 429. [] if it is absent."""
-    from scripts.ml.sources import zenodo as Z
-
-    if not Z.RAW.exists():
-        return []
-    bands = {label: i for i, label in enumerate(Z.PHEV_BANDS.values())}
-    return [{"x": [r["age_years"], r["odometer_km"] / 10000, bands[r["pack_band"]]], "y": r["measured_health"],
-             "bms": r["bms_health"], "reg_year": (r["test_date"] - timedelta(days=r["extra"]["age_days"])).year, "powertrain": "PHEV"}
-            for r in Z.rows()[1] if r["powertrain"] == "PHEV" and r["odometer_km"] is not None and r["bms_health"] is not None]
+    """The plug-in hybrids with a mileage and a BMS reading: 428 of the file's 429."""
+    bands = {label: i for i, label in enumerate(zenodo.PHEV_BANDS.values())}
+    return [{"x": [r["age_years"], r["odometer_km"] / 10000, bands[r["pack_band"]]], "y": r["measured_health"], "bms": r["bms_health"],
+             "reg_year": (r["test_date"] - timedelta(days=r["extra"]["age_days"])).year, "powertrain": "PHEV"} for r in h_common.joined("health-phev")]
 
 
 def key(r):

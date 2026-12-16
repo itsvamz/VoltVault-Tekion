@@ -1,16 +1,21 @@
 """Training data platform (data plan step 2): loader, row rules, file storage, dataset versions."""
 
+import json
 import os
 import zipfile
 from datetime import date
+from pathlib import Path
 
 import pytest
 
+from apps.api.app import realworld
 from scripts import train_health_model as T
 from scripts.ml import datasets, db, pipeline, storage
 from scripts.ml.rows import HealthTest
+from scripts.ml.sources import rwth
 from scripts.ml.sources import zenodo as Z
 
+ROOT = Path(__file__).resolve().parents[3]
 SHEET = """<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
 <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>
 <row r="2"><c r="A2"><v>45874</v></c><c r="B2" t="s"><v>2</v></c></row>
@@ -52,8 +57,9 @@ def test_the_loader_gives_the_cars_the_model_in_use_learned_from():
     _, rows = Z.rows()
     assert len(rows) == 3171
     bev = [r for r in rows if r["powertrain"] == "BEV"]
-    got = [([r["age_years"], r["odometer_km"] / 10000, T.BANDS[r["pack_band"]]], r["measured_health"], r["bms_health"]) for r in bev]
-    assert got == [(r["x"], r["y"], r["bms"]) for r in T.load()]
+    assert len(bev) == 2742
+    known = json.loads((ROOT / "apps/api/tests/fixtures/zenodo_first_300.json").read_text())["rows"]
+    assert T.as_rows(bev[:300]) == known
 
 
 def test_a_bms_value_cannot_be_a_label_and_rejects_hide_the_value():
@@ -152,3 +158,37 @@ def test_rows_versions_and_withdrawal_on_postgres(monkeypatch):
         state = dict(c.execute(text("SELECT id, status FROM ml.dataset_version WHERE name = 'probe'")).all())
         assert state == {first: "ready", second: "withdrawn"}
         t.rollback()
+
+
+# --- readers: every training script reads a dataset version --------------------------------------
+
+
+def test_the_real_car_checks_in_the_app_match_the_settings_they_were_built_with():
+    """A change to the fleet prior or a reading's allowance needs scripts.ml.build_realworld again."""
+    stored = json.loads(realworld.DATA.read_text())
+    assert stored["inputs"] == json.loads(json.dumps(realworld.inputs()))
+    shipped = json.loads((ROOT / "apps/api/app/data/health_model.json").read_text())
+    assert stored["dataset_version"] == shipped["dataset_version"]
+
+
+def test_no_training_script_reads_a_local_dataset():
+    for path in [ROOT / "scripts/train_health_model.py", *sorted((ROOT / "scripts/ml").glob("*.py"))]:
+        if path.name != "build_trajectories.py":  # it makes the RWTH table from the hand-downloaded archive
+            text = path.read_text()
+            for name in ("used_ev_soh", "trajectories.csv", "service_tests.json\"", "openpyxl", "read_csv("):
+                assert name not in text or (path.name, name) == ("export_service_tests.py", "service_tests.json\""), (path.name, name)
+
+
+def test_rwth_rows_keep_order_usage_and_their_own_basis():
+    table, found = rwth.rows()
+    good, bad = pipeline.validate(table, found)
+    assert (len(good), bad) == (27, [])
+    assert {r.health_basis for r in good} == {"best_tested_pack"} and {r.measured_method for r in good} == {"measured_capacity"}
+    assert len({r.car_key for r in good}) == 9 and good[0].extra["usage"]["km_per_year"] > 0
+
+
+@pytest.mark.skipif(not os.getenv("ML_DATABASE_URL"), reason="needs the training database (ML_DATABASE_URL)")
+def test_the_stored_real_car_checks_are_rebuilt_exactly():
+    from scripts.ml import build_realworld
+
+    assert json.loads(json.dumps(build_realworld.build(T.load()))) == json.loads(realworld.DATA.read_text())

@@ -419,7 +419,7 @@ A row is checked against `platform/contracts.py` before it is stored. A row that
 | Original files, photos, backups | Private object storage, filed by checksum | A dataset is never rebuilt from a file on someone's laptop |
 | Full listing history | Iceberg tables on the same object storage | Only used-EV rows go to Postgres |
 
-Nothing here is built yet except the checks and migrations above. Until step 2, the training scripts read the files in the repo.
+Built so far (step 2, 17 Dec 2026): the ML database (Neon, schema `ml`), the originals in Backblaze B2, dataset versions with checksums, and run tracking in MLflow on the same database. Training scripts read dataset versions only. The app tables, photos, backups and Iceberg come in steps 7 to 12 (`docs/semifinal/PROGRESS_MODELS.md`).
 
 ### Battery results inside repair orders
 

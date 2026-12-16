@@ -25,3 +25,5 @@ alembic==1.16.1
 boto3==1.45.2
 dbt-core==1.12.8
 dbt-postgres==1.11.0
+# Run tracking: the server is the training database, so the small client is enough.
+mlflow-skinny==3.18.1

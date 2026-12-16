@@ -1,6 +1,7 @@
 """Step 1 of the data plan: a BMS value is never a label, a replaced pack is never judged by
 the car's age, one car has one key, and nothing dated later is used. All rows synthetic."""
 
+import os
 from datetime import date
 
 import pytest
@@ -213,7 +214,8 @@ def test_the_database_refuses_an_unknown_method(dealer):
 # --- the model in use can be rebuilt ----------------------------------------------------------------
 
 
-def test_the_health_model_in_use_is_rebuilt_exactly_from_the_repo(monkeypatch, tmp_path):
+@pytest.mark.skipif(not os.getenv("ML_DATABASE_URL"), reason="needs the training database (ML_DATABASE_URL)")
+def test_the_health_model_in_use_is_rebuilt_exactly_from_its_dataset(monkeypatch, tmp_path):
     import json
 
     from scripts import train_health_model as T

@@ -11,6 +11,8 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 
+from scripts.ml import settings
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -19,6 +21,7 @@ class NotConfigured(SystemExit):
 
 
 def url(value=None):
+    settings.load()
     given = (value or os.getenv("ML_DATABASE_URL", "")).strip()
     if not given:
         raise NotConfigured("Set ML_DATABASE_URL to the training database, then run: python -m scripts.ml.pipeline all")

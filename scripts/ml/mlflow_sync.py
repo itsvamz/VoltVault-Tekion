@@ -95,7 +95,7 @@ def main():
     ap.add_argument("action", choices=["push", "pull"])
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
-    if not tracking.enabled():
+    if not tracking.server():
         raise SystemExit("Set MLFLOW_TRACKING_URI (the scale profile's MLflow server)")
     if args.action == "push":
         print(json.dumps(push(), indent=1))
