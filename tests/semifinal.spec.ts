@@ -26,6 +26,43 @@ test("semifinal demo: test next, second life, capture, publish", async ({
     .filter({ hasText: "Plan a second-life route" });
   await expect(secondLife.first()).toBeVisible();
 
+  // Every "How?" popover on the staff pages opens whole: no box around it cuts it off.
+  const cut: string[] = [];
+  for (const path of [
+    "/circularity",
+    "/",
+    "/vehicles/2",
+    "/settings/sources",
+  ]) {
+    await page.goto(path);
+    const how = page.locator(".how-btn");
+    await expect(how.first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    for (let i = 0; i < (await how.count()); i++) {
+      if (!(await how.nth(i).isVisible())) continue;
+      await how.nth(i).click();
+      const clippedBy = await page.locator(".how-pop").evaluate((pop) => {
+        const r = pop.getBoundingClientRect();
+        for (let el = pop.parentElement; el; el = el.parentElement) {
+          if (el === document.body) break;
+          const o = getComputedStyle(el);
+          const b = el.getBoundingClientRect();
+          const hides = (v: string) => v === "hidden" || v === "clip";
+          if (
+            (hides(o.overflowY) && (r.bottom > b.bottom || r.top < b.top)) ||
+            (hides(o.overflowX) && (r.right > b.right || r.left < b.left))
+          )
+            return el.className || el.tagName;
+        }
+        return null;
+      });
+      const label = await how.nth(i).getAttribute("aria-label");
+      if (clippedBy) cut.push(`${path}: ${label} (${clippedBy})`);
+      await page.keyboard.press("Escape");
+    }
+  }
+  expect(cut).toEqual([]);
+
   // A technician measures the top pack; the queue drops it.
   await page.context().clearCookies();
   await signIn(page, "technician");

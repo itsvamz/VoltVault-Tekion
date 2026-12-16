@@ -1184,3 +1184,14 @@ The current-code PostgreSQL run is the figure the app and README quote.
 - **Tests:** 315 backend tests passed, 4 skipped (ONNX, PostgreSQL row-level security,
   Redpanda, and the Zenodo check because its raw file was not downloaded). 20 browser
   tests passed, including OCR. ruff, typecheck, build and format check passed.
+
+## 16 Dec 2026: README for the judges and the "How?" popover fix
+
+- **README:** rewritten around the brief: the problem, the dealership flow, one worked
+  example, test results, Tekion status and limits. The long detail moved to
+  `docs/models.md` and `docs/development.md`. New screenshots are in `docs/images/`.
+- **Fix:** the "How?" popover was cut off on the Circularity strip, the dashboard's AI
+  panel and the vehicle health card. `tests/semifinal.spec.ts` now opens every "How?" on
+  four staff pages and checks that nothing clips it.
+- **Tests:** 315 backend tests passed, 4 skipped; 20 browser tests passed. ruff,
+  typecheck, build and format check passed.

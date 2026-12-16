@@ -5672,6 +5672,15 @@ main .segments button.selected {
   border-radius: var(--radius);
   overflow: hidden;
 }
+/* An open "How?" popover must reach past its box, so stop clipping while it is open. */
+.ai-copilot:has(.how-pop),
+.card.summary:has(.how-pop),
+.circ-kpis:has(.how-pop) {
+  overflow: visible;
+}
+.circ-kpis:has(.how-pop) .circ-kpi-green {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
 .circ-kpis > div {
   border: 0;
   border-right: 1px solid var(--line);
