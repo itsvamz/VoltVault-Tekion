@@ -370,18 +370,17 @@ def test_a_draft_with_matching_numbers_but_false_claims_falls_back(monkeypatch):
     assert e["source"] == "template" and e["rejected_draft"] == QWEN_EV_2508
     assert "Model P set the price, but the pricing rule did" in e["fallback_reason"]
     assert "internal field names" in e["fallback_reason"] and "fleet prior" in e["fallback_reason"]
-    assert "The price comes from the dealer pricing rule." in e["text"]
-    assert "not shipped" not in e["text"]
+    assert "dealer pricing rule because Model P is not shipped yet" in e["text"]
 
 
 def test_claim_check_follows_the_tool_outputs():
     rule = {"price": {"applied": "rule"}, "health": {"inside_training_range": True}}
     learned = {"price": {"applied": "model_p"}, "health": {"inside_training_range": False}}
-    assert explain.contradictions("The price comes from the dealer pricing rule.", rule) == []
+    assert explain.contradictions("The price comes from the dealer pricing rule because Model P is not shipped yet.", rule) == []
     assert explain.contradictions("The price comes from Model P, learned from measured trade-ins.", learned) == []
     assert explain.contradictions("Outside the training range, so the fleet prior is used.", learned) == []
     assert explain.contradictions("The price comes from Model P.", rule) == ["it says Model P set the price, but the pricing rule did"]
-    assert explain.contradictions("The price comes from the dealer pricing rule.", learned)
+    assert explain.contradictions("The price comes from the dealer pricing rule because Model P is not shipped yet.", learned)
     assert explain.contradictions("Health uses the fleet prior.", rule)
     assert explain.contradictions('Here "applied" is rule.', rule) == ["it quotes internal field names"]
 

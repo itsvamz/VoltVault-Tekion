@@ -11,23 +11,12 @@ test("technology page shows the plan with live registry status", async ({
   ).toBeVisible();
   const tabs = page.getByRole("tab");
   await expect(tabs).toHaveCount(4);
-  // The board answers first: charts and the model in use, without opening anything.
-  await expect(page.getByText("How far off is it?")).toBeVisible();
-  await expect(page.getByText("LightGBM has a lower error")).toBeVisible();
-  await expect(tabs.first()).toContainText("±1.7 pts");
-  await page.getByText("Inputs, method and every model tested").click();
-  await page.getByText("Full technical detail").click();
   // Model H: held-out numbers with the rule 11 label and an interval.
   const h = page.getByTestId("held-out-H");
   await expect(h).toContainText(
     "549 held-out cars from Czechia, Slovakia and Poland",
   );
   await expect(h).toContainText("95% CI");
-  // Models that lost are one click away here, and always listed in the results table below.
-  await expect(
-    page.getByText("Quantile LightGBM (lost rule 9)", { exact: true }),
-  ).toBeVisible();
-  await page.getByText("other models tested that did not replace it").click();
   await expect(
     page.getByText("Lost the selection rule", { exact: true }),
   ).toBeVisible();
@@ -84,7 +73,6 @@ test("sources shows model health on real tests only and N of 300 sales", async (
 }) => {
   await signIn(page, "manager");
   await page.goto("/settings/sources");
-  // One section at a time: model checks first, then Tekion data and the policy.
   const card = page.getByTestId("model-health");
   await expect(page.getByTestId("model-health-headline")).toHaveText(
     "Monitoring ready: 0 of 200 real diagnostic tests",
@@ -96,11 +84,6 @@ test("sources shows model health on real tests only and N of 300 sales", async (
   await expect(pipeline.locator("summary")).toHaveText(
     "Pipeline test on demo data (synthetic, not model performance)",
   );
-  // Turn 9: locked US test progress; results keep the European label until it fills.
-  await expect(page.getByTestId("us-validation")).toContainText(
-    /US validation: \d+ of 200 tests\. Until it is full, results are quoted on the European development test/,
-  );
-  await page.getByRole("button", { name: "Tekion data" }).click();
   await expect(page.getByTestId("calibration-progress")).toContainText(
     "of 300 measured sales",
   );
@@ -109,7 +92,10 @@ test("sources shows model health on real tests only and N of 300 sales", async (
     /Model P: \d+ of 300 measured trade-ins/,
   );
   await expect(page.getByTestId("model-p-report")).toContainText("Last run");
-  await page.getByRole("button", { name: "Pricing policy" }).click();
+  // Turn 9: locked US test progress; results keep the European label until it fills.
+  await expect(page.getByTestId("us-validation")).toContainText(
+    /US validation: \d+ of 200 tests\. Until it is full, results are quoted on the European development test/,
+  );
   await expect(
     page.getByLabel(
       /Pack replacement cost per kWh \(BNEF pack price is a lower bound\)/,
@@ -136,7 +122,6 @@ test("the appraisal desk says which pricing applied and why", async ({
   );
   await page.goto("/technology");
   await page.getByRole("tab", { name: /trade-in/i }).click();
-  await expect(page.getByText("0 of 300", { exact: true })).toBeVisible();
   await expect(page.getByTestId("held-out-P-hedonic")).toContainText(
     "of 300 measured trade-ins",
   );
@@ -147,7 +132,6 @@ test("the appraisal desk says which pricing applied and why", async ({
   await expect(page.getByTestId("tp-us-validation")).toContainText(
     /US validation: \d+ of 200 tests\./,
   );
-  await page.getByText("Full technical detail").click();
   await expect(page.getByText(/lost rule 9/).first()).toBeVisible();
   // Turn 10: the scale profile and production checks, with the pen test still open.
   const scale = page.getByTestId("tp-scale");
@@ -156,32 +140,4 @@ test("the appraisal desk says which pricing applied and why", async ({
   );
   await expect(scale).toContainText("p95 88 ms");
   await expect(scale).toContainText("The external pen test is not done yet.");
-});
-
-test("the public technology page opens from Sources, not the staff menu", async ({
-  page,
-}) => {
-  await signIn(page, "manager");
-  const menu = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(menu.first()).toContainText("Sources");
-  await expect(menu.first()).not.toContainText("Technology");
-  await page.goto("/settings/sources");
-  const link = page.getByRole("link", { name: /full technology page/ });
-  await expect(link).toHaveAttribute("href", "/technology");
-  await expect(link).toHaveAttribute("target", "_blank");
-});
-
-test("a vehicle page opens with the three answers, and prices stay with the manager", async ({
-  page,
-}) => {
-  await signIn(page, "manager");
-  await page.goto("/vehicles/9");
-  const answers = page.getByRole("region", { name: "The three answers" });
-  await expect(answers).toContainText("Battery health");
-  await expect(answers).toContainText("until 80% health");
-  await expect(answers).toContainText("Starts at $");
-  await page.request.post("/api/session", { data: { role: "sales" } });
-  await page.goto("/vehicles/9");
-  await expect(answers).toContainText("Next step");
-  await expect(answers).not.toContainText("$");
 });

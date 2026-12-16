@@ -11,20 +11,11 @@ import {
   Hourglass,
 } from "lucide-react";
 import * as F from "./facts";
-import {
-  BuildProgress,
-  FlowStrip,
-  Panel,
-  PillarBoard,
-  TekionLoop,
-  TrustRow,
-  headline,
-} from "./TechBoard";
 
 /** docs/TECH_PLAN.md as a page. Model status, training data, domain and held-out
  * numbers come from GET /api/public/model-registry; the rest mirrors the plan's text. */
 
-export type Metric = {
+type Metric = {
   inside?: number;
   rows?: number;
   coverage_wilson?: number[] | null;
@@ -35,7 +26,7 @@ export type Metric = {
   mean_width: number;
   mean_width_ci: number[] | null;
 };
-export type RegistryModel = {
+type RegistryModel = {
   id: string;
   name: string;
   role: string;
@@ -62,7 +53,7 @@ export type RegistryModel = {
   watch?: string;
   note?: string;
 };
-export type Registry = {
+type Registry = {
   as_of: string;
   models: RegistryModel[];
   us_validation?: { label: string; locked: boolean; note: string };
@@ -571,38 +562,6 @@ function ModelPanel({ p, reg }: { p: Pillar; reg?: Registry }) {
           ? ["P", "P-hedonic"]
           : [p.id];
   const models = reg?.models.filter((m) => ids.includes(m.id)) ?? [];
-  // A long list keeps the models in use in view; every tested model is still listed below them.
-  const shown =
-    models.length > 4 ? models.filter((m) => m.status === "in_use") : models;
-  const rest = models.filter((m) => !shown.includes(m));
-  const entry = (m: RegistryModel) => (
-    <section key={m.id} className={`tp-reg ${m.status}`}>
-      <p>
-        <span className={`tp-status ${m.status}`}>
-          {STATUS_LABEL[m.status]}
-        </span>{" "}
-        <strong>{m.name}</strong> <code>{m.version}</code>
-      </p>
-      <p>{m.method}</p>
-      <p className="muted small">
-        Trained on:{" "}
-        {m.training.datasets.length
-          ? m.training.datasets
-              .map((d) => DATASET_NAMES[d]?.label ?? d)
-              .join(", ")
-          : "no training data"}
-        {m.training.note ? `. ${m.training.note}` : ""}
-      </p>
-      <Held m={m} />
-      {m.watch && m.status === "in_use" && (
-        <p className="tp-watch small">
-          <strong>Watch item:</strong> {m.watch}.
-        </p>
-      )}
-      {m.held_out && m.note && <p className="muted small">{m.note}.</p>}
-      {m.planned && <p className="muted small">Next: {m.planned}.</p>}
-    </section>
-  );
   return (
     <div className="tp-model">
       <div>
@@ -647,17 +606,34 @@ function ModelPanel({ p, reg }: { p: Pillar; reg?: Registry }) {
         {!reg ? (
           <p className="tp-none">Loading the model registry…</p>
         ) : (
-          <>
-            {shown.map(entry)}
-            {rest.length > 0 && (
-              <details className="tp-more">
-                <summary>
-                  {rest.length} other models tested that did not replace it
-                </summary>
-                {rest.map(entry)}
-              </details>
-            )}
-          </>
+          models.map((m) => (
+            <section key={m.id} className={`tp-reg ${m.status}`}>
+              <p>
+                <span className={`tp-status ${m.status}`}>
+                  {STATUS_LABEL[m.status]}
+                </span>{" "}
+                <strong>{m.name}</strong> <code>{m.version}</code>
+              </p>
+              <p>{m.method}</p>
+              <p className="muted small">
+                Trained on:{" "}
+                {m.training.datasets.length
+                  ? m.training.datasets
+                      .map((d) => DATASET_NAMES[d]?.label ?? d)
+                      .join(", ")
+                  : "no training data"}
+                {m.training.note ? `. ${m.training.note}` : ""}
+              </p>
+              <Held m={m} />
+              {m.watch && m.status === "in_use" && (
+                <p className="tp-watch small">
+                  <strong>Watch item:</strong> {m.watch}.
+                </p>
+              )}
+              {m.held_out && m.note && <p className="muted small">{m.note}.</p>}
+              {m.planned && <p className="muted small">Next: {m.planned}.</p>}
+            </section>
+          ))
         )}
       </div>
     </div>
@@ -926,241 +902,186 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
       </header>
 
       <main>
-        <section className="tb">
-          <div className="tb-inner">
-            <div className="tb-head">
-              <h1>The technology behind VoltVault</h1>
-              <p>
-                Three questions about a used EV battery, answered with evidence.
-                A person always makes the final call.
-              </p>
-              {reg.isError && (
-                <p className="tp-none">
-                  The model registry could not be loaded, so live model status
-                  is not shown.
-                </p>
-              )}
-            </div>
-            <FlowStrip />
-
-            <div
-              className="tb-tabs"
-              role="tablist"
-              aria-label="Models"
-              onKeyDown={onKey}
-            >
-              {PILLARS.map((x, i) => {
-                const h = headline(x.id, reg.data);
-                return (
-                  <button
-                    key={x.id}
-                    ref={(el) => {
-                      tabs.current[i] = el;
-                    }}
-                    role="tab"
-                    id={`tp-tab-${x.id}`}
-                    aria-selected={i === active}
-                    aria-controls={`tp-panel-${x.id}`}
-                    tabIndex={i === active ? 0 : -1}
-                    className="tb-tab"
-                    onClick={() => setActive(i)}
-                  >
-                    <span className="tb-tab-name">
-                      <x.icon size={17} aria-hidden="true" /> {x.name}
-                    </span>
-                    <strong>{h.value}</strong>
-                    <small>{h.text}</small>
-                    <em>{h.tag}</em>
-                  </button>
-                );
-              })}
-            </div>
-
-            <section
-              role="tabpanel"
-              id={`tp-panel-${p.id}`}
-              aria-labelledby={`tp-tab-${p.id}`}
-            >
-              <h2 className="sr-only">{p.name}</h2>
-              <PillarBoard id={p.id} reg={reg.data} />
-              <details className="tb-detail">
-                <summary>Inputs, method and every model tested</summary>
-                <ModelPanel p={p} reg={reg.data} />
-              </details>
-            </section>
-
-            <div className="tb-grid">
-              <Panel title="Why you can trust it" wide>
-                <TrustRow />
-              </Panel>
-              <Panel
-                title="How it fits with Tekion"
-                note="Built and tested on our own sandbox with synthetic data. Live access needs Tekion's partner approval."
-                wide
+        <section className="tp-hero">
+          <h1>The technology behind VoltVault</h1>
+          <p>
+            A health model trained on 2,742 real EVs, a life forecast and a
+            pricing rule answer the three questions in the problem statement:
+            battery health, remaining life and fair trade-in price. An appraisal
+            agent ties them into one offer that a person approves. A model ships
+            only if it beats the simpler one already in use.
+          </p>
+          {reg.isError && (
+            <p className="tp-none">
+              The model registry could not be loaded, so live model status is
+              not shown.
+            </p>
+          )}
+          <div
+            className="tp-tabs"
+            role="tablist"
+            aria-label="Models"
+            onKeyDown={onKey}
+          >
+            {PILLARS.map((x, i) => (
+              <button
+                key={x.id}
+                ref={(el) => {
+                  tabs.current[i] = el;
+                }}
+                role="tab"
+                id={`tp-tab-${x.id}`}
+                aria-selected={i === active}
+                aria-controls={`tp-panel-${x.id}`}
+                tabIndex={i === active ? 0 : -1}
+                className="tp-tab"
+                onClick={() => setActive(i)}
               >
-                <TekionLoop />
-              </Panel>
-              <Panel title="Build progress">
-                <BuildProgress
-                  steps={BUILD.map(([, , task, state]) => ({ task, state }))}
-                />
-              </Panel>
-              <Panel title="Engineering checks">
-                <dl className="tb-stats">
-                  <div>
-                    <dt>{F.TESTS_PASSING}</dt>
-                    <dd>tests passing</dd>
-                  </div>
-                  <div>
-                    <dt>88 ms</dt>
-                    <dd>for 95% of appraisals in our load test</dd>
-                  </div>
-                </dl>
-              </Panel>
-              <Panel title="Still open">
-                <ul className="tb-open">
-                  <li>US accuracy check: needs 200 US battery tests</li>
-                  <li>Price model: needs 300 measured trade-ins</li>
-                  <li>External security test</li>
-                </ul>
-              </Panel>
-            </div>
+                <x.icon size={22} aria-hidden="true" />
+                <span>
+                  <strong>{x.name}</strong>
+                  <small>{x.id === "agent" ? "Agent" : `Model ${x.id}`}</small>
+                </span>
+              </button>
+            ))}
           </div>
         </section>
 
-        <details className="tp-full">
-          <summary>
-            Full technical detail
-            <small>
-              Result tables, rules, data platform and build order, for reviewers
-            </small>
-          </summary>
-          <HealthResults reg={reg.data} />
-          <LifeResults reg={reg.data} />
+        <section
+          className="tp-panel"
+          role="tabpanel"
+          id={`tp-panel-${p.id}`}
+          aria-labelledby={`tp-tab-${p.id}`}
+        >
+          <h2 className="sr-only">{p.name}</h2>
+          <ModelPanel p={p} reg={reg.data} />
+        </section>
 
-          <section className="tp-section" aria-labelledby="tp-rules">
-            <h2 id="tp-rules">Robustness rules (apply to H, L and P)</h2>
-            <div className="tp-rule-groups">
-              {RULES.map((g, gi) => (
-                <div key={g.group}>
-                  <h3>{g.group}</h3>
-                  <ol
-                    start={
-                      1 +
-                      RULES.slice(0, gi).reduce((n, x) => n + x.items.length, 0)
-                    }
-                  >
-                    {g.items.map(([t, d]) => (
-                      <li key={t}>
-                        <strong>{t}.</strong> {d}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              ))}
-            </div>
-          </section>
+        <HealthResults reg={reg.data} />
+        <LifeResults reg={reg.data} />
 
-          <section className="tp-section" aria-labelledby="tp-platform">
-            <h2 id="tp-platform">Tekion data platform</h2>
-            <p>
-              Tekion data trains all three models, and approved appraisals flow
-              back into Tekion. Access goes through Tekion's Automotive Partner
-              Cloud after approval and a signed data agreement; endpoint details
-              are partner-gated and not assumed here.
-            </p>
-            <ol className="tp-platform" aria-label="Data flow, left to right">
-              {PLATFORM.map((b, i) => (
-                <li key={b.title}>
-                  <div className="tp-flow-box">
-                    <span className="tp-flow-title">{b.title}</span>
-                    <ul>
-                      {b.items.map((x) => (
-                        <li key={x}>{x}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  {i < PLATFORM.length - 1 && (
-                    <ArrowRight
-                      size={18}
-                      aria-hidden="true"
-                      className="tp-flow-arrow"
-                    />
-                  )}
-                </li>
-              ))}
-            </ol>
-            <h3>The loop that makes it learn</h3>
-            <ol className="tp-list">
-              {LOOP.map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ol>
-            <p className="muted small">
-              The limit is labels, not volume: most Tekion events carry no
-              battery measurement, so the platform's first job is to make each
-              battery test easy to capture and connect.
-            </p>
-            <h3>Scale profile and production checks</h3>
-            <p className="muted small">
-              The pilot stays one database, one API and one worker. Each scale
-              tool is a configuration change, runnable locally:
-            </p>
-            <ul className="tp-list" data-testid="tp-scale">
-              {SCALE.map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="tp-section" aria-labelledby="tp-build">
-            <h2 id="tp-build">Build order</h2>
-            <div className="tp-scroll">
-              <table className="tp-table tp-build">
-                <thead>
-                  <tr>
-                    <th scope="col">#</th>
-                    <th scope="col">Track</th>
-                    <th scope="col">Task</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">When</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {BUILD.map(([n, track, task, step, when]) => (
-                    <tr key={n}>
-                      <td>{n}</td>
-                      <td>{track}</td>
-                      <th scope="row">{task}</th>
-                      <td>
-                        <span className={`tp-step ${step}`}>
-                          {STEP_LABEL[step]}
-                        </span>
-                      </td>
-                      <td>{when}</td>
-                    </tr>
+        <section className="tp-section" aria-labelledby="tp-rules">
+          <h2 id="tp-rules">Robustness rules (apply to H, L and P)</h2>
+          <div className="tp-rule-groups">
+            {RULES.map((g, gi) => (
+              <div key={g.group}>
+                <h3>{g.group}</h3>
+                <ol
+                  start={
+                    1 +
+                    RULES.slice(0, gi).reduce((n, x) => n + x.items.length, 0)
+                  }
+                >
+                  {g.items.map(([t, d]) => (
+                    <li key={t}>
+                      <strong>{t}.</strong> {d}
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                </ol>
+              </div>
+            ))}
+          </div>
+        </section>
 
-          <section className="tp-section" aria-labelledby="tp-not">
-            <h2 id="tp-not">Not in the plan</h2>
-            <p>
-              Health from charging-voltage curves (physics-informed models such
-              as <Chip r={LINKS.pinn} />
-              ). It needs detailed voltage and current curves, which
-              connected-car APIs generally do not expose. Revisit only if a data
-              source with raw curves is confirmed.
+        <section className="tp-section" aria-labelledby="tp-platform">
+          <h2 id="tp-platform">Tekion data platform</h2>
+          <p>
+            Tekion data trains all three models, and approved appraisals flow
+            back into Tekion. Access goes through Tekion's Automotive Partner
+            Cloud after approval and a signed data agreement; endpoint details
+            are partner-gated and not assumed here.
+          </p>
+          <ol className="tp-platform" aria-label="Data flow, left to right">
+            {PLATFORM.map((b, i) => (
+              <li key={b.title}>
+                <div className="tp-flow-box">
+                  <span className="tp-flow-title">{b.title}</span>
+                  <ul>
+                    {b.items.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                </div>
+                {i < PLATFORM.length - 1 && (
+                  <ArrowRight
+                    size={18}
+                    aria-hidden="true"
+                    className="tp-flow-arrow"
+                  />
+                )}
+              </li>
+            ))}
+          </ol>
+          <h3>The loop that makes it learn</h3>
+          <ol className="tp-list">
+            {LOOP.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ol>
+          <p className="muted small">
+            The limit is labels, not volume: most Tekion events carry no battery
+            measurement, so the platform's first job is to make each battery
+            test easy to capture and connect.
+          </p>
+          <h3>Scale profile and production checks</h3>
+          <p className="muted small">
+            The pilot stays one database, one API and one worker. Each scale
+            tool is a configuration change, runnable locally:
+          </p>
+          <ul className="tp-list" data-testid="tp-scale">
+            {SCALE.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="tp-section" aria-labelledby="tp-build">
+          <h2 id="tp-build">Build order</h2>
+          <div className="tp-scroll">
+            <table className="tp-table tp-build">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Track</th>
+                  <th scope="col">Task</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">When</th>
+                </tr>
+              </thead>
+              <tbody>
+                {BUILD.map(([n, track, task, step, when]) => (
+                  <tr key={n}>
+                    <td>{n}</td>
+                    <td>{track}</td>
+                    <th scope="row">{task}</th>
+                    <td>
+                      <span className={`tp-step ${step}`}>
+                        {STEP_LABEL[step]}
+                      </span>
+                    </td>
+                    <td>{when}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="tp-section" aria-labelledby="tp-not">
+          <h2 id="tp-not">Not in the plan</h2>
+          <p>
+            Health from charging-voltage curves (physics-informed models such as{" "}
+            <Chip r={LINKS.pinn} />
+            ). It needs detailed voltage and current curves, which connected-car
+            APIs generally do not expose. Revisit only if a data source with raw
+            curves is confirmed.
+          </p>
+          {reg.data && (
+            <p className="muted small">
+              Model registry as of {reg.data.as_of}.
             </p>
-            {reg.data && (
-              <p className="muted small">
-                Model registry as of {reg.data.as_of}.
-              </p>
-            )}
-          </section>
-        </details>
+          )}
+        </section>
       </main>
     </div>
   );

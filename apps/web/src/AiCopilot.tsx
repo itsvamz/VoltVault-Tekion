@@ -260,9 +260,9 @@ export function AiCopilot({ api, role }: { api: Api; role: string }) {
       </div>
 
       <footer className="ai-copilot-foot">
-        <span className="ai-ask-label">
-          <MessageCircle size={16} /> Ask the AI
-        </span>
+        <button type="button" className="ai-ask" onClick={() => askAssistant()}>
+          <MessageCircle size={16} /> Ask VoltVault AI
+        </button>
         {QUESTIONS.map((question) => (
           <button
             key={question}

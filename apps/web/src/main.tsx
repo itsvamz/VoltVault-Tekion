@@ -12,6 +12,7 @@ import {
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
   BatteryCharging,
+  Cpu,
   Plug,
   Car,
   FileText,
@@ -186,6 +187,7 @@ function App() {
     { p: "/reports", t: "Reports", Icon: FileText },
     { p: "/circularity", t: "Circularity", Icon: Recycle },
     { p: "/settings/sources", t: "Sources", Icon: Settings },
+    { p: "/technology", t: "Technology", Icon: Cpu },
     ...(session.data.role === "manager"
       ? [{ p: "/tekion-sync", t: "Tekion sync", Icon: Plug }]
       : []),
@@ -310,7 +312,7 @@ const ROLES = [
     icon: Users,
     title: "Sales associate",
     blurb:
-      "Show a buyer the evidence: sanitized summaries and published reports only.",
+      "Show a buyer the evidence — sanitized summaries and published reports only.",
     can: [
       "Read-only vehicle view",
       "Published buyer reports",
@@ -373,13 +375,13 @@ const PREVIEWS = [
       {
         title: "Test these next",
         text: "Ranked by decision value",
-        at: [19.8, 43.5],
+        at: [19.8, 37.4],
       },
-      { title: "Circularity", text: "CO\u2082e kept in use", at: [46.4, 43.5] },
+      { title: "Circularity", text: "CO\u2082e kept in use", at: [46.4, 37.4] },
       {
         title: "Second-life supply",
         text: "MWh below 70%, by year",
-        at: [73, 43.5],
+        at: [73, 37.4],
       },
     ],
   },
@@ -392,17 +394,17 @@ const PREVIEWS = [
       {
         title: "Health range",
         text: "With an evidence grade",
-        at: [27.6, 23],
+        at: [19.7, 27.5],
       },
       {
         title: "Remaining life",
         text: "Years to 80% and 70%",
-        at: [46.6, 23],
+        at: [19.7, 67.9],
       },
       {
         title: "Offer",
         text: "Battery-adjusted, reason shown",
-        at: [73.2, 21.4],
+        at: [73.3, 30.8],
       },
     ],
   },
@@ -711,7 +713,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
 
       {sessionExpired && (
         <div className="lp-alert" role="status">
-          Session expired. Sign back in to continue.
+          Session expired — sign back in to continue.
         </div>
       )}
 
@@ -1223,7 +1225,7 @@ function Login({
           <h2 className="login-card-title">Select your role</h2>
           {sessionExpired && (
             <div className="error" role="status" style={{ marginBottom: 12 }}>
-              Session expired. Your draft is saved locally.
+              Session expired — your draft is saved locally.
             </div>
           )}
           <div className="login-roles">

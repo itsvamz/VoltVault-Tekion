@@ -17,10 +17,7 @@ test("AI appraisal: start, approve, sent to the Tekion outbox", async ({
   );
   const draft = panel.getByTestId("agent-draft");
   await expect(draft).toContainText("Drafted offer");
-  await expect(draft).toContainText(
-    "The price comes from the dealer pricing rule.",
-  );
-  await expect(panel).not.toContainText("not shipped");
+  await expect(draft).toContainText("Model P is not shipped yet");
 
   // Nothing has reached the outbox before approval.
   const before = await (

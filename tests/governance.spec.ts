@@ -4,7 +4,7 @@ test("policy versions, appraisal inputs, warranty and evidence review", async ({
   page,
 }) => {
   await signIn(page);
-  await page.goto("/settings/sources?tab=policy");
+  await page.goto("/settings/sources");
   await expect(
     page.getByRole("button", { name: "Save new policy version" }),
   ).toBeVisible();
