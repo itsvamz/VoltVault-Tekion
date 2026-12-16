@@ -1,0 +1,885 @@
+{
+ "model": "model_l",
+ "version": "model-l-v1",
+ "as_of": "2026-12-15",
+ "datasets": [
+  "bev-commercial-fleets"
+ ],
+ "held_out": {
+  "label": "9 RWTH fleet vehicles (Germany, 2014 to 2016), leave one vehicle out, last reading hidden",
+  "vehicles": 9,
+  "rows": 9,
+  "kind": "leave one vehicle out"
+ },
+ "range": "80%",
+ "methods": {
+  "model_l": {
+   "cars": 9,
+   "rows": 9,
+   "mean_abs_error": 5.428,
+   "mean_abs_error_ci": [
+    2.427,
+    8.996
+   ],
+   "coverage": 0.778,
+   "coverage_ci": [
+    0.444,
+    1.0
+   ],
+   "mean_width": 17.285,
+   "mean_width_ci": [
+    16.101,
+    18.436
+   ],
+   "by_age_group": [
+    {
+     "from_years": 0,
+     "cars": 9,
+     "rows": 9,
+     "mean_abs_error": 5.428,
+     "mean_abs_error_ci": [
+      2.607,
+      9.166
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 17.285,
+     "mean_width_ci": [
+      15.999,
+      18.415
+     ]
+    },
+    {
+     "from_years": 3,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 4,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 5,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 7,
+     "cars": 0,
+     "rows": 0
+    }
+   ],
+   "inside": 7,
+   "coverage_wilson": [
+    0.453,
+    0.937
+   ],
+   "improvement_vs_in_use": {
+    "improvement": -1.053,
+    "ci": [
+     -3.387,
+     0.659
+    ]
+   },
+   "name": "Model L (Kalman filter)"
+  },
+  "model_l_usage": {
+   "cars": 9,
+   "rows": 9,
+   "mean_abs_error": 5.86,
+   "mean_abs_error_ci": [
+    3.345,
+    9.024
+   ],
+   "coverage": 0.778,
+   "coverage_ci": [
+    0.444,
+    1.0
+   ],
+   "mean_width": 17.285,
+   "mean_width_ci": [
+    16.101,
+    18.436
+   ],
+   "by_age_group": [
+    {
+     "from_years": 0,
+     "cars": 9,
+     "rows": 9,
+     "mean_abs_error": 5.86,
+     "mean_abs_error_ci": [
+      3.499,
+      8.939
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 17.285,
+     "mean_width_ci": [
+      15.999,
+      18.415
+     ]
+    },
+    {
+     "from_years": 3,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 4,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 5,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 7,
+     "cars": 0,
+     "rows": 0
+    }
+   ],
+   "inside": 7,
+   "coverage_wilson": [
+    0.453,
+    0.937
+   ],
+   "improvement_vs_in_use": {
+    "improvement": -1.485,
+    "ci": [
+     -3.903,
+     0.597
+    ]
+   },
+   "name": "Model L with the usage adjuster"
+  },
+  "bayes_line": {
+   "cars": 9,
+   "rows": 9,
+   "mean_abs_error": 4.375,
+   "mean_abs_error_ci": [
+    2.231,
+    7.142
+   ],
+   "coverage": 0.444,
+   "coverage_ci": [
+    0.111,
+    0.778
+   ],
+   "mean_width": 5.855,
+   "mean_width_ci": [
+    5.667,
+    6.042
+   ],
+   "by_age_group": [
+    {
+     "from_years": 0,
+     "cars": 9,
+     "rows": 9,
+     "mean_abs_error": 4.375,
+     "mean_abs_error_ci": [
+      2.288,
+      7.281
+     ],
+     "coverage": 0.444,
+     "coverage_ci": [
+      0.111,
+      0.778
+     ],
+     "mean_width": 5.855,
+     "mean_width_ci": [
+      5.674,
+      6.059
+     ]
+    },
+    {
+     "from_years": 3,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 4,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 5,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 7,
+     "cars": 0,
+     "rows": 0
+    }
+   ],
+   "inside": 4,
+   "coverage_wilson": [
+    0.189,
+    0.733
+   ],
+   "name": "Today's Bayesian line (in use)"
+  },
+  "fleet_slope": {
+   "cars": 9,
+   "rows": 9,
+   "mean_abs_error": 4.964,
+   "mean_abs_error_ci": [
+    2.367,
+    7.963
+   ],
+   "coverage": 0.778,
+   "coverage_ci": [
+    0.444,
+    1.0
+   ],
+   "mean_width": 14.189,
+   "mean_width_ci": [
+    13.405,
+    14.925
+   ],
+   "by_age_group": [
+    {
+     "from_years": 0,
+     "cars": 9,
+     "rows": 9,
+     "mean_abs_error": 4.964,
+     "mean_abs_error_ci": [
+      2.449,
+      8.101
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 14.189,
+     "mean_width_ci": [
+      13.383,
+      14.923
+     ]
+    },
+    {
+     "from_years": 3,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 4,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 5,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 7,
+     "cars": 0,
+     "rows": 0
+    }
+   ],
+   "inside": 7,
+   "coverage_wilson": [
+    0.453,
+    0.937
+   ],
+   "improvement_vs_in_use": {
+    "improvement": -0.589,
+    "ci": [
+     -1.25,
+     0.131
+    ]
+   },
+   "name": "Fleet-average slope"
+  },
+  "car_line": {
+   "cars": 9,
+   "rows": 9,
+   "mean_abs_error": 7.325,
+   "mean_abs_error_ci": [
+    3.049,
+    12.449
+   ],
+   "coverage": 0.778,
+   "coverage_ci": [
+    0.444,
+    1.0
+   ],
+   "mean_width": 23.052,
+   "mean_width_ci": [
+    19.138,
+    25.674
+   ],
+   "by_age_group": [
+    {
+     "from_years": 0,
+     "cars": 9,
+     "rows": 9,
+     "mean_abs_error": 7.325,
+     "mean_abs_error_ci": [
+      3.285,
+      12.554
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 23.052,
+     "mean_width_ci": [
+      19.131,
+      25.667
+     ]
+    },
+    {
+     "from_years": 3,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 4,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 5,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 7,
+     "cars": 0,
+     "rows": 0
+    }
+   ],
+   "inside": 7,
+   "coverage_wilson": [
+    0.453,
+    0.937
+   ],
+   "improvement_vs_in_use": {
+    "improvement": -2.95,
+    "ci": [
+     -7.542,
+     0.177
+    ]
+   },
+   "name": "Per-car straight line"
+  }
+ },
+ "one_step_ahead": {
+  "note": "Every reading after a car's first, predicted from the readings before it. Secondary; not used for selection.",
+  "methods": {
+   "model_l": {
+    "cars": 9,
+    "rows": 18,
+    "mean_abs_error": 4.991,
+    "mean_abs_error_ci": [
+     2.762,
+     7.84
+    ],
+    "coverage": 0.833,
+    "coverage_ci": [
+     0.579,
+     1.0
+    ],
+    "mean_width": 17.508,
+    "mean_width_ci": [
+     16.539,
+     18.402
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 9,
+      "rows": 18,
+      "mean_abs_error": 4.991,
+      "mean_abs_error_ci": [
+       2.744,
+       8.009
+      ],
+      "coverage": 0.833,
+      "coverage_ci": [
+       0.571,
+       1.0
+      ],
+      "mean_width": 17.508,
+      "mean_width_ci": [
+       16.562,
+       18.386
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 4,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 5,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 7,
+      "cars": 0,
+      "rows": 0
+     }
+    ],
+    "name": "Model L (Kalman filter)"
+   },
+   "model_l_usage": {
+    "cars": 9,
+    "rows": 18,
+    "mean_abs_error": 5.628,
+    "mean_abs_error_ci": [
+     3.461,
+     8.359
+    ],
+    "coverage": 0.778,
+    "coverage_ci": [
+     0.467,
+     1.0
+    ],
+    "mean_width": 17.508,
+    "mean_width_ci": [
+     16.539,
+     18.402
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 9,
+      "rows": 18,
+      "mean_abs_error": 5.628,
+      "mean_abs_error_ci": [
+       3.497,
+       8.324
+      ],
+      "coverage": 0.778,
+      "coverage_ci": [
+       0.444,
+       1.0
+      ],
+      "mean_width": 17.508,
+      "mean_width_ci": [
+       16.562,
+       18.386
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 4,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 5,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 7,
+      "cars": 0,
+      "rows": 0
+     }
+    ],
+    "name": "Model L with the usage adjuster"
+   },
+   "bayes_line": {
+    "cars": 9,
+    "rows": 18,
+    "mean_abs_error": 4.39,
+    "mean_abs_error_ci": [
+     2.856,
+     6.277
+    ],
+    "coverage": 0.444,
+    "coverage_ci": [
+     0.2,
+     0.625
+    ],
+    "mean_width": 5.93,
+    "mean_width_ci": [
+     5.837,
+     6.06
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 9,
+      "rows": 18,
+      "mean_abs_error": 4.39,
+      "mean_abs_error_ci": [
+       2.859,
+       6.241
+      ],
+      "coverage": 0.444,
+      "coverage_ci": [
+       0.187,
+       0.611
+      ],
+      "mean_width": 5.93,
+      "mean_width_ci": [
+       5.834,
+       6.051
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 4,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 5,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 7,
+      "cars": 0,
+      "rows": 0
+     }
+    ],
+    "name": "Today's Bayesian line (in use)"
+   },
+   "fleet_slope": {
+    "cars": 9,
+    "rows": 18,
+    "mean_abs_error": 4.657,
+    "mean_abs_error_ci": [
+     3.375,
+     6.266
+    ],
+    "coverage": 0.833,
+    "coverage_ci": [
+     0.615,
+     1.0
+    ],
+    "mean_width": 14.353,
+    "mean_width_ci": [
+     13.527,
+     14.962
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 9,
+      "rows": 18,
+      "mean_abs_error": 4.657,
+      "mean_abs_error_ci": [
+       3.377,
+       6.262
+      ],
+      "coverage": 0.833,
+      "coverage_ci": [
+       0.625,
+       0.957
+      ],
+      "mean_width": 14.353,
+      "mean_width_ci": [
+       13.472,
+       14.949
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 4,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 5,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 7,
+      "cars": 0,
+      "rows": 0
+     }
+    ],
+    "name": "Fleet-average slope"
+   },
+   "car_line": {
+    "cars": 9,
+    "rows": 18,
+    "mean_abs_error": 6.626,
+    "mean_abs_error_ci": [
+     3.516,
+     10.47
+    ],
+    "coverage": 0.833,
+    "coverage_ci": [
+     0.579,
+     1.0
+    ],
+    "mean_width": 23.056,
+    "mean_width_ci": [
+     19.395,
+     25.671
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 9,
+      "rows": 18,
+      "mean_abs_error": 6.626,
+      "mean_abs_error_ci": [
+       3.415,
+       10.672
+      ],
+      "coverage": 0.833,
+      "coverage_ci": [
+       0.571,
+       1.0
+      ],
+      "mean_width": 23.056,
+      "mean_width_ci": [
+       19.395,
+       25.674
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 4,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 5,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 7,
+      "cars": 0,
+      "rows": 0
+     }
+    ],
+    "name": "Per-car straight line"
+   }
+  }
+ },
+ "years_to_80": {
+  "cars_with_observed_crossing": 0,
+  "coverage": null,
+  "note": "Not evaluable: no labelled car's tests fall below 80%"
+ },
+ "beats_baselines": {
+  "bayes_line": false,
+  "fleet_slope": false,
+  "car_line": true
+ },
+ "selection": {
+  "incumbent": "bayes_line",
+  "passes": false,
+  "reasons": [
+   "Average error 5.428 is not at least 5% below 4.375",
+   "The improvement's 95% interval [-3.387, 0.659] does not exclude zero",
+   "The range is wider (17.285 vs 5.855)",
+   "Coverage is no lower overall"
+  ]
+ },
+ "adjuster": {
+  "incumbent": "model_l",
+  "passes": false,
+  "reasons": [
+   "Average error 5.86 is not at least 5% below 5.428",
+   "The improvement's 95% interval [-1.56, 0.886] does not exclude zero",
+   "The range is no wider",
+   "Coverage is no lower overall"
+  ],
+  "params": {
+   "objective": "regression",
+   "num_leaves": 4,
+   "min_data_in_leaf": 3,
+   "learning_rate": 0.1,
+   "n_estimators": 50,
+   "min_data_in_bin": 1,
+   "seed": 20261215,
+   "deterministic": true
+  }
+ },
+ "ship_when": {
+  "beats_all_three_baselines": false,
+  "years_to_80_coverage_within_5_points": null,
+  "validated_on_tekion_repeat_readings": false
+ },
+ "fold_noise": [
+  {
+   "held_out": "rwth-Smart-1",
+   "capacity_test_sd": 4.476,
+   "rate_process_var": 0.00205
+  },
+  {
+   "held_out": "rwth-Smart-2",
+   "capacity_test_sd": 4.6,
+   "rate_process_var": 0.00236
+  },
+  {
+   "held_out": "rwth-Smart-3",
+   "capacity_test_sd": 2.781,
+   "rate_process_var": 57.20388
+  },
+  {
+   "held_out": "rwth-Smart-4",
+   "capacity_test_sd": 4.328,
+   "rate_process_var": 0.00124
+  },
+  {
+   "held_out": "rwth-Smart-5",
+   "capacity_test_sd": 4.252,
+   "rate_process_var": 0.00195
+  },
+  {
+   "held_out": "rwth-Smart-6",
+   "capacity_test_sd": 4.344,
+   "rate_process_var": 0.00157
+  },
+  {
+   "held_out": "rwth-iMiEV-1",
+   "capacity_test_sd": 4.646,
+   "rate_process_var": 0.00289
+  },
+  {
+   "held_out": "rwth-iOn-1",
+   "capacity_test_sd": 3.622,
+   "rate_process_var": 0.00019
+  },
+  {
+   "held_out": "rwth-iOn-2",
+   "capacity_test_sd": 4.223,
+   "rate_process_var": 0.00074
+  }
+ ],
+ "per_car": [
+  {
+   "car": "rwth-Smart-1",
+   "y": 85.56,
+   "t": 1.94,
+   "model_l": 91.47,
+   "model_l_usage": 91.01,
+   "bayes_line": 91.56,
+   "fleet_slope": 92.21,
+   "car_line": 91.23
+  },
+  {
+   "car": "rwth-Smart-2",
+   "y": 97.34,
+   "t": 1.69,
+   "model_l": 96.9,
+   "model_l_usage": 94.43,
+   "bayes_line": 95.76,
+   "fleet_slope": 95.23,
+   "car_line": 98.49
+  },
+  {
+   "car": "rwth-Smart-3",
+   "y": 90.23,
+   "t": 1.4,
+   "model_l": 78.11,
+   "model_l_usage": 77.64,
+   "bayes_line": 87.13,
+   "fleet_slope": 88.84,
+   "car_line": 68.13
+  },
+  {
+   "car": "rwth-Smart-4",
+   "y": 97.18,
+   "t": 1.08,
+   "model_l": 95.0,
+   "model_l_usage": 101.12,
+   "bayes_line": 96.39,
+   "fleet_slope": 96.22,
+   "car_line": 98.52
+  },
+  {
+   "car": "rwth-Smart-5",
+   "y": 96.74,
+   "t": 1.08,
+   "model_l": 92.47,
+   "model_l_usage": 95.75,
+   "bayes_line": 91.4,
+   "fleet_slope": 88.92,
+   "car_line": 91.98
+  },
+  {
+   "car": "rwth-Smart-6",
+   "y": 93.3,
+   "t": 1.59,
+   "model_l": 90.47,
+   "model_l_usage": 88.57,
+   "bayes_line": 92.43,
+   "fleet_slope": 93.88,
+   "car_line": 86.4
+  },
+  {
+   "car": "rwth-iMiEV-1",
+   "y": 100.0,
+   "t": 1.94,
+   "model_l": 99.09,
+   "model_l_usage": 98.26,
+   "bayes_line": 97.61,
+   "fleet_slope": 96.2,
+   "car_line": 100.28
+  },
+  {
+   "car": "rwth-iOn-1",
+   "y": 100.0,
+   "t": 1.59,
+   "model_l": 84.05,
+   "model_l_usage": 86.03,
+   "bayes_line": 86.33,
+   "fleet_slope": 85.14,
+   "car_line": 83.26
+  },
+  {
+   "car": "rwth-iOn-2",
+   "y": 93.01,
+   "t": 0.59,
+   "model_l": 97.24,
+   "model_l_usage": 99.41,
+   "bayes_line": 98.64,
+   "fleet_slope": 99.53,
+   "car_line": 100.0
+  }
+ ],
+ "watch": "The forecast's ranges may be too narrow on real repeat tests. Re-check when the drift monitor has 200 real diagnostic tests; widening the ranges needs a plan change",
+ "notes": [
+  "Health is % of the best tested pack of the same model in the dataset (docs/ml/trajectories.md).",
+  "9 vehicles: every interval is wide, and one car changes the averages a lot.",
+  "No car's tests reach 80%, so years-to-80% coverage cannot be checked on this data."
+ ]
+}

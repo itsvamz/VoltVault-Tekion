@@ -8,7 +8,7 @@ import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from apps.api.app.main import app, _sign_session
-from apps.api.app.store import engine, get, put, all_records
+from apps.api.app.store import engine, all_records
 from apps.api.app.warranty import coverage
 from apps.api.app.adapters import public_data
 
@@ -134,7 +134,9 @@ def test_expired_and_legacy_sessions_fail_closed_without_mutation():
         a = {"role": "manager", "dealer": "demo"}
         if expiry is not None:
             a["expires_at"] = expiry
+        c.cookies.clear()  # only the expired or legacy session is sent
         c.cookies.set("bt_session", _sign_session(a))
+        assert list(c.cookies.keys()) == ["bt_session"]
         with Session(engine) as s:
             before = len(all_records(s, "report"))
         assert c.post("/api/vehicles/23/reports").status_code == 401

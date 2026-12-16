@@ -30,6 +30,8 @@ def life_span(threshold):
     if threshold.get("beyond_horizon"):
         return "Beyond 20 years"
     low, high = months
+    if threshold.get("open_ended"):
+        return "now or later" if low == 0 else f"{years(low)} or more"
     return f"up to {years(high)}" if low == 0 else f"{years(low)}–{years(high)}"
 
 
@@ -38,6 +40,8 @@ def life_miles(threshold):
     if not miles or miles[1] == 0:
         return "Unknown"
     low, high = miles
+    if threshold.get("open_ended"):
+        return f"{low:,.0f} mi or more" if low else "Unknown"
     return f"up to {high:,.0f} mi" if low == 0 else f"{low:,.0f}–{high:,.0f} mi"
 
 
@@ -86,7 +90,7 @@ def render(payload, url, integrity):
         )
         if lead:
             para(
-                f"At the observed loss of {life['annual_loss_pp']:g} percentage points per year, "
+                f"At the forecast loss of {life['annual_loss_pp']:g} percentage points per year, "
                 f"this pack is projected to stay above {lead['percent']:g}% for about "
                 f"{life_span(lead)}."
             )
@@ -109,6 +113,11 @@ def render(payload, url, integrity):
         )
         story.append(table)
         story.append(Spacer(1, 8))
+        trend = life.get("observed_trend") or {}
+        if trend.get("annual_loss_pp") is not None:
+            para(f"Observed trend from this pack's own readings: {trend['annual_loss_pp']:g} percentage points per year.")
+        elif trend.get("reason"):
+            para(f"Observed trend not shown. {trend['reason']}.")
         para(life["disclaimer"])
     elif life.get("status") == "stable":
         para("Projected usable life", "Heading2")
@@ -221,7 +230,7 @@ def render(payload, url, integrity):
         c.drawString(
             42,
             22,
-            f"Battery Timeline · Tek-Qubit concept | Version {p['version']} | Page {doc.page}",
+            f"VoltVault · Tek-Qubit concept | Version {p['version']} | Page {doc.page}",
         )
         c.restoreState()
 

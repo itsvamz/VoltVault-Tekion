@@ -7,6 +7,8 @@ export type Policy = {
   reference_health: number;
   dollars_per_point: number;
   pack_cost_per_kwh?: number | null;
+  pack_cost_overrides?: Record<string, number>;
+  pack_cost_sources?: Record<string, string>;
   cap: number;
   reserve: number;
   label: string;
@@ -176,8 +178,39 @@ export function ValuationEditor({
     </details>
   );
 }
+export const PACK_COST_LABEL =
+  "Pack replacement cost per kWh (BNEF pack price is a lower bound)";
+/** "Make Model = 150 | source" lines to costs and sources; a line without a source, or
+ * that does not parse, is reported, not guessed. */
+export function parseOverrides(text: string) {
+  const out: Record<string, number> = {};
+  const sources: Record<string, string> = {};
+  const bad: string[] = [];
+  for (const line of text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)) {
+    const m = /^(.+?)\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*\|\s*(.{3,200})$/.exec(
+      line,
+    );
+    if (m) {
+      out[m[1].trim()] = Number(m[2]);
+      sources[m[1].trim()] = m[3].trim();
+    } else bad.push(line);
+  }
+  return { out, sources, bad };
+}
 export function PolicyEditor({ policy, api }: { policy: Policy; api: Call }) {
   const [f, setF] = useState(policy);
+  const [overrides, setOverrides] = useState(
+    Object.entries(policy.pack_cost_overrides || {})
+      .map(
+        ([k, v]) =>
+          `${k} = ${v} | ${policy.pack_cost_sources?.[k] ?? "source not recorded"}`,
+      )
+      .join("\n"),
+  );
+  const parsed = parseOverrides(overrides);
   const save = useSave(api);
   return (
     <section className="card">
@@ -191,6 +224,7 @@ export function PolicyEditor({ policy, api }: { policy: Policy; api: Call }) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          if (parsed.bad.length) return;
           save.save(
             "/settings/appraisal-policy",
             {
@@ -198,6 +232,8 @@ export function PolicyEditor({ policy, api }: { policy: Policy; api: Call }) {
               reference_health: f.reference_health,
               dollars_per_point: f.dollars_per_point,
               pack_cost_per_kwh: f.pack_cost_per_kwh || null,
+              pack_cost_overrides: parsed.out,
+              pack_cost_sources: parsed.sources,
               cap: f.cap,
               reserve: f.reserve,
             },
@@ -208,8 +244,16 @@ export function PolicyEditor({ policy, api }: { policy: Policy; api: Call }) {
         {(
           [
             ["reference_health", "Reference health (%)", 100],
-            ["pack_cost_per_kwh", "Pack cost (USD per kWh; 0 uses the flat rate)", 2000],
-            ["dollars_per_point", "Flat USD per point (pack size unknown)", 10000],
+            [
+              "pack_cost_per_kwh",
+              `${PACK_COST_LABEL}, USD; 0 uses the flat rate`,
+              2000,
+            ],
+            [
+              "dollars_per_point",
+              "Flat USD per point (pack size unknown)",
+              10000,
+            ],
             ["cap", "Maximum adjustment (USD)", 50000],
             ["reserve", "Limited-evidence reserve (USD)", 50000],
           ] as const
@@ -227,6 +271,23 @@ export function PolicyEditor({ policy, api }: { policy: Policy; api: Call }) {
             />
           </label>
         ))}
+        <label>
+          Per-model replacement cost (optional), one per line: Make Model = USD
+          per kWh | source (for example a dealer service quote)
+          <textarea
+            rows={3}
+            value={overrides}
+            placeholder="Nissan Leaf = 150 | Service quote, Nov 2026"
+            aria-invalid={parsed.bad.length > 0}
+            onChange={(e) => setOverrides(e.target.value)}
+          />
+        </label>
+        {parsed.bad.length > 0 && (
+          <p className="warning" role="alert">
+            Use “Make Model = number | source” on each line:{" "}
+            {parsed.bad.join(", ")}
+          </p>
+        )}
         <p className="muted">
           Reserve applies only to limited evidence. No adjustment or reserve is
           added when the starting value already includes battery health.

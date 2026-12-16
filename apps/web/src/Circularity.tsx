@@ -14,6 +14,8 @@ import {
 import { BrainCircuit, Crosshair, Leaf, Plus, Recycle } from "lucide-react";
 import { PageBanner } from "./PageBanner";
 
+/** "1 yr", "0.9 yrs", "13.3 yrs". */
+const yrs = (n: number) => `${n} ${n === 1 ? "yr" : "yrs"}`;
 type Api = <T = any>(path: string, body?: unknown) => Promise<T>;
 type Route = "keep" | "disclose" | "second_life";
 
@@ -50,7 +52,13 @@ type Plan = {
   mwh_in_use: number[];
   embodied_t_co2e_in_use: number[];
   measure_next: string[];
-  pipeline: { year: number; mwh: number; low: number; high: number; packs: number }[];
+  pipeline: {
+    year: number;
+    mwh: number;
+    low: number;
+    high: number;
+    packs: number;
+  }[];
   sources: { label: string; url: string }[];
   disclaimer: string;
   items: PackPlan[];
@@ -66,7 +74,11 @@ const ROUTE_NAME: Record<Route, string> = {
   disclose: "Retail + disclosure",
   second_life: "Second life",
 };
-const STATUS_TONE = { confident: "teal", measure: "amber", borderline: "neutral" };
+const STATUS_TONE = {
+  confident: "teal",
+  measure: "amber",
+  borderline: "neutral",
+};
 
 const range = (r: number[] | undefined | null, unit = "") =>
   !r ? "—" : r[0] === r[1] ? `${r[0]}${unit}` : `${r[0]}–${r[1]}${unit}`;
@@ -80,7 +92,10 @@ function ProbabilityBar({ p }: { p?: Record<Route, number> }) {
     <div className="circ-bar" role="img" aria-label={label} title={label}>
       {(Object.keys(ROUTE_NAME) as Route[]).map((k) =>
         p[k] > 0.005 ? (
-          <span key={k} style={{ width: `${p[k] * 100}%`, background: ROUTE_COLOR[k] }} />
+          <span
+            key={k}
+            style={{ width: `${p[k] * 100}%`, background: ROUTE_COLOR[k] }}
+          />
         ) : null,
       )}
     </div>
@@ -95,7 +110,9 @@ export function CircularityCard({ plan }: { plan?: PackPlan }) {
       <div className="circ-card-head">
         <Recycle size={18} />
         <h2 id="circ-card-title">Next life for this pack</h2>
-        <span className={"badge " + STATUS_TONE[plan.status]}>{plan.label}</span>
+        <span className={"badge " + STATUS_TONE[plan.status]}>
+          {plan.label}
+        </span>
         <How k="route" />
       </div>
       <ProbabilityBar p={plan.probabilities} />
@@ -104,7 +121,7 @@ export function CircularityCard({ plan }: { plan?: PackPlan }) {
         {plan.years_to_second_life != null && (
           <span>
             <small>70% second-life window</small>
-            <strong>~{plan.years_to_second_life} yrs</strong>
+            <strong>~{yrs(plan.years_to_second_life)}</strong>
           </span>
         )}
         {plan.embodied_t_co2e && (
@@ -128,8 +145,15 @@ export function CircularityCard({ plan }: { plan?: PackPlan }) {
 }
 
 export function CircularityPage({ api }: { api: Api }) {
-  const session = useQuery({ queryKey: ["session"], queryFn: () => api("/session"), retry: false });
-  const q = useQuery({ queryKey: ["circularity"], queryFn: () => api<Plan>("/circularity") });
+  const session = useQuery({
+    queryKey: ["session"],
+    queryFn: () => api("/session"),
+    retry: false,
+  });
+  const q = useQuery({
+    queryKey: ["circularity"],
+    queryFn: () => api<Plan>("/circularity"),
+  });
   const canCapture = session.data?.role && session.data.role !== "sales";
   if (q.isPending) return <div className="page">Running the planner…</div>;
   if (q.error || !q.data)
@@ -147,15 +171,18 @@ export function CircularityPage({ api }: { api: Api }) {
   return (
     <div className="page circ">
       <PageBanner label="Sustainability" title="Battery Circularity Planner">
-        Routes every pack to its best next life, picks which battery is worth testing next, and forecasts when packs
-        reach the second-life window. The model recommends; people decide.
+        Routes every pack to its best next life, picks which battery is worth
+        testing next, and forecasts when packs reach the second-life window. The
+        model recommends; people decide.
       </PageBanner>
 
       <div className="circ-kpis">
         <div>
           <small>Kept on the road</small>
           <strong>{d.counts.keep + d.counts.disclose}</strong>
-          <span>of {d.packs} packs, confident over {d.horizon_years} yrs</span>
+          <span>
+            of {d.packs} packs, confident over {d.horizon_years} yrs
+          </span>
         </div>
         <div>
           <small>Worth measuring</small>
@@ -165,7 +192,10 @@ export function CircularityPage({ api }: { api: Api }) {
         <div>
           <small>Second-life routes</small>
           <strong>{d.counts.second_life}</strong>
-          <span>likely below {d.thresholds.second_life}% within {d.horizon_years} yrs</span>
+          <span>
+            likely below {d.thresholds.second_life}% within {d.horizon_years}{" "}
+            yrs
+          </span>
         </div>
         <div>
           <small>Battery capacity in use</small>
@@ -173,7 +203,9 @@ export function CircularityPage({ api }: { api: Api }) {
           <span>MWh, retail-routed packs</span>
         </div>
         <div className="circ-kpi-green">
-          <small>Embodied CO₂e kept in use <How k="embodied_co2" /></small>
+          <small>
+            Embodied CO₂e kept in use <How k="embodied_co2" />
+          </small>
           <strong>{range(d.embodied_t_co2e_in_use)}</strong>
           <span>tonnes of manufacturing footprint</span>
         </div>
@@ -188,8 +220,9 @@ export function CircularityPage({ api }: { api: Api }) {
             <How k="value_of_reading" />
           </div>
           <p className="muted">
-            Ranked by how much one diagnostic reading today would firm up the routing decision. Testing these first
-            turns technician time into the most certainty.
+            Ranked by how much one diagnostic reading today would firm up the
+            routing decision. Testing these first turns technician time into the
+            most certainty.
           </p>
           {queue.length === 0 ? (
             <p>Every route is settled by current evidence.</p>
@@ -202,18 +235,27 @@ export function CircularityPage({ api }: { api: Api }) {
                       <strong>{name(i)}</strong>
                     </Link>
                     <small>
-                      {i.stock} · {i.readings_used ?? 0} reading{i.readings_used === 1 ? "" : "s"} ·{" "}
-                      {i.likely ? `leaning ${i.likely.toLowerCase()} (${Math.round((i.confidence ?? 0) * 100)}%)` : "pack age unknown"}
+                      {i.stock} · {i.readings_used ?? 0} reading
+                      {i.readings_used === 1 ? "" : "s"} ·{" "}
+                      {i.likely
+                        ? `leaning ${i.likely.toLowerCase()} (${Math.round((i.confidence ?? 0) * 100)}%)`
+                        : "pack age unknown"}
                     </small>
                   </div>
                   <span className="circ-gain">
                     +{Math.round(i.value_of_reading * 100)} pts
                     {i.route_change_chance != null && (
-                      <small>{Math.round(i.route_change_chance * 100)}% may reroute</small>
+                      <small>
+                        {Math.round(i.route_change_chance * 100)}% may reroute
+                      </small>
                     )}
                   </span>
                   {canCapture && (
-                    <Link className="button" to={"/service/" + i.id + "/capture"} aria-label={"Add reading for " + name(i)}>
+                    <Link
+                      className="button"
+                      to={"/service/" + i.id + "/capture"}
+                      aria-label={"Add reading for " + name(i)}
+                    >
                       <Plus size={15} /> Reading
                     </Link>
                   )}
@@ -230,12 +272,20 @@ export function CircularityPage({ api }: { api: Api }) {
             <How k="second_life" />
           </div>
           <p className="muted">
-            Nominal capacity expected to fall below {d.thresholds.second_life}% (cumulative), with an 80% band. Use it
-            to line up stationary-storage and recycling partners before packs arrive.
+            Nominal capacity expected to fall below {d.thresholds.second_life}%
+            (cumulative), with an 80% band. Use it to line up stationary-storage
+            and recycling partners before packs arrive.
           </p>
-          <div className="circ-chart" role="img" aria-label={`By ${d.pipeline.at(-1)?.year}, about ${d.pipeline.at(-1)?.mwh} MWh from ${d.pipeline.at(-1)?.packs} packs`}>
+          <div
+            className="circ-chart"
+            role="img"
+            aria-label={`By ${d.pipeline.at(-1)?.year}, about ${d.pipeline.at(-1)?.mwh} MWh from ${d.pipeline.at(-1)?.packs} packs`}
+          >
             <ResponsiveContainer width="100%" height={230}>
-              <ComposedChart data={chart} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
+              <ComposedChart
+                data={chart}
+                margin={{ top: 10, right: 12, bottom: 0, left: 0 }}
+              >
                 <CartesianGrid stroke="#e0dfd7" strokeDasharray="3 3" />
                 <XAxis dataKey="year" fontSize={12} />
                 <YAxis
@@ -243,22 +293,42 @@ export function CircularityPage({ api }: { api: Api }) {
                   allowDecimals
                   tickCount={5}
                   tickFormatter={(v: number) => v.toFixed(1)}
-                  label={{ value: "MWh", angle: -90, position: "insideLeft", offset: 26, fontSize: 11 }}
+                  label={{
+                    value: "MWh",
+                    angle: -90,
+                    position: "insideLeft",
+                    offset: 26,
+                    fontSize: 11,
+                  }}
                 />
                 <Tooltip
                   formatter={(value: number | number[], n: string) =>
-                    Array.isArray(value) ? [`${value[0]}–${value[1]} MWh`, "80% band"] : [`${value} MWh`, n]
+                    Array.isArray(value)
+                      ? [`${value[0]}–${value[1]} MWh`, "80% band"]
+                      : [`${value} MWh`, n]
                   }
                   labelFormatter={(y) => `By end of ${y}`}
                 />
-                <Area dataKey="band" stroke="none" fill="#2563eb" fillOpacity={0.15} name="80% band" />
-                <Line dataKey="mwh" stroke="#2563eb" strokeWidth={2} dot={{ r: 2 }} name="Expected" />
+                <Area
+                  dataKey="band"
+                  stroke="none"
+                  fill="#2563eb"
+                  fillOpacity={0.15}
+                  name="80% band"
+                />
+                <Line
+                  dataKey="mwh"
+                  stroke="#2563eb"
+                  strokeWidth={2}
+                  dot={{ r: 2 }}
+                  name="Expected"
+                />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
           <small className="muted">
-            About {d.pipeline.at(-1)?.packs} of {d.packs} packs by {d.pipeline.at(-1)?.year} if they stay with this
-            fleet's trends.
+            About {d.pipeline.at(-1)?.packs} of {d.packs} packs by{" "}
+            {d.pipeline.at(-1)?.year} if they stay with this fleet's trends.
           </small>
         </section>
       </div>
@@ -298,14 +368,21 @@ export function CircularityPage({ api }: { api: Api }) {
                   </td>
                   <td>{i.health_now != null ? `${i.health_now}%` : "—"}</td>
                   <td>
-                    <span className={"badge " + STATUS_TONE[i.status]} title={i.reason}>
+                    <span
+                      className={"badge " + STATUS_TONE[i.status]}
+                      title={i.reason}
+                    >
                       {i.label}
                     </span>
                   </td>
                   <td>
                     <ProbabilityBar p={i.probabilities} />
                   </td>
-                  <td>{i.years_to_second_life != null ? `~${i.years_to_second_life} yrs` : "—"}</td>
+                  <td>
+                    {i.years_to_second_life != null
+                      ? `~${yrs(i.years_to_second_life)}`
+                      : "—"}
+                  </td>
                   <td>{range(i.capacity_kwh)}</td>
                   <td>{range(i.embodied_t_co2e)}</td>
                 </tr>

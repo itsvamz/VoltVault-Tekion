@@ -28,9 +28,12 @@ import csv
 import json
 import math
 import random
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Licence register: docs/data-licences.md (checked by apps/api/tests/test_data_licences.py).
+DATASETS = ["zenodo-22643868"]
 DATA = ROOT / "apps/api/app/data/used_ev_soh_cz_sk_pl.csv"
 OUT = ROOT / "apps/api/app/data/health_model.json"
 
@@ -63,6 +66,10 @@ def load():
                     "x": [int(r["age_days"]) / 365.25, int(r["odometer_km"]) / 10000, BANDS[r["capacity_band"]]],
                     "y": float(r["independent_soh"]),
                     "bms": float(r["bms_soh"]),
+                    # Registration year, derived as (test date - age); it equals the original
+                    # file's rok_registrace for 2,627 of 2,742 cars (Turn 9). Not a feature of
+                    # the shipped linear model.
+                    "reg_year": (date.fromisoformat(r["test_date"]) - timedelta(days=int(r["age_days"]))).year,
                 }
             )
     return rows
@@ -329,13 +336,13 @@ def main():
     }
 
     # ---- Selection rule, decided before looking at which one wins ----
-    g, l = no_reading["gradient_boosting"], no_reading["linear"]
+    g, lin = no_reading["gradient_boosting"], no_reading["linear"]
     groups_gbm, groups_lin = by_group(test, gbm_band), by_group(test, lin_band)
     clearly_better = (
         g["coverage"] >= 0.78
         and min(x["coverage"] for x in groups_gbm) >= min(x["coverage"] for x in groups_lin)
-        and g["mean_abs_error"] <= 0.95 * l["mean_abs_error"]
-        and g["mean_width"] <= 0.95 * l["mean_width"]
+        and g["mean_abs_error"] <= 0.95 * lin["mean_abs_error"]
+        and g["mean_width"] <= 0.95 * lin["mean_width"]
     )
     chosen = "gradient_boosting" if clearly_better else "linear"
     band = gbm_band if clearly_better else lin_band

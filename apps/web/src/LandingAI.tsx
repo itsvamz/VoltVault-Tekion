@@ -1,4 +1,13 @@
-import { BadgeDollarSign, Crosshair, MessageCircle, Recycle, ScanLine, TrendingUp } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  BadgeDollarSign,
+  Crosshair,
+  MessageCircle,
+  Recycle,
+  ScanLine,
+  TrendingUp,
+} from "lucide-react";
+import { MODEL_CARS } from "./facts";
 
 const FEATURES = [
   {
@@ -8,8 +17,8 @@ const FEATURES = [
   },
   {
     icon: TrendingUp,
-    title: "Health forecast with a range",
-    body: "22,700-EV prior, updated by every reading.",
+    title: `Trained on ${MODEL_CARS.toLocaleString("en-US")} real EVs`,
+    body: "Updated by every reading.",
   },
   {
     icon: Crosshair,
@@ -33,11 +42,91 @@ const FEATURES = [
   },
 ];
 
-const ROUTES = [
-  { car: "2024 Chevrolet Bolt EUV", p: [99, 1], label: "Retail" },
-  { car: "2023 Chevrolet Bolt EV", p: [93, 7], label: "Retail" },
-  { car: "2023 Hyundai Ioniq 5", p: [55, 44], label: "Measure first" },
-];
+type Route = "keep" | "disclose" | "second_life";
+
+type Highlights = {
+  horizon_years: number;
+  packs: number;
+  measure_next: number;
+  embodied_t_co2e_in_use: [number, number];
+  examples: {
+    year: number;
+    make: string;
+    model: string;
+    route: Route;
+    label: string;
+    probabilities: Record<Route, number>;
+  }[];
+};
+
+const ROUTE_ORDER: Route[] = ["keep", "disclose", "second_life"];
+const ROUTE_NAME: Record<Route, string> = {
+  keep: "Retail",
+  disclose: "Retail with disclosure",
+  second_life: "Second life",
+};
+const ROUTE_SHORT: Record<Route, string> = {
+  keep: "Retail",
+  disclose: "Disclose",
+  second_life: "Second life",
+};
+
+async function getHighlights(): Promise<Highlights> {
+  const r = await fetch("/api/public/demo-highlights");
+  if (!r.ok) throw new Error("highlights unavailable");
+  return r.json();
+}
+
+/** Route chances for real packs in the demo fleet, read live from the API. */
+function RouteFigure() {
+  const { data } = useQuery({
+    queryKey: ["demo-highlights"],
+    queryFn: getHighlights,
+    retry: false,
+    staleTime: 60_000,
+  });
+  // No data, no figure: the landing page never shows hard-coded results.
+  if (!data || data.examples.length === 0) return null;
+  return (
+    <figure className="lp-ai-routes">
+      <figcaption>
+        Route over the next {data.horizon_years} years, live demo fleet
+      </figcaption>
+      <table>
+        <tbody>
+          {data.examples.map((r) => (
+            <tr key={r.route}>
+              <th scope="row">{`${r.year} ${r.make} ${r.model}`}</th>
+              <td>
+                <div
+                  className="lp-ai-bar"
+                  role="img"
+                  aria-label={ROUTE_ORDER.map(
+                    (k) => `${ROUTE_NAME[k]} ${r.probabilities[k]}%`,
+                  ).join(", ")}
+                >
+                  {ROUTE_ORDER.map((k) => (
+                    <i
+                      key={k}
+                      className={"r-" + k}
+                      style={{ width: r.probabilities[k] + "%" }}
+                    />
+                  ))}
+                </div>
+              </td>
+              <td>{ROUTE_SHORT[r.route]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="lp-ai-note">
+        {data.measure_next} of {data.packs} packs are worth testing next. Packs
+        kept on the road hold {data.embodied_t_co2e_in_use[0]}–
+        {data.embodied_t_co2e_in_use[1]} t of manufacturing CO₂e.
+      </p>
+    </figure>
+  );
+}
 
 /** How the models work, on the landing page. */
 export function LandingAI() {
@@ -49,25 +138,7 @@ export function LandingAI() {
             Models that make the call
           </h2>
           <p>A range, not a guess. People make the final call.</p>
-          <figure className="lp-ai-routes">
-            <figcaption>Route over the next 3 years, demo fleet</figcaption>
-            <table>
-              <tbody>
-                {ROUTES.map((r) => (
-                  <tr key={r.car}>
-                    <th scope="row">{r.car}</th>
-                    <td>
-                      <div className="lp-ai-bar" role="img" aria-label={`Retail ${r.p[0]}%, retail with disclosure ${r.p[1]}%`}>
-                        <i style={{ width: r.p[0] + "%" }} />
-                        <i style={{ width: r.p[1] + "%" }} />
-                      </div>
-                    </td>
-                    <td>{r.label}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </figure>
+          <RouteFigure />
         </div>
 
         <dl className="lp-ai-list">

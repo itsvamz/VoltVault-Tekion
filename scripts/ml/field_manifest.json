@@ -1,0 +1,176 @@
+{
+ "bev-commercial-fleets": {
+  "source": "https://publications.rwth-aachen.de/record/979878/files/Electric_Vehicle_and_Battery_Data.zip",
+  "note": "Extracted folder as downloaded by hand on 15 Dec 2026; the repository publishes no checksum.",
+  "files": {
+   "Readme.pdf": {
+    "bytes": 588659,
+    "sha256": "d5c3cb8523050f06ce5f6502a71a8194f2243b43166807647d07f341a9065494"
+   },
+   "capacity_test/Smart-1_capacity_tests.parquet": {
+    "bytes": 18764083,
+    "sha256": "db15e7597678037ad13ad979643bba51bfb893fbc9b48ac1ac42f1fd3bca814c"
+   },
+   "capacity_test/Smart-2_capacity_tests.parquet": {
+    "bytes": 23774627,
+    "sha256": "e32a19059ac4cc9e6ecb75f1dc4cefce1c761f52876b011eb9617b9d6414181e"
+   },
+   "capacity_test/Smart-3_capacity_tests.parquet": {
+    "bytes": 12854463,
+    "sha256": "5227c5bdc27ec155c9e5b84778ff04a49bc8693bcafb29740f5854c4eb7489d2"
+   },
+   "capacity_test/Smart-4_capacity_tests.parquet": {
+    "bytes": 9457472,
+    "sha256": "9158b151cf43d3fcd808303ecd8732a4709a35ef7058fc6d1952e1f421acd0bc"
+   },
+   "capacity_test/Smart-5_capacity_tests.parquet": {
+    "bytes": 6683876,
+    "sha256": "060fd3b723d8c1da7c760a0aa30c53d6b9d6457a91458d53ec1c89d3113210eb"
+   },
+   "capacity_test/Smart-6_capacity_tests.parquet": {
+    "bytes": 12697299,
+    "sha256": "e504f47b25d448863b83fff53c9b5d8d0fd787384bbf7838e79162c07495e966"
+   },
+   "capacity_test/iMiEV-1_capacity_tests.parquet": {
+    "bytes": 16288954,
+    "sha256": "486caf1302509ac49745c075c5f2f686d63afea35183c7ce92227dde82f828f9"
+   },
+   "capacity_test/iOn-1_capacity_tests.parquet": {
+    "bytes": 9467895,
+    "sha256": "d5f1e96bf098f7d23a93035fdf7bc1a2919300b47e03b65e81f219cae66f062b"
+   },
+   "capacity_test/iOn-2_capacity_tests.parquet": {
+    "bytes": 11068006,
+    "sha256": "3b242dd47c042efb2e256949f84ea4dae9f27ce7aa591f83004ce251fd2e4f10"
+   },
+   "charging_curves/Smart_11kW.parquet": {
+    "bytes": 137191,
+    "sha256": "0e042d84628ebdadcf6ac07c2a4ce74ef9adc7783be9f70a8d6c1ac0ee08558f"
+   },
+   "charging_curves/Smart_1800W.parquet": {
+    "bytes": 688186,
+    "sha256": "a1ba31e13ee1661ba3ea31385e302a29266a5291dc4ea16077bf9e571502e48b"
+   },
+   "charging_curves/Smart_4kW.parquet": {
+    "bytes": 285624,
+    "sha256": "8486c87f6c9289babd573d1e8585627794a955ddf1aa3a656ce671c784061c83"
+   },
+   "charging_curves/Smart_7kW.parquet": {
+    "bytes": 189181,
+    "sha256": "fb4be7d372271321c6e4d87ae4892305b5e384ad37260347483cf1a325a89f48"
+   },
+   "charging_curves/Smart_9kW.parquet": {
+    "bytes": 164430,
+    "sha256": "3c6f679a7187eaad3f398a110016184e88ba5fed2acb707607bc26977d258966"
+   },
+   "charging_curves/iMiEV_1200W.parquet": {
+    "bytes": 30598,
+    "sha256": "f15da55eb383381325cc057b2e5ed382de9b983f189e43023169480601513156"
+   },
+   "charging_curves/iMiEV_3200W.parquet": {
+    "bytes": 13734,
+    "sha256": "85010b28483239f3ddbfb69a979302ad1f60c7847ec1541bd00f799e6b9840d2"
+   },
+   "field_test/Smart-1.parquet": {
+    "bytes": 17418691,
+    "sha256": "39e8bcebdd23a098a504440f00cc34680ba6dd88361979e2b36937cc316f3ed4"
+   },
+   "field_test/Smart-2.parquet": {
+    "bytes": 7082623,
+    "sha256": "d6b7847b0123a2d117b8ab4208189c799276f9d7312ba8e9b3162f5dbf24b633"
+   },
+   "field_test/Smart-3.parquet": {
+    "bytes": 6212002,
+    "sha256": "1c37d6cb90f281c4d11345e08863e9f5cb9b210cc1d7e4f4c1a0b0e5014551c9"
+   },
+   "field_test/Smart-4.parquet": {
+    "bytes": 1548344,
+    "sha256": "b99a7faedf2173789e9530f91641866bd687139a2322ff33e30a6ee45aead522"
+   },
+   "field_test/Smart-5.parquet": {
+    "bytes": 1866330,
+    "sha256": "b705c5724789f0a29419023fc1993b99aa3b57ff354c35436cfc2d29b48ebb7f"
+   },
+   "field_test/Smart-6.parquet": {
+    "bytes": 6266232,
+    "sha256": "0dd333a9db125457077c74c0c7e72b2063eb32f8a7494c1f8ea7ccd49a12c7f4"
+   },
+   "field_test/iMiEV-1.parquet": {
+    "bytes": 19303899,
+    "sha256": "25393cb2a0e2be59a14bc9c794bf34658d6c53a177629b0d2058e6d721b613c0"
+   },
+   "field_test/iOn-1.parquet": {
+    "bytes": 5697586,
+    "sha256": "ccb1a991083f23082f79c50165cc7bcd85685ec85044b01e2f7ab2b0e073ef87"
+   },
+   "field_test/iOn-2.parquet": {
+    "bytes": 9719353,
+    "sha256": "ff28019520992bd1170b49e2368cd6e249365e8dcf64866271c10e83c339a3dd"
+   },
+   "trip_data/Commuter_trip_data_1h.parquet": {
+    "bytes": 29944,
+    "sha256": "5bdd8a7e290014e0a09273912c22657a1a94e60e0383d34d506da7e089b50c47"
+   },
+   "trip_data/Commuter_trip_data_20min.parquet": {
+    "bytes": 34792,
+    "sha256": "383bb6bc4519275d1b13cd0e38cafbaa2972a723bd8043b65ceece3077569745"
+   },
+   "trip_data/Commuter_trip_data_charge.parquet": {
+    "bytes": 9092,
+    "sha256": "09c1e1d30ed4ca62f546411804f7d9cffdaae6d19ea92a683556de7d31cc0382"
+   },
+   "trip_data/Commuter_trip_data_datafile.parquet": {
+    "bytes": 43757,
+    "sha256": "c2e87f049cde0a33afd170708044119abc89777fc4adc5b27c874e37c48b3ba1"
+   },
+   "trip_data/GeriatricCare_trip_data_1h.parquet": {
+    "bytes": 54097,
+    "sha256": "45fcee39acd154313980030e8f035332e10d2839212d0534a1d5485588fe8bb5"
+   },
+   "trip_data/GeriatricCare_trip_data_20min.parquet": {
+    "bytes": 170533,
+    "sha256": "27e43a5756a04b6e6cdf5489704d496cdb20ac34d881cbb971523ce4d0571483"
+   },
+   "trip_data/GeriatricCare_trip_data_charge.parquet": {
+    "bytes": 27211,
+    "sha256": "863aa67d1ac5f37b7370b7c814fe94bf80538d81ee00c75a378e3cae9a7ec2d7"
+   },
+   "trip_data/GeriatricCare_trip_data_datafile.parquet": {
+    "bytes": 296487,
+    "sha256": "8957cc65f4e8b358cf4d7333c63f1f7e82789e89ff40e539ad3c74e163164be3"
+   },
+   "trip_data/RuralCarsharing_trip_data_1h.parquet": {
+    "bytes": 31983,
+    "sha256": "22d2b8eeda1a943fec0fe2ffe6408e31bdf9a747d0cca7acd1d40d0de43cd597"
+   },
+   "trip_data/RuralCarsharing_trip_data_20min.parquet": {
+    "bytes": 41750,
+    "sha256": "c3f7b1f8c61502ae63d1c4e99f9d1281b5855502b9814f2a655ca872b4680310"
+   },
+   "trip_data/RuralCarsharing_trip_data_charge.parquet": {
+    "bytes": 22435,
+    "sha256": "c684972e6da19995d9a211859718a17836405c092f8d5f9326ab6ad8617c0c91"
+   },
+   "trip_data/RuralCarsharing_trip_data_datafile.parquet": {
+    "bytes": 67201,
+    "sha256": "f135deede525b34cd3748e6f876cf06c501a8c0a71e24730544b8ee99b7f37f6"
+   },
+   "trip_data/UrbanCarsharing_trip_data_1h.parquet": {
+    "bytes": 22997,
+    "sha256": "237e3eb7e83269bc2e4e3110c44e6e2b4a383f0e8fa5fd3d958aa4f65cfa4de6"
+   },
+   "trip_data/UrbanCarsharing_trip_data_20min.parquet": {
+    "bytes": 53154,
+    "sha256": "8bb35c702614ffd3c83dbe498ff7a2d7fd56235917c57ae9fee27cb55c28efcb"
+   },
+   "trip_data/UrbanCarsharing_trip_data_charge.parquet": {
+    "bytes": 12269,
+    "sha256": "39b61acb5e2711757aa720d73b2b4ed95bccde8863063e4f0a2900ba6ce02406"
+   },
+   "trip_data/UrbanCarsharing_trip_data_datafile.parquet": {
+    "bytes": 88080,
+    "sha256": "bd7b0c9e38f6b31b2677d85df448d52490dd7b762d43bf3cc61f2f2441566710"
+   }
+  }
+ }
+}

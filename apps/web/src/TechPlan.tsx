@@ -1,273 +1,885 @@
 import { useRef, useState, type ReactNode, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowRight, BadgeDollarSign, BatteryCharging, Database, ExternalLink, Hourglass, Layers } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BadgeDollarSign,
+  BatteryCharging,
+  Bot,
+  ExternalLink,
+  Hourglass,
+} from "lucide-react";
+import * as F from "./facts";
+
+/** docs/TECH_PLAN.md as a page. Model status, training data, domain and held-out
+ * numbers come from GET /api/public/model-registry; the rest mirrors the plan's text. */
+
+type Metric = {
+  inside?: number;
+  rows?: number;
+  coverage_wilson?: number[] | null;
+  mean_abs_error: number;
+  mean_abs_error_ci: number[] | null;
+  coverage: number;
+  coverage_ci: number[] | null;
+  mean_width: number;
+  mean_width_ci: number[] | null;
+};
+type RegistryModel = {
+  id: string;
+  name: string;
+  role: string;
+  version: string;
+  status: "in_use" | "challenger" | "retired" | "research";
+  method: string;
+  training: { datasets: string[]; cars?: number; note?: string };
+  domain: Record<string, unknown>;
+  held_out:
+    | (Metric & {
+        label: string;
+        kind: string;
+        sample?: string;
+        by_age_group: {
+          from_years: number;
+          cars: number;
+          coverage: number;
+          coverage_ci: number[] | null;
+        }[];
+      })
+    | null;
+  baselines: (Metric & { model: string; label: string; in_use: boolean })[];
+  planned?: string;
+  watch?: string;
+  note?: string;
+};
+type Registry = {
+  as_of: string;
+  models: RegistryModel[];
+  us_validation?: { label: string; locked: boolean; note: string };
+};
 
 type Ref = { label: string; url: string };
-type Row = { what: string; tech: string; stack: Ref[]; data: Ref[] };
-type Pillar = {
-  id: string;
-  icon: typeof BatteryCharging;
-  name: string;
-  output: string;
-  flow: { data: string[]; model: string[]; output: string[] };
-  rows: Row[];
+const LINKS = {
+  lightgbm: { label: "LightGBM", url: "https://github.com/microsoft/LightGBM" },
+  mapie: {
+    label: "MAPIE",
+    url: "https://github.com/scikit-learn-contrib/MAPIE",
+  },
+  pymc: { label: "PyMC", url: "https://github.com/pymc-devs/pymc" },
+  okf: {
+    label: "OKF",
+    url: "https://pypi.org/project/Optimized-Kalman-Filter",
+  },
+  statsmodels: {
+    label: "statsmodels",
+    url: "https://github.com/statsmodels/statsmodels",
+  },
+  langgraph: {
+    label: "LangGraph",
+    url: "https://github.com/langchain-ai/langgraph",
+  },
+  langchain: {
+    label: "LangChain",
+    url: "https://github.com/langchain-ai/langchain",
+  },
+  ollama: { label: "Ollama", url: "https://github.com/ollama/ollama" },
+  tesseract: {
+    label: "Tesseract.js",
+    url: "https://github.com/naptha/tesseract.js",
+  },
+  pinn: { label: "PINN4SOH", url: "https://github.com/wang-fujin/PINN4SOH" },
+} satisfies Record<string, Ref>;
+
+const DATASET_NAMES: Record<string, Ref> = {
+  "zenodo-22643868": {
+    label: `Used-EV health tests, ${F.MODEL_CARS.toLocaleString("en-US")} cars (Zenodo, CC BY 4.0)`,
+    url: "https://doi.org/10.5281/zenodo.22643868",
+  },
+  "bev-commercial-fleets": {
+    label: "Fleet capacity tests (RWTH Aachen, CC BY 4.0)",
+    url: "https://doi.org/10.18154/RWTH-2024-01907",
+  },
 };
 
-const L = {
-  lightgbm: { label: "LightGBM", url: "https://github.com/microsoft/LightGBM" },
-  mapie: { label: "MAPIE", url: "https://github.com/scikit-learn-contrib/MAPIE" },
-  pymc: { label: "PyMC", url: "https://github.com/pymc-devs/pymc" },
-  okf: { label: "OKF", url: "https://pypi.org/project/Optimized-Kalman-Filter" },
-  pinn: { label: "PINN4SOH", url: "https://github.com/wang-fujin/PINN4SOH" },
-  pybamm: { label: "PyBaMM", url: "https://github.com/pybamm-team/PyBaMM" },
-  smartcar: { label: "Smartcar", url: "https://smartcar.com/docs" },
-  enode: { label: "Enode", url: "https://developers.enode.com" },
-  pbt: { label: "PBT", url: "https://github.com/Ruifeng-Tan/PBT" },
-  batterylife: { label: "BatteryLife", url: "https://github.com/Ruifeng-Tan/BatteryLife" },
-  batteryml: { label: "Microsoft BatteryML", url: "https://github.com/microsoft/BatteryML" },
-  statsmodels: { label: "statsmodels", url: "https://github.com/statsmodels/statsmodels" },
-  langgraph: { label: "LangGraph", url: "https://github.com/langchain-ai/langgraph" },
-  ollama: { label: "Ollama + Qwen3-VL", url: "https://github.com/ollama/ollama" },
-  tesseract: { label: "Tesseract.js", url: "https://github.com/naptha/tesseract.js" },
-  onnx: { label: "ONNX Runtime", url: "https://github.com/microsoft/onnxruntime" },
-  fastapi: { label: "FastAPI", url: "https://github.com/fastapi/fastapi" },
-};
-const D = {
-  zenodo: { label: "Used-EV SoH tests, 2,742 cars", url: "https://doi.org/10.5281/zenodo.22643868" },
-  matr: { label: "MIT/Stanford/Toyota cells", url: "https://data.matr.io/1/" },
-  calce: { label: "CALCE", url: "https://calce.umd.edu/battery-data" },
-  oxford: { label: "Oxford degradation", url: "https://ora.ox.ac.uk/objects/uuid:03ba4b01-cfed-46d3-9b1a-7d4a7bdf6fac" },
-  nasa: { label: "NASA PCoE", url: "https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/" },
-  batterylife: { label: "BatteryLife, 990 batteries", url: "https://github.com/Ruifeng-Tan/BatteryLife" },
-  geotab: { label: "Geotab, 22,700 EVs", url: "https://www.geotab.com/press-release/ev-battery-health-degradation-fast-charging-study/" },
-  epa: { label: "EPA vehicle data", url: "https://www.fueleconomy.gov/feg/ws/" },
-  bnef: { label: "BNEF pack prices", url: "https://about.bnef.com/insights/clean-transport/lithium-ion-battery-pack-prices-fall-to-108-per-kilowatt-hour" },
-  vpic: { label: "NHTSA vPIC", url: "https://vpic.nhtsa.dot.gov/api/" },
-  tekionService: { label: "Tekion service readings", url: "" },
-  tekionDeals: { label: "Tekion closed deals", url: "" },
-  telemetry: { label: "Charging telemetry", url: "" },
+type Pillar = {
+  id: "H" | "L" | "P" | "agent";
+  icon: typeof BatteryCharging;
+  name: string;
+  model: string;
+  output: string;
+  inputs: [string, string, string][];
+  stack: Ref[];
+  ship: string[];
+  why?: string;
 };
 
 const PILLARS: Pillar[] = [
   {
-    id: "health",
+    id: "H",
     icon: BatteryCharging,
     name: "Battery health",
-    output: "Health %, with an 80% range",
-    flow: {
-      data: ["Age, mileage, pack size", "BMS reading", "Charging telemetry"],
-      model: ["Quantile gradient boosting", "Hierarchical Bayes", "Learned Kalman correction", "Physics-informed net"],
-      output: ["Health today", "80% range", "Per-model accuracy"],
-    },
-    rows: [
-      {
-        what: "Health without a reading",
-        tech: "Quantile gradient boosting with conformal ranges",
-        stack: [L.lightgbm, L.mapie],
-        data: [D.zenodo],
-      },
-      {
-        what: "Per-model health",
-        tech: "Hierarchical Bayesian model: model, make, fleet",
-        stack: [L.pymc],
-        data: [D.zenodo, D.tekionService],
-      },
-      {
-        what: "Correcting the car's BMS",
-        tech: "Learned bias and noise (Optimized Kalman Filter)",
-        stack: [L.okf],
-        data: [D.zenodo],
-      },
-      {
-        what: "Health from everyday charging",
-        tech: "Incremental capacity analysis + physics-informed neural net",
-        stack: [L.pinn, L.pybamm],
-        data: [D.matr, D.calce, D.oxford],
-      },
-      {
-        what: "Live vehicle data",
-        tech: "Connected-car telemetry",
-        stack: [L.smartcar, L.enode],
-        data: [D.telemetry],
-      },
+    model:
+      "H: linear health model; quantile LightGBM and hierarchical Bayesian challengers",
+    output: "Health % with an 80% range (90% for pricing)",
+    inputs: [
+      ["Age, odometer", "VIN decode, dealer record", "Yes"],
+      [
+        "Make, model, pack kWh, chemistry (NMC or LFP)",
+        "NHTSA vPIC, EPA",
+        "Yes",
+      ],
+      [
+        "Dashboard (BMS) health reading",
+        "Photo or OBD tool, read by OCR",
+        "Optional",
+      ],
+      ["Diagnostic capacity test", "Tekion service", "Optional; also a label"],
+      ["Climate region", "ZIP code", "Optional"],
+    ],
+    stack: [LINKS.lightgbm, LINKS.mapie, LINKS.pymc, LINKS.okf],
+    ship: [
+      "A challenger passes the selection rule against the linear baseline.",
+      "The 0–4 year with-reading coverage gap is closed or explained.",
+      "US validation (rule 7) is done before accuracy is quoted to dealers.",
     ],
   },
   {
-    id: "life",
+    id: "L",
     icon: Hourglass,
     name: "Remaining life",
-    output: "Years and miles to 80% and 70%",
-    flow: {
-      data: ["Repeat readings", "Usage patterns", "Lab cycling data"],
-      model: ["Learned Kalman tracker", "Battery foundation model", "Usage-rate model", "Bayesian routing"],
-      output: ["Years to 80% / 70%", "Miles left", "Retail or second life"],
-    },
-    rows: [
-      {
-        what: "Health and ageing rate, per car",
-        tech: "Kalman filter with learned noise",
-        stack: [L.okf],
-        data: [D.tekionService],
-      },
-      {
-        what: "Curve shape with the knee",
-        tech: "Battery foundation model, fine-tuned",
-        stack: [L.pbt, L.batterylife],
-        data: [D.batterylife, D.matr],
-      },
-      {
-        what: "Remaining useful life benchmarks",
-        tech: "Remaining-life models and baselines",
-        stack: [L.batteryml],
-        data: [D.nasa, D.calce],
-      },
-      {
-        what: "Ageing from how it's driven",
-        tech: "Gradient boosting on fast-charging share, climate, miles a year",
-        stack: [L.lightgbm],
-        data: [D.telemetry, D.geotab],
-      },
-      {
-        what: "Retail, second life or recycle",
-        tech: "Bayesian decision model + value of information",
-        stack: [L.pymc],
-        data: [D.tekionService],
-      },
+    model:
+      "L: state-space degradation model (Kalman filter with learned noise)",
+    output:
+      "Years and miles to 80% and 70%, with ranges; the route (retail, second life or recycle)",
+    inputs: [
+      [
+        "Repeat health readings with dates",
+        "VoltVault readings, Tekion service",
+        "At least 2; leans on its prior until they span about 2 years",
+      ],
+      ["Odometer at each reading", "Tekion service", "Yes"],
+      ["Health estimate today", "Model H", "Yes (the prior)"],
+      [
+        "Fast-charging share, miles a year, climate",
+        "Connected-car API, ZIP code",
+        "Optional",
+      ],
+    ],
+    stack: [LINKS.okf, LINKS.lightgbm],
+    why: "Today's ageing rate compares cars of different ages at one point in time, which mixes ageing with differences between model years. Remaining life must be learned from cars measured repeatedly over time. Only 9 vehicles have real capacity tests today.",
+    ship: [
+      "Beats the fleet-average slope, today's Bayesian line and a per-car straight line on held-out vehicles.",
+      "Years-to-80% coverage is within 5 points of target.",
+      "Validated on Tekion repeat readings.",
     ],
   },
   {
-    id: "price",
+    id: "P",
     icon: BadgeDollarSign,
     name: "Fair trade-in price",
-    output: "Battery-adjusted offer",
-    flow: {
-      data: ["Dealer sales and auctions", "Pack size", "Pack cost"],
-      model: ["Hedonic price regression", "Pack value", "Conformal risk discount"],
-      output: ["Value per health point", "Offer range", "Buyer certificate"],
-    },
-    rows: [
-      {
-        what: "Value of one health point",
-        tech: "Hedonic regression: price on age, mileage, model, health",
-        stack: [L.lightgbm, L.statsmodels],
-        data: [D.tekionDeals],
-      },
-      {
-        what: "Pack value",
-        tech: "Pack kWh x $/kWh",
-        stack: [],
-        data: [D.epa, D.bnef],
-      },
-      {
-        what: "Risk-adjusted offer",
-        tech: "Expected value minus an uncertainty discount",
-        stack: [L.mapie],
-        data: [D.zenodo],
-      },
-      {
-        what: "Vehicle identity and recalls",
-        tech: "VIN decode",
-        stack: [],
-        data: [D.vpic],
-      },
+    model: "P: hedonic trade-in value model",
+    output:
+      "Value of one health point, the battery adjustment and a 90% offer range",
+    inputs: [
+      [
+        "Trade-in ACV, wholesale price, retail price, reconditioning, dates",
+        "Tekion deal and inventory records",
+        "Yes",
+      ],
+      [
+        "Year, make, model, trim, mileage, region",
+        "Tekion record, VIN decode",
+        "Yes",
+      ],
+      [
+        "Measured health at trade-in",
+        "VoltVault reading (Model H's estimate and range without one)",
+        "Yes",
+      ],
+      ["Pack kWh", "EPA", "Yes"],
+    ],
+    stack: [LINKS.statsmodels, LINKS.lightgbm],
+    why: "No public dataset pairs used-EV prices with measured battery health. Model P learns from what dealers paid and received for traded EVs, so it needs 300 trade-ins with measured health first, and 50 per model for model-specific effects.",
+    ship: [
+      "The health coefficient is stable across time splits and its interval excludes zero.",
+      "Error on held-out trade-in values beats the rule.",
+      "90% offer-range coverage is within 5 points of target.",
+    ],
+  },
+  {
+    id: "agent",
+    icon: Bot,
+    name: "Appraisal agent",
+    model: "LangGraph on LangChain; calls H, L and P as tools",
+    output: "A drafted offer and explanation that a person approves",
+    inputs: [
+      ["VIN decode, Tekion record, readings", "Gather step", "Yes"],
+      [
+        "Diagnostic screen photo",
+        "Qwen3-VL via Ollama, or Tesseract.js",
+        "Optional",
+      ],
+      ["Outputs of H, L and P", "Tool calls", "Yes"],
+    ],
+    stack: [LINKS.langgraph, LINKS.langchain, LINKS.ollama, LINKS.tesseract],
+    why: "The agent does not compute numbers. Every number comes from a call to H, L or P; the LLM drafts text only. LangGraph gives a durable pause for approval, branches and a trace of every step.",
+    ship: [
+      "The graph pauses for approval and resumes after a restart.",
+      "A test checks that each number in the explanation matches a tool output.",
     ],
   },
 ];
 
-const SHARED: { what: string; stack: Ref[] }[] = [
-  { what: "Appraisal agent, person approves", stack: [L.langgraph] },
-  { what: "Reads diagnostic screens", stack: [L.ollama, L.tesseract] },
-  { what: "Serves the models", stack: [L.fastapi, L.onnx] },
+const RULES: { group: string; items: [string, string][] }[] = [
+  {
+    group: "Data",
+    items: [
+      [
+        "Independent target",
+        "Train on a measured capacity test or a real sale price, never on the car's own BMS number.",
+      ],
+      [
+        "Split by car",
+        "No car appears in more than one split; a car's repeat visits stay together.",
+      ],
+      [
+        "Licences checked before use",
+        "Non-commercial data is for research only and never trains a shipped model.",
+      ],
+      [
+        "Training domain stored",
+        "Outside a model's training range, the app falls back to the prior and says so.",
+      ],
+    ],
+  },
+  {
+    group: "Evaluation",
+    items: [
+      [
+        "Repeat cross-validation, grouped by car",
+        "5 folds × 3 repeats, every metric with a 95% bootstrap interval.",
+      ],
+      [
+        "A locked final test set, opened once per release",
+        "The first 200+ US cars with diagnostic tests from Tekion service.",
+      ],
+      [
+        "External validation before any claim to US dealers",
+        "At least 200 US cars with diagnostic capacity tests.",
+      ],
+      [
+        "Baselines in every report",
+        "Fleet-average curve, age bins, linear regression and the model in use.",
+      ],
+      [
+        "Selection rule",
+        "A new model replaces the current one only if its error is at least 5% lower with an interval excluding zero, its range is no wider, and coverage is no lower overall or in any age group with 100+ test cars (smaller groups may not drop more than 5 points).",
+      ],
+      [
+        "Coverage target by use",
+        "Health and life displays use 80% ranges; pricing uses 90% ranges.",
+      ],
+    ],
+  },
+  {
+    group: "Honesty",
+    items: [
+      [
+        "Held-out numbers only",
+        "Until the US locked test exists, results are labelled “549 held-out cars from Czechia, Slovakia and Poland”.",
+      ],
+      [
+        "Failures are reported",
+        "A model that loses the selection rule is still listed, as gradient boosting is today.",
+      ],
+      [
+        "Tests stay green",
+        `All ${F.BACKEND_TESTS} backend tests and ${F.BROWSER_TESTS} browser tests pass.`,
+      ],
+    ],
+  },
 ];
 
-const LOOP = ["Service reading", "Sharper model", "Better offers", "More dealers"];
+type Step = "done" | "planned" | "waits";
+const BUILD: [number, string, string, Step, string][] = [
+  [
+    1,
+    "Models",
+    "Evaluation harness: grouped CV, bootstrap intervals, baseline table",
+    "done",
+    "Turn 4",
+  ],
+  [
+    2,
+    "Models",
+    "Data check: does the original Zenodo record have make and model?",
+    "done",
+    "Turn 4: it does not",
+  ],
+  [
+    3,
+    "Models",
+    "Tighten the trend rule and the price threshold (300 pooled, 50 per model)",
+    "done",
+    "Turn 4",
+  ],
+  [
+    4,
+    "Models",
+    "Model L: field datasets downloaded, labels and licences recorded",
+    "done",
+    "Turn 7: RWTH fleet capacity tests; the other datasets have no labels or are not cleared",
+  ],
+  [
+    5,
+    "Models",
+    "Model L: state-space model with learned noise",
+    "done",
+    "Turn 7: a challenger; it lost the selection rule on held-out cars",
+  ],
+  [
+    6,
+    "Agent",
+    "Appraisal agent (LangGraph + LangChain) on today's models",
+    "done",
+    "Turn 5",
+  ],
+  [
+    7,
+    "Platform",
+    "APC partner application and data-sharing agreement",
+    "waits",
+    "Tekion approval",
+  ],
+  [
+    8,
+    "Platform",
+    "Pilot platform: receiver, raw events, worker, clean tables, outbox",
+    "done",
+    "Turn 6; CSV imports run on it",
+  ],
+  [
+    9,
+    "Platform",
+    "APC mapping, backfill, nightly reconcile, dealer status view",
+    "planned",
+    "Built on our own APC sandbox in Turn 6; Tekion's sandbox after task 7",
+  ],
+  [
+    10,
+    "Platform",
+    "Shadow mode at 1 dealer for 4 weeks",
+    "waits",
+    "Shadow mode is built (Turn 6); needs a pilot dealer",
+  ],
+  [
+    11,
+    "Platform",
+    "Repair-order battery extraction (LangChain)",
+    "planned",
+    "Built in Turn 6. Scores are on synthetic notes, upper bound, not real-world performance; real labelled repair orders still needed",
+  ],
+  [
+    12,
+    "Models",
+    "Locked US test of Model H; challengers if the data allows",
+    "waits",
+    "Turn 9: six challengers ran and lost the selection rule; the locked US test is built and waits for 200 Tekion tests",
+  ],
+  [
+    13,
+    "Models",
+    "Model P on trade-ins joined to readings",
+    "waits",
+    "Turn 8: the pipeline runs end to end; it trains after 300 measured trade-ins",
+  ],
+  [
+    14,
+    "Platform",
+    "Write-back on, pilot to 5–20 dealers; pen test",
+    "planned",
+    "Turn 10: scans, fixes and the pen-test scope are done; the pilot needs task 10 and the pen test an outside tester",
+  ],
+];
+const STEP_LABEL: Record<Step, string> = {
+  done: "Done",
+  planned: "Planned",
+  waits: "Waits on Tekion",
+};
 
-function Chip({ r, kind }: { r: Ref; kind: "stack" | "data" }) {
-  const body = (
+const PLATFORM: { title: string; items: string[] }[] = [
+  {
+    title: "Tekion (APC)",
+    items: [
+      "Webhooks: deals, service ROs, inventory",
+      "APIs: backfill + nightly reconcile",
+      "Appraisal write-back",
+    ],
+  },
+  {
+    title: "Ingest",
+    items: [
+      "Webhook receiver: verify, store, ack",
+      "Worker: EV filter, mapping, dedupe",
+    ],
+  },
+  {
+    title: "Store",
+    items: [
+      "Raw events",
+      "Clean tables with data contracts",
+      "Postgres (pilot), lakehouse (scale)",
+    ],
+  },
+  { title: "Nightly jobs", items: ["Train + test H, L, P", "Drift check"] },
+  {
+    title: "Serve",
+    items: ["Model service", "LangGraph agent", "VoltVault app", "Outbox"],
+  },
+];
+// Turn 10, measured on the development machine (docs/scale.md, docs/security/README.md).
+const SCALE: string[] = [
+  "Queue: Postgres by default; Kafka or Redpanda by one setting. A real Redpanda round trip is tested.",
+  "dbt rebuilds the clean tables from raw events: identical to the Python worker on all 5 tables, 28 dbt tests passing.",
+  "Raw events copy to an Apache Iceberg table on S3-compatible storage; a rerun never duplicates.",
+  "Cron and Airflow run one shared list of 10 jobs.",
+  "MLflow holds every model version; the JSON registry the app serves stays in step.",
+  "ONNX Runtime model service: within 0.01 points of the in-process model on 546 of 549 held-out cars; 3 differ, by up to 0.37 points.",
+  "Appraisal response on PostgreSQL: p95 88 ms over 400 requests, 8 at a time, against a 2 s target.",
+  "Security: dependency scans clean after upgrades, no high finding in static analysis, every staff read of VIN-level data logged. The external pen test is not done yet.",
+];
+const LOOP = [
+  "An approved appraisal goes to Tekion.",
+  "When the traded car is sold or wholesaled, that value comes back.",
+  "That value becomes a training label for Model P.",
+  "Each service visit with a battery test does the same for Models H and L.",
+];
+
+const STATUS_LABEL: Record<RegistryModel["status"], string> = {
+  in_use: "In use",
+  challenger: "Challenger",
+  retired: "Lost the selection rule",
+  research: "Research",
+};
+
+const ci = (x: number[] | null, digits = 2) =>
+  x ? ` (95% CI ${x[0].toFixed(digits)}–${x[1].toFixed(digits)})` : "";
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const wilson = (x: number[]) =>
+  ` (95% Wilson interval ${(x[0] * 100).toFixed(1)}–${(x[1] * 100).toFixed(1)}%)`;
+/** Coverage as a count when the sample is small enough that a count is clearer. */
+function Coverage({ m, rows }: { m: Metric; rows?: number }) {
+  const n = m.rows ?? rows;
+  if (m.inside != null && n && m.coverage_wilson)
+    return (
+      <>
+        <strong>
+          {m.inside} of {n}
+        </strong>
+        <small>{wilson(m.coverage_wilson)}</small>
+      </>
+    );
+  return (
     <>
-      {kind === "data" && <Database size={13} aria-hidden="true" />}
-      {r.label}
-      {r.url && <ExternalLink size={12} aria-hidden="true" className="tp-ext" />}
+      {pct(m.coverage)}
+      <small>{ci(m.coverage_ci?.map((x) => x * 100) ?? null, 0)}</small>
     </>
-  );
-  return r.url ? (
-    <a className={`tp-chip ${kind}`} href={r.url} target="_blank" rel="noreferrer">
-      {body}
-    </a>
-  ) : (
-    <span className={`tp-chip ${kind} own`}>{body}</span>
   );
 }
 
-function Flow({ p }: { p: Pillar }) {
-  const cols: [string, string[]][] = [
-    ["Data", p.flow.data],
-    ["Models", p.flow.model],
-    ["Output", p.flow.output],
-  ];
+function Chip({ r }: { r: Ref }) {
   return (
-    <div className="tp-flow">
-      {cols.map(([title, items], i) => (
-        <div key={title} className="tp-flow-step">
-          <div className={`tp-flow-box tp-flow-${i}`}>
-            <p className="tp-flow-title">{title}</p>
-            <ul>
-              {items.map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ul>
-          </div>
-          {i < cols.length - 1 && <ArrowRight className="tp-flow-arrow" size={22} aria-hidden="true" />}
-        </div>
-      ))}
+    <a className="tp-chip stack" href={r.url} target="_blank" rel="noreferrer">
+      {r.label} <ExternalLink size={11} aria-hidden="true" className="tp-ext" />
+    </a>
+  );
+}
+
+function Held({ m }: { m: RegistryModel }) {
+  if (!m.held_out)
+    return (
+      <p className="tp-none" data-testid={`held-out-${m.id}`}>
+        {m.note && m.note !== "Not yet evaluated"
+          ? m.note.replace(/\.?$/, ".")
+          : "Not yet evaluated."}
+      </p>
+    );
+  const h = m.held_out;
+  return (
+    <ul className="tp-held" data-testid={`held-out-${m.id}`}>
+      <li>
+        <strong>{h.mean_abs_error.toFixed(2)} points</strong> average error
+        {ci(h.mean_abs_error_ci)}
+      </li>
+      <li>
+        {h.inside != null && h.coverage_wilson ? (
+          <>
+            <strong>
+              {h.inside} of {h.rows}
+            </strong>{" "}
+            hidden tests inside the 80% range{wilson(h.coverage_wilson)}
+          </>
+        ) : (
+          <>
+            <strong>{pct(h.coverage)}</strong> inside the 80% range
+            {ci(h.coverage_ci?.map((x) => x * 100) ?? null, 0)}
+          </>
+        )}
+      </li>
+      <li>
+        <strong>{h.mean_width.toFixed(1)} points</strong> range width
+      </li>
+      {h.sample && (
+        <li className="tp-held-sample" data-testid={`sample-${m.id}`}>
+          {h.sample}
+        </li>
+      )}
+      <li className="tp-held-label">
+        On {h.label}: {h.kind}.
+      </li>
+    </ul>
+  );
+}
+
+function ModelPanel({ p, reg }: { p: Pillar; reg?: Registry }) {
+  const ids =
+    p.id === "H"
+      ? [
+          "H",
+          "reading_correction",
+          "H-gbm",
+          "H-lgbm",
+          "H-lgbm-reading",
+          "H-bayes",
+          "H-bayes-reading",
+          "reading-by-band",
+          "reading-by-age",
+        ]
+      : p.id === "L"
+        ? ["L", "L-kalman", "L-knee"]
+        : p.id === "P"
+          ? ["P", "P-hedonic"]
+          : [p.id];
+  const models = reg?.models.filter((m) => ids.includes(m.id)) ?? [];
+  return (
+    <div className="tp-model">
+      <div>
+        <h3>{p.model}</h3>
+        <p>
+          <strong>Output:</strong> {p.output}
+        </p>
+        {p.why && <p>{p.why}</p>}
+        <table className="tp-table">
+          <caption>Inputs</caption>
+          <thead>
+            <tr>
+              <th scope="col">Input</th>
+              <th scope="col">Source</th>
+              <th scope="col">Required</th>
+            </tr>
+          </thead>
+          <tbody>
+            {p.inputs.map(([a, b, c]) => (
+              <tr key={a}>
+                <th scope="row">{a}</th>
+                <td>{b}</td>
+                <td>{c}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="tp-chips" aria-label="Planned stack">
+          {p.stack.map((s) => (
+            <Chip key={s.label} r={s} />
+          ))}
+        </p>
+        <h4>Ships when</h4>
+        <ul className="tp-list">
+          {p.ship.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ul>
+      </div>
+      <div className="tp-registry">
+        <h4>In the app today</h4>
+        {!reg ? (
+          <p className="tp-none">Loading the model registry…</p>
+        ) : (
+          models.map((m) => (
+            <section key={m.id} className={`tp-reg ${m.status}`}>
+              <p>
+                <span className={`tp-status ${m.status}`}>
+                  {STATUS_LABEL[m.status]}
+                </span>{" "}
+                <strong>{m.name}</strong> <code>{m.version}</code>
+              </p>
+              <p>{m.method}</p>
+              <p className="muted small">
+                Trained on:{" "}
+                {m.training.datasets.length
+                  ? m.training.datasets
+                      .map((d) => DATASET_NAMES[d]?.label ?? d)
+                      .join(", ")
+                  : "no training data"}
+                {m.training.note ? `. ${m.training.note}` : ""}
+              </p>
+              <Held m={m} />
+              {m.watch && m.status === "in_use" && (
+                <p className="tp-watch small">
+                  <strong>Watch item:</strong> {m.watch}.
+                </p>
+              )}
+              {m.held_out && m.note && <p className="muted small">{m.note}.</p>}
+              {m.planned && <p className="muted small">Next: {m.planned}.</p>}
+            </section>
+          ))
+        )}
+      </div>
     </div>
   );
 }
 
-function Flywheel() {
-  const r = 92;
+function LifeResults({ reg }: { reg?: Registry }) {
+  const k = reg?.models.find((m) => m.id === "L-kalman");
+  const h = k?.held_out;
+  if (!k || !h) return null;
+  const rows: [string, Metric, boolean][] = [
+    [k.name, h, k.status === "in_use"],
+    ...k.baselines.map(
+      (b) => [b.label, b, b.in_use] as [string, Metric, boolean],
+    ),
+  ];
+  const inUse = k.baselines.find((b) => b.in_use);
   return (
-    <figure className="tp-loop" role="img" aria-label="Data flywheel: service reading, sharper model, better offers, more dealers, and back to more service readings">
-      <svg viewBox="-150 -150 300 300" aria-hidden="true">
-        <defs>
-          <marker id="tp-arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-            <path d="M0,0 L10,5 L0,10 z" fill="#2be3a1" />
-          </marker>
-        </defs>
-        <circle r={r} fill="none" stroke="rgba(124,242,192,0.18)" strokeWidth="18" />
-        {LOOP.map((_, i) => {
-          const a0 = (i / LOOP.length) * Math.PI * 2 - Math.PI / 2 + 0.32;
-          const a1 = ((i + 1) / LOOP.length) * Math.PI * 2 - Math.PI / 2 - 0.32;
-          return (
-            <path
-              key={i}
-              d={`M${r * Math.cos(a0)},${r * Math.sin(a0)} A${r},${r} 0 0 1 ${r * Math.cos(a1)},${r * Math.sin(a1)}`}
-              fill="none"
-              stroke="#2be3a1"
-              strokeWidth="2.5"
-              markerEnd="url(#tp-arrow)"
-            />
-          );
-        })}
-        <text textAnchor="middle" y="-4" className="tp-loop-core">Tekion</text>
-        <text textAnchor="middle" y="16" className="tp-loop-sub">data flywheel</text>
-      </svg>
-      {LOOP.map((label, i) => {
-        const a = (i / LOOP.length) * Math.PI * 2 - Math.PI / 2;
-        return (
-          <span key={label} className="tp-loop-node" style={{ left: `${50 + 30.7 * Math.cos(a)}%`, top: `${50 + 30.7 * Math.sin(a)}%` }}>
-            {label}
-          </span>
-        );
-      })}
-    </figure>
+    <section className="tp-section" aria-labelledby="tp-life-results">
+      <h2 id="tp-life-results">Where remaining life stands</h2>
+      {h.sample && (
+        <p className="tp-held-sample" data-testid="life-sample">
+          {h.sample}
+        </p>
+      )}
+      <p data-testid="life-results-label">
+        Results on {h.label}: {h.kind}. 80% range target. {k.training.note}.
+      </p>
+      <p>
+        {k.status === "in_use"
+          ? "Model L passed the selection rule and is in use."
+          : "Model L did not pass the selection rule, so the Bayesian line stays in use."}
+        {inUse && inUse.coverage < 0.8 && inUse.inside != null
+          ? ` The line's 80% range held ${inUse.inside} of ${h.rows} hidden tests; with 9 cars that cannot justify a model change.`
+          : ""}{" "}
+        No car's tests fall below 80%, so the years-to-80% range cannot be
+        checked yet.
+      </p>
+      <div className="tp-scroll">
+        <table className="tp-table">
+          <thead>
+            <tr>
+              <th scope="col">Method</th>
+              <th scope="col">Average error (points)</th>
+              <th scope="col">Coverage of the 80% range</th>
+              <th scope="col">Range width (points)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, m, used]) => (
+              <tr key={label} className={used ? "tp-in-use" : undefined}>
+                <th scope="row">
+                  {label}
+                  {used && !label.includes("(in use)") ? " (in use)" : ""}
+                </th>
+                <td>
+                  {m.mean_abs_error.toFixed(2)}
+                  <small>{ci(m.mean_abs_error_ci)}</small>
+                </td>
+                <td>
+                  <Coverage m={m} rows={h.rows} />
+                </td>
+                <td>{m.mean_width.toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {k.watch && (
+        <p className="tp-watch" data-testid="life-watch">
+          <strong>Watch item:</strong> {k.watch}.
+        </p>
+      )}
+    </section>
   );
 }
 
-/** Presentation page: the technology plan for health, remaining life and price. */
+function HealthResults({ reg }: { reg?: Registry }) {
+  const h = reg?.models.find((m) => m.id === "H");
+  const r = reg?.models.find((m) => m.id === "reading_correction");
+  const g = reg?.models.find((m) => m.id === "H-gbm");
+  const turn9 = (ids: string[]) =>
+    ids.flatMap((id) => {
+      const m = reg?.models.find((x) => x.id === id);
+      return m?.held_out
+        ? [
+            [
+              `${m.name.replace("Battery health: ", "").replace(/^./, (c) => c.toUpperCase())} (${m.status === "in_use" ? "passed rule 9" : "lost rule 9"})`,
+              m.held_out,
+              false,
+            ] as [string, Metric, boolean],
+          ]
+        : [];
+    });
+  if (!h?.held_out || !r?.held_out) return null;
+  const rows: [string, Metric, boolean][] = [
+    ...h.baselines.map(
+      (b) => [b.label, b, b.in_use] as [string, Metric, boolean],
+    ),
+    ...(g?.held_out
+      ? [
+          ["Gradient boosting, no reading", g.held_out, false] as [
+            string,
+            Metric,
+            boolean,
+          ],
+        ]
+      : []),
+    ...turn9(["H-lgbm", "H-bayes"]),
+    ["Linear + learned reading correction", r.held_out, true],
+    ...turn9([
+      "H-lgbm-reading",
+      "H-bayes-reading",
+      "reading-by-band",
+      "reading-by-age",
+    ]),
+  ];
+  return (
+    <section className="tp-section" aria-labelledby="tp-results">
+      <h2 id="tp-results">Where the health model stands</h2>
+      <p>
+        Results on {h.held_out.label}, 80% range target. These cars were already
+        used to choose linear over gradient boosting, so they count as
+        development data; the clean test is the US set.
+      </p>
+      <div className="tp-scroll">
+        <table className="tp-table">
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col">Average error (points)</th>
+              <th scope="col">Coverage of the 80% range</th>
+              <th scope="col">Range width (points)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, m, inUse]) => (
+              <tr key={label} className={inUse ? "tp-in-use" : undefined}>
+                <th scope="row">
+                  {label}
+                  {inUse ? " (in use)" : ""}
+                </th>
+                <td>
+                  {m.mean_abs_error.toFixed(2)}
+                  <small>{ci(m.mean_abs_error_ci)}</small>
+                </td>
+                <td>
+                  {pct(m.coverage)}
+                  <small>
+                    {ci(m.coverage_ci?.map((x) => x * 100) ?? null, 0)}
+                  </small>
+                </td>
+                <td>{m.mean_width.toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="tp-scroll">
+        <table className="tp-table">
+          <caption>Coverage by age group, 80% target</caption>
+          <thead>
+            <tr>
+              <th scope="col">Age group</th>
+              <th scope="col">Test cars</th>
+              <th scope="col">No reading</th>
+              <th scope="col">With reading</th>
+            </tr>
+          </thead>
+          <tbody>
+            {h.held_out.by_age_group.map((a, i) => {
+              const w = r.held_out!.by_age_group[i];
+              const next = h.held_out!.by_age_group[i + 1];
+              return (
+                <tr key={a.from_years}>
+                  <th scope="row">
+                    {next
+                      ? `${a.from_years}–${next.from_years}`
+                      : `${a.from_years}+`}{" "}
+                    yrs
+                  </th>
+                  <td>{a.cars}</td>
+                  <td>
+                    {pct(a.coverage)}
+                    <small>
+                      {ci(a.coverage_ci?.map((x) => x * 100) ?? null, 0)}
+                    </small>
+                  </td>
+                  <td>
+                    {pct(w.coverage)}
+                    <small>
+                      {ci(w.coverage_ci?.map((x) => x * 100) ?? null, 0)}
+                    </small>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <ul className="tp-list">
+        <li>
+          Age and mileage explain most of it. Better accuracy has to come from
+          new information (model, chemistry, readings, usage), not a more
+          complex model on the same inputs.
+        </li>
+        <li>
+          The ranges miss their target with a reading for cars under 4 years,
+          and without one for 5–7 year olds.
+        </li>
+        <li>Small groups are noise: 24 cars prove nothing yet.</li>
+        {reg?.us_validation && (
+          <li data-testid="tp-us-validation">
+            <strong>{reg.us_validation.label}.</strong>{" "}
+            {reg.us_validation.locked
+              ? "The locked US set is full."
+              : "Until 200 US tests arrive, these results are the European development test and are labelled that way."}
+          </li>
+        )}
+        <li>
+          Not validated on US cars. The label is an Aviloo test, not a teardown,
+          so its error is a floor on provable accuracy.
+        </li>
+        <li>
+          The original data has no make, model or chemistry column (checked 14
+          Dec 2026).
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+/** Presentation page: docs/TECH_PLAN.md, with live model status from the registry. */
 export function TechPlan({ brand }: { brand: ReactNode }) {
   const [active, setActive] = useState(0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const reg = useQuery({
+    queryKey: ["model-registry"],
+    queryFn: async (): Promise<Registry> => {
+      const r = await fetch("/api/public/model-registry");
+      if (!r.ok) throw new Error("registry unavailable");
+      return r.json();
+    },
+    retry: false,
+    staleTime: 300_000,
+  });
   const p = PILLARS[active];
   const onKey = (e: KeyboardEvent) => {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -290,93 +902,185 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
       </header>
 
       <main>
-      <section className="tp-hero">
-        <h1>The technology behind VoltVault</h1>
-        <p>Three questions a trade-in desk has to answer. One learning system answers them.</p>
-        <div className="tp-tabs" role="tablist" aria-label="Technology areas" onKeyDown={onKey}>
-          {PILLARS.map((x, i) => (
-            <button
-              key={x.id}
-              ref={(el) => {
-                tabs.current[i] = el;
-              }}
-              role="tab"
-              id={`tp-tab-${x.id}`}
-              aria-selected={i === active}
-              aria-controls={`tp-panel-${x.id}`}
-              tabIndex={i === active ? 0 : -1}
-              className="tp-tab"
-              onClick={() => setActive(i)}
-            >
-              <x.icon size={22} aria-hidden="true" />
-              <span>
-                <strong>{x.name}</strong>
-                <small>{x.output}</small>
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="tp-panel" role="tabpanel" id={`tp-panel-${p.id}`} aria-labelledby={`tp-tab-${p.id}`}>
-        <h2 className="sr-only">{p.name}</h2>
-        <Flow p={p} />
-        <div className="tp-rows">
-          <div className="tp-row tp-row-head" aria-hidden="true">
-            <span>What</span>
-            <span>Tech stack</span>
-            <span>Trained on</span>
-          </div>
-          {p.rows.map((r) => (
-            <div className="tp-row" key={r.what}>
-              <div>
-                <h3>{r.what}</h3>
-                <p>{r.tech}</p>
-              </div>
-              <div className="tp-chips" aria-label="Tech stack">
-                {r.stack.length ? r.stack.map((s) => <Chip key={s.label} r={s} kind="stack" />) : <span className="tp-none">Rule-based</span>}
-              </div>
-              <div className="tp-chips" aria-label="Trained on">
-                {r.data.map((d) => (
-                  <Chip key={d.label} r={d} kind="data" />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="tp-shared">
-        <div className="tp-shared-inner">
-          <div>
-            <h2>
-              <Layers size={20} aria-hidden="true" /> Shared layer
-            </h2>
-            <ul className="tp-shared-list">
-              {SHARED.map((s) => (
-                <li key={s.what}>
-                  <span>{s.what}</span>
-                  <div className="tp-chips">
-                    {s.stack.map((x) => (
-                      <Chip key={x.label} r={x} kind="stack" />
-                    ))}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <p className="tp-legend">
-              <span className="tp-chip stack">Open-source</span>
-              <span className="tp-chip data">
-                <Database size={13} aria-hidden="true" /> Dataset
-              </span>
-              <span className="tp-chip data own">
-                <Database size={13} aria-hidden="true" /> Dealer data via Tekion
-              </span>
+        <section className="tp-hero">
+          <h1>The technology behind VoltVault</h1>
+          <p>
+            Three trained models answer the three questions in the problem
+            statement: battery health, remaining life and fair trade-in price.
+            An appraisal agent ties them into one offer that a person approves.
+            A model ships only if it beats the simpler one already in use.
+          </p>
+          {reg.isError && (
+            <p className="tp-none">
+              The model registry could not be loaded, so live model status is
+              not shown.
             </p>
+          )}
+          <div
+            className="tp-tabs"
+            role="tablist"
+            aria-label="Models"
+            onKeyDown={onKey}
+          >
+            {PILLARS.map((x, i) => (
+              <button
+                key={x.id}
+                ref={(el) => {
+                  tabs.current[i] = el;
+                }}
+                role="tab"
+                id={`tp-tab-${x.id}`}
+                aria-selected={i === active}
+                aria-controls={`tp-panel-${x.id}`}
+                tabIndex={i === active ? 0 : -1}
+                className="tp-tab"
+                onClick={() => setActive(i)}
+              >
+                <x.icon size={22} aria-hidden="true" />
+                <span>
+                  <strong>{x.name}</strong>
+                  <small>{x.id === "agent" ? "Agent" : `Model ${x.id}`}</small>
+                </span>
+              </button>
+            ))}
           </div>
-          <Flywheel />
-        </div>
-      </section>
+        </section>
+
+        <section
+          className="tp-panel"
+          role="tabpanel"
+          id={`tp-panel-${p.id}`}
+          aria-labelledby={`tp-tab-${p.id}`}
+        >
+          <h2 className="sr-only">{p.name}</h2>
+          <ModelPanel p={p} reg={reg.data} />
+        </section>
+
+        <HealthResults reg={reg.data} />
+        <LifeResults reg={reg.data} />
+
+        <section className="tp-section" aria-labelledby="tp-rules">
+          <h2 id="tp-rules">Robustness rules (apply to H, L and P)</h2>
+          <div className="tp-rule-groups">
+            {RULES.map((g, gi) => (
+              <div key={g.group}>
+                <h3>{g.group}</h3>
+                <ol
+                  start={
+                    1 +
+                    RULES.slice(0, gi).reduce((n, x) => n + x.items.length, 0)
+                  }
+                >
+                  {g.items.map(([t, d]) => (
+                    <li key={t}>
+                      <strong>{t}.</strong> {d}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="tp-section" aria-labelledby="tp-platform">
+          <h2 id="tp-platform">Tekion data platform</h2>
+          <p>
+            Tekion data trains all three models, and approved appraisals flow
+            back into Tekion. Access goes through Tekion's Automotive Partner
+            Cloud after approval and a signed data agreement; endpoint details
+            are partner-gated and not assumed here.
+          </p>
+          <ol className="tp-platform" aria-label="Data flow, left to right">
+            {PLATFORM.map((b, i) => (
+              <li key={b.title}>
+                <div className="tp-flow-box">
+                  <span className="tp-flow-title">{b.title}</span>
+                  <ul>
+                    {b.items.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                </div>
+                {i < PLATFORM.length - 1 && (
+                  <ArrowRight
+                    size={18}
+                    aria-hidden="true"
+                    className="tp-flow-arrow"
+                  />
+                )}
+              </li>
+            ))}
+          </ol>
+          <h3>The loop that makes it learn</h3>
+          <ol className="tp-list">
+            {LOOP.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ol>
+          <p className="muted small">
+            The limit is labels, not volume: most Tekion events carry no battery
+            measurement, so the platform's first job is to make each battery
+            test easy to capture and connect.
+          </p>
+          <h3>Scale profile and production checks</h3>
+          <p className="muted small">
+            The pilot stays one database, one API and one worker. Each scale
+            tool is a configuration change, runnable locally:
+          </p>
+          <ul className="tp-list" data-testid="tp-scale">
+            {SCALE.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="tp-section" aria-labelledby="tp-build">
+          <h2 id="tp-build">Build order</h2>
+          <div className="tp-scroll">
+            <table className="tp-table tp-build">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Track</th>
+                  <th scope="col">Task</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">When</th>
+                </tr>
+              </thead>
+              <tbody>
+                {BUILD.map(([n, track, task, step, when]) => (
+                  <tr key={n}>
+                    <td>{n}</td>
+                    <td>{track}</td>
+                    <th scope="row">{task}</th>
+                    <td>
+                      <span className={`tp-step ${step}`}>
+                        {STEP_LABEL[step]}
+                      </span>
+                    </td>
+                    <td>{when}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="tp-section" aria-labelledby="tp-not">
+          <h2 id="tp-not">Not in the plan</h2>
+          <p>
+            Health from charging-voltage curves (physics-informed models such as{" "}
+            <Chip r={LINKS.pinn} />
+            ). It needs detailed voltage and current curves, which connected-car
+            APIs generally do not expose. Revisit only if a data source with raw
+            curves is confirmed.
+          </p>
+          {reg.data && (
+            <p className="muted small">
+              Model registry as of {reg.data.as_of}.
+            </p>
+          )}
+        </section>
       </main>
     </div>
   );

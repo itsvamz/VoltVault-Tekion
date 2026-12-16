@@ -127,9 +127,17 @@ export function askAssistant(question?: string) {
   window.dispatchEvent(new CustomEvent("voltvault-ask", { detail: question }));
 }
 
-export function Assistant({ api }: { api: Api }) {
+export function Assistant({
+  api,
+  startOpen = false,
+  firstQuestion,
+}: {
+  api: Api;
+  startOpen?: boolean;
+  firstQuestion?: string;
+}) {
   const loc = useLocation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState<number | null>(null);
@@ -174,6 +182,11 @@ export function Assistant({ api }: { api: Api }) {
     window.addEventListener("voltvault-ask", onAsk);
     return () => window.removeEventListener("voltvault-ask", onAsk);
   }, []);
+
+  // Loaded on first use (see AssistantLauncher): answer the question that opened it.
+  useEffect(() => {
+    if (firstQuestion) setTimeout(() => askRef.current(firstQuestion), 0);
+  }, [firstQuestion]);
 
   if (loc.pathname.startsWith("/r/")) return null;
 
@@ -276,7 +289,13 @@ export function Assistant({ api }: { api: Api }) {
   askRef.current = ask;
 
   return (
-    <div className={"assistant-dock" + (signedIn ? " in-app" : "")}>
+    <div
+      className={
+        "assistant-dock" +
+        (signedIn ? " in-app" : "") +
+        (loc.pathname.startsWith("/service/") ? " on-capture" : "")
+      }
+    >
       {open && (
         <section className="assistant-panel" aria-label="VoltVault Assistant">
           <header>

@@ -16,23 +16,33 @@ POLICY = {
     "reference_health": 90,
     # Fallback rate when a pack's size or age is unknown.
     "dollars_per_point": 125,
-    # One point of capacity is worth 1% of pack cost (BNEF 2025 average: $108/kWh).
+    # One point of capacity is worth 1% of pack replacement cost. Default: BNEF 2025 average
+    # pack price, $108/kWh, which is a lower bound on retail replacement cost.
     "pack_cost_per_kwh": 108,
+    # Optional per-model replacement cost per kWh, keyed "Make Model". Empty by default.
+    "pack_cost_overrides": {},
     "cap": 1500,
     "reserve": 0,
     "label": "Illustrative dealer assumptions; not market calibrated",
 }
-LIFE_METHOD = "remaining-life-v1"
+LIFE_METHOD = "remaining-life-v2"
 # Serviceability references, not manufacturer definitions or failure points.
 LIFE_REFERENCES = [(80, "Retail confidence"), (70, "Warranty floor reference")]
 LIFE_HORIZON_MONTHS = 240
-# Below this observed loss, a crossing time is not reported as a projection.
+# Below this forecast loss, a crossing time is not reported as a projection.
 LIFE_STABLE_SLOPE = -0.15
+# TECH_PLAN Model L note: readings carry about 2.6 points of noise, so a car's own slope
+# means something only once its readings span about 2 years. Shorter spans are noise.
+TREND_MIN_SPAN_DAYS = 730
+TREND_MIN_DATES = 2
 LIFE_DISCLAIMER = (
-    "Projection continues the observed capacity trend. It is an illustrative estimate, not a "
-    "failure prediction, remaining-life guarantee or manufacturer determination. Thresholds are "
-    "serviceability references, not warranty eligibility tests."
+    "Projection from the Bayesian forecast, which weighs this pack's confirmed readings against "
+    "the expected ageing of a car of its age and mileage. Not yet validated on real repeat tests. "
+    "It is an illustrative estimate, not a failure prediction, remaining-life guarantee or "
+    "manufacturer determination. Thresholds are serviceability references, not warranty "
+    "eligibility tests."
 )
+TREND_GATE_REASON = "An observed trend needs readings spanning at least 2 years with no conflicts"
 
 
 def assess(readings, pack, today):
@@ -158,7 +168,7 @@ def assess(readings, pack, today):
         and all(ALLOWANCE.get(r["source"], 4) <= 2 for r in points)
         else "moderate"
     )
-    if len(points) >= 3 and span >= 183 and not warnings:
+    if len(points) >= TREND_MIN_DATES and span >= TREND_MIN_SPAN_DAYS and not warnings:
         slopes = [
             (b["value"] - a["value"])
             / ((date.fromisoformat(b["date"]) - date.fromisoformat(a["date"])).days / 365.25)
@@ -188,11 +198,13 @@ def assess(readings, pack, today):
     )
 
 
-def remaining_life(assessment, reference_health=None):
-    """Months until each serviceability reference is crossed, from the observed slope.
+def remaining_life(assessment, reference_health=None, forecast=None):
+    """Months until each serviceability reference is crossed.
 
-    Uses only the current-pack interval and the gated trend already computed by
-    assess(). No slope, no projection: one number is not a degradation rate.
+    The life numbers come from the Bayesian forecast's crossing times (`forecast`, from
+    forecast.life_inputs()), which weigh this pack's readings against the prior. The
+    pack's own observed slope is reported only as an "observed trend" line, and only when
+    its readings span at least 2 years without conflicts (TECH_PLAN, Model L note).
     """
     thresholds = []
     if reference_health is not None:
@@ -200,13 +212,19 @@ def remaining_life(assessment, reference_health=None):
     for value, label in LIFE_REFERENCES:
         if all(abs(float(value) - v) > 0.01 for v, _ in thresholds):
             thresholds.append((float(value), label))
+    slope = assessment.get("slope")
     out = {
         "method": LIFE_METHOD,
+        "basis": "bayesian_forecast",
         "status": "insufficient_evidence",
         "reason": "Current-pack health estimate unavailable",
         "annual_loss_pp": None,
+        "annual_loss_interval": None,
         "annual_miles": assessment.get("annual_miles"),
         "horizon_months": LIFE_HORIZON_MONTHS,
+        "observed_trend": {"annual_loss_pp": round(-slope, 2), "reason": None}
+        if slope is not None
+        else {"annual_loss_pp": None, "reason": TREND_GATE_REASON},
         "thresholds": [
             {
                 "percent": value,
@@ -215,6 +233,7 @@ def remaining_life(assessment, reference_health=None):
                 "months_range": None,
                 "miles_range": None,
                 "beyond_horizon": False,
+                "open_ended": False,
             }
             for value, label in thresholds
         ],
@@ -222,39 +241,40 @@ def remaining_life(assessment, reference_health=None):
     }
     if not assessment.get("interval"):
         return out
-    slope = assessment.get("slope")
-    if slope is None:
-        return dict(
-            out,
-            reason=(
-                "A remaining-life projection needs at least three comparable reading dates "
-                "spanning six months without conflicts"
-            ),
-        )
-    out["annual_loss_pp"] = round(-slope, 2)
-    if slope >= LIFE_STABLE_SLOPE:
+    if not forecast:
+        return dict(out, reason="Pack age is unknown, so no forecast can be placed in time")
+    loss = forecast["annual_loss"]
+    out["annual_loss_pp"] = round(loss, 2)
+    out["annual_loss_interval"] = forecast.get("annual_loss_interval")
+    if -loss >= LIFE_STABLE_SLOPE:
         return dict(
             out,
             status="stable",
-            reason="No measurable capacity loss at the observed rate; no crossing projected",
+            reason="No measurable capacity loss in the forecast; no crossing projected",
             thresholds=[dict(t, state="no_measurable_loss") for t in out["thresholds"]],
         )
-    loss = -slope
-    lo, hi = assessment["interval"]
     annual_miles = out["annual_miles"]
     for row, (value, _) in zip(out["thresholds"], thresholds):
-        # The optimistic health bound gives the longest life, the pessimistic one the shortest.
-        months = [max(0, round((hi - value) / loss * 12)), max(0, round((lo - value) / loss * 12))]
-        months.sort()
+        hit = forecast["crossings"][value]
+        early, late = hit["pessimistic"], hit["optimistic"]
+        if early is None:
+            row.update(state="projected", beyond_horizon=True, months_range=[LIFE_HORIZON_MONTHS, LIFE_HORIZON_MONTHS])
+            continue
+        months = [early, late if late is not None else LIFE_HORIZON_MONTHS]
         row["months_range"] = months
+        row["open_ended"] = late is None
         row["state"] = "at_or_below" if months[1] == 0 else "projected"
-        row["beyond_horizon"] = months[0] > LIFE_HORIZON_MONTHS
         if annual_miles:
             row["miles_range"] = [round(annual_miles * m / 12 / 500) * 500 for m in months]
+    used = forecast.get("readings_used", 0)
+    expected = "the health model's expectation for this car" if forecast.get("prior_kind") == "health_model" else "the fleet average"
     return dict(
         out,
         status="projected",
-        reason=f"Continues the observed {abs(slope):.1f} percentage-point-per-year loss",
+        reason=(
+            f"Forecast loss of {loss:.1f} percentage points a year: {expected}, "
+            f"updated by {used} reading date{'s' if used != 1 else ''} from this pack"
+        ),
     )
 
 

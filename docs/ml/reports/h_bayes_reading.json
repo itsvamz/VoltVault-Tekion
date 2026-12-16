@@ -1,0 +1,534 @@
+{
+ "model": "h_bayes_reading",
+ "label": "Hierarchical Bayesian with the BMS reading",
+ "kind": "with_reading",
+ "in_use": "linear_reading",
+ "dataset": {
+  "id": "zenodo-22643868",
+  "rows": 2742,
+  "grouping": "one row per car"
+ },
+ "seed": 20261204,
+ "bootstrap": 1000,
+ "learned": {
+  "bias": -0.7,
+  "noise_sd": 3.3,
+  "diagnostics": {
+   "max_r_hat": 1.007,
+   "divergences": 9,
+   "draws": 2000
+  }
+ },
+ "dev_test": {
+  "label": "549 held-out cars from Czechia, Slovakia and Poland (development test)",
+  "cars": 549,
+  "rows": 549,
+  "mean_abs_error": 1.66,
+  "mean_abs_error_ci": [
+   1.524,
+   1.788
+  ],
+  "coverage": 0.867,
+  "coverage_ci": [
+   0.838,
+   0.894
+  ],
+  "mean_width": 5.862,
+  "mean_width_ci": [
+   5.801,
+   5.928
+  ],
+  "by_age_group": [
+   {
+    "from_years": 0,
+    "cars": 62,
+    "rows": 62,
+    "mean_abs_error": 0.911,
+    "mean_abs_error_ci": [
+     0.709,
+     1.137
+    ],
+    "coverage": 0.935,
+    "coverage_ci": [
+     0.871,
+     0.984
+    ],
+    "mean_width": 4.689,
+    "mean_width_ci": [
+     4.686,
+     4.692
+    ]
+   },
+   {
+    "from_years": 3,
+    "cars": 133,
+    "rows": 133,
+    "mean_abs_error": 1.012,
+    "mean_abs_error_ci": [
+     0.857,
+     1.182
+    ],
+    "coverage": 0.962,
+    "coverage_ci": [
+     0.925,
+     0.992
+    ],
+    "mean_width": 5.375,
+    "mean_width_ci": [
+     5.374,
+     5.377
+    ]
+   },
+   {
+    "from_years": 4,
+    "cars": 148,
+    "rows": 148,
+    "mean_abs_error": 1.324,
+    "mean_abs_error_ci": [
+     1.113,
+     1.557
+    ],
+    "coverage": 0.865,
+    "coverage_ci": [
+     0.811,
+     0.919
+    ],
+    "mean_width": 5.674,
+    "mean_width_ci": [
+     5.673,
+     5.674
+    ]
+   },
+   {
+    "from_years": 5,
+    "cars": 182,
+    "rows": 182,
+    "mean_abs_error": 2.443,
+    "mean_abs_error_ci": [
+     2.27,
+     2.624
+    ],
+    "coverage": 0.791,
+    "coverage_ci": [
+     0.725,
+     0.846
+    ],
+    "mean_width": 6.514,
+    "mean_width_ci": [
+     6.513,
+     6.515
+    ]
+   },
+   {
+    "from_years": 7,
+    "cars": 24,
+    "rows": 24,
+    "mean_abs_error": 3.323,
+    "mean_abs_error_ci": [
+     2.034,
+     4.722
+    ],
+    "coverage": 0.75,
+    "coverage_ci": [
+     0.583,
+     0.917
+    ],
+    "mean_width": 7.795,
+    "mean_width_ci": [
+     7.794,
+     7.796
+    ]
+   }
+  ]
+ },
+ "baselines": [
+  {
+   "model": "fleet_average",
+   "label": "Fleet-average curve",
+   "in_use": false,
+   "mean_abs_error": 3.751,
+   "mean_abs_error_ci": [
+    3.493,
+    4.026
+   ],
+   "coverage": 0.902,
+   "coverage_ci": [
+    0.876,
+    0.923
+   ],
+   "mean_width": 14.555,
+   "mean_width_ci": [
+    14.288,
+    14.851
+   ]
+  },
+  {
+   "model": "age_bins",
+   "label": "Age bins",
+   "in_use": false,
+   "mean_abs_error": 2.608,
+   "mean_abs_error_ci": [
+    2.402,
+    2.824
+   ],
+   "coverage": 0.812,
+   "coverage_ci": [
+    0.778,
+    0.842
+   ],
+   "mean_width": 7.908,
+   "mean_width_ci": [
+    7.699,
+    8.128
+   ]
+  },
+  {
+   "model": "linear",
+   "label": "Linear, no reading",
+   "in_use": true,
+   "mean_abs_error": 2.22,
+   "mean_abs_error_ci": [
+    2.039,
+    2.411
+   ],
+   "coverage": 0.809,
+   "coverage_ci": [
+    0.778,
+    0.838
+   ],
+   "mean_width": 7.071,
+   "mean_width_ci": [
+    6.842,
+    7.332
+   ]
+  },
+  {
+   "model": "linear_reading",
+   "label": "Linear + learned reading correction",
+   "in_use": true,
+   "mean_abs_error": 1.685,
+   "mean_abs_error_ci": [
+    1.545,
+    1.819
+   ],
+   "coverage": 0.77,
+   "coverage_ci": [
+    0.736,
+    0.807
+   ],
+   "mean_width": 4.786,
+   "mean_width_ci": [
+    4.576,
+    5.01
+   ]
+  },
+  {
+   "model": "h_bayes_reading",
+   "label": "Hierarchical Bayesian with the BMS reading",
+   "in_use": false,
+   "mean_abs_error": 1.66,
+   "mean_abs_error_ci": [
+    1.524,
+    1.788
+   ],
+   "coverage": 0.867,
+   "coverage_ci": [
+    0.838,
+    0.894
+   ],
+   "mean_width": 5.862,
+   "mean_width_ci": [
+    5.801,
+    5.928
+   ]
+  }
+ ],
+ "selection": {
+  "against": "linear_reading",
+  "on": "dev_test",
+  "improvement": {
+   "improvement": 0.025,
+   "ci": [
+    0.005,
+    0.045
+   ]
+  },
+  "passes": false,
+  "reasons": [
+   "Average error 1.66 is not at least 5% below 1.685",
+   "The improvement's 95% interval [0.005, 0.045] excludes zero",
+   "The range is wider (5.862 vs 4.786)",
+   "Coverage is no lower overall",
+   "Coverage is lower in age 5+ (182 cars): 0.791 vs 0.797",
+   "Coverage drops more than 5 points in age 7+ (24 cars): 0.75 vs 0.875 (95% interval [0.583, 0.917])"
+  ]
+ },
+ "cross_validation": {
+  "folds": 5,
+  "repeats": 3,
+  "cars": 2742,
+  "rows": 8226,
+  "mean_abs_error": 1.533,
+  "mean_abs_error_ci": [
+   1.48,
+   1.586
+  ],
+  "coverage": 0.9,
+  "coverage_ci": [
+   0.889,
+   0.911
+  ],
+  "mean_width": 5.953,
+  "mean_width_ci": [
+   5.925,
+   5.982
+  ],
+  "by_age_group": [
+   {
+    "from_years": 0,
+    "cars": 369,
+    "rows": 1107,
+    "mean_abs_error": 0.915,
+    "mean_abs_error_ci": [
+     0.827,
+     1.007
+    ],
+    "coverage": 0.945,
+    "coverage_ci": [
+     0.921,
+     0.966
+    ],
+    "mean_width": 4.803,
+    "mean_width_ci": [
+     4.8,
+     4.807
+    ]
+   },
+   {
+    "from_years": 3,
+    "cars": 615,
+    "rows": 1845,
+    "mean_abs_error": 1.041,
+    "mean_abs_error_ci": [
+     0.974,
+     1.117
+    ],
+    "coverage": 0.945,
+    "coverage_ci": [
+     0.927,
+     0.963
+    ],
+    "mean_width": 5.457,
+    "mean_width_ci": [
+     5.453,
+     5.461
+    ]
+   },
+   {
+    "from_years": 4,
+    "cars": 768,
+    "rows": 2304,
+    "mean_abs_error": 1.324,
+    "mean_abs_error_ci": [
+     1.24,
+     1.414
+    ],
+    "coverage": 0.895,
+    "coverage_ci": [
+     0.875,
+     0.915
+    ],
+    "mean_width": 5.82,
+    "mean_width_ci": [
+     5.818,
+     5.823
+    ]
+   },
+   {
+    "from_years": 5,
+    "cars": 879,
+    "rows": 2637,
+    "mean_abs_error": 2.144,
+    "mean_abs_error_ci": [
+     2.051,
+     2.255
+    ],
+    "coverage": 0.874,
+    "coverage_ci": [
+     0.854,
+     0.894
+    ],
+    "mean_width": 6.62,
+    "mean_width_ci": [
+     6.616,
+     6.624
+    ]
+   },
+   {
+    "from_years": 7,
+    "cars": 111,
+    "rows": 333,
+    "mean_abs_error": 2.909,
+    "mean_abs_error_ci": [
+     2.38,
+     3.445
+    ],
+    "coverage": 0.742,
+    "coverage_ci": [
+     0.661,
+     0.82
+    ],
+    "mean_width": 8.155,
+    "mean_width_ci": [
+     8.141,
+     8.169
+    ]
+   }
+  ],
+  "per_fold": [
+   {
+    "repeat": 0,
+    "fold": 0,
+    "cars": 549,
+    "mean_abs_error": 1.514,
+    "coverage": 0.894,
+    "mean_width": 5.962
+   },
+   {
+    "repeat": 0,
+    "fold": 1,
+    "cars": 549,
+    "mean_abs_error": 1.47,
+    "coverage": 0.896,
+    "mean_width": 6.073
+   },
+   {
+    "repeat": 0,
+    "fold": 2,
+    "cars": 548,
+    "mean_abs_error": 1.65,
+    "coverage": 0.916,
+    "mean_width": 5.943
+   },
+   {
+    "repeat": 0,
+    "fold": 3,
+    "cars": 548,
+    "mean_abs_error": 1.522,
+    "coverage": 0.894,
+    "mean_width": 5.969
+   },
+   {
+    "repeat": 0,
+    "fold": 4,
+    "cars": 548,
+    "mean_abs_error": 1.526,
+    "coverage": 0.891,
+    "mean_width": 5.853
+   },
+   {
+    "repeat": 1,
+    "fold": 0,
+    "cars": 549,
+    "mean_abs_error": 1.537,
+    "coverage": 0.907,
+    "mean_width": 5.931
+   },
+   {
+    "repeat": 1,
+    "fold": 1,
+    "cars": 549,
+    "mean_abs_error": 1.493,
+    "coverage": 0.918,
+    "mean_width": 6.014
+   },
+   {
+    "repeat": 1,
+    "fold": 2,
+    "cars": 548,
+    "mean_abs_error": 1.493,
+    "coverage": 0.907,
+    "mean_width": 5.929
+   },
+   {
+    "repeat": 1,
+    "fold": 3,
+    "cars": 548,
+    "mean_abs_error": 1.514,
+    "coverage": 0.9,
+    "mean_width": 5.941
+   },
+   {
+    "repeat": 1,
+    "fold": 4,
+    "cars": 548,
+    "mean_abs_error": 1.597,
+    "coverage": 0.885,
+    "mean_width": 6.032
+   },
+   {
+    "repeat": 2,
+    "fold": 0,
+    "cars": 549,
+    "mean_abs_error": 1.53,
+    "coverage": 0.911,
+    "mean_width": 5.975
+   },
+   {
+    "repeat": 2,
+    "fold": 1,
+    "cars": 549,
+    "mean_abs_error": 1.581,
+    "coverage": 0.878,
+    "mean_width": 5.788
+   },
+   {
+    "repeat": 2,
+    "fold": 2,
+    "cars": 548,
+    "mean_abs_error": 1.499,
+    "coverage": 0.905,
+    "mean_width": 5.937
+   },
+   {
+    "repeat": 2,
+    "fold": 3,
+    "cars": 548,
+    "mean_abs_error": 1.535,
+    "coverage": 0.896,
+    "mean_width": 5.972
+   },
+   {
+    "repeat": 2,
+    "fold": 4,
+    "cars": 548,
+    "mean_abs_error": 1.525,
+    "coverage": 0.903,
+    "mean_width": 5.976
+   }
+  ]
+ },
+ "selection_cv": {
+  "against": "linear_reading",
+  "improvement": {
+   "improvement": 0.055,
+   "ci": [
+    0.044,
+    0.066
+   ]
+  },
+  "passes": false,
+  "reasons": [
+   "Average error 1.533 is not at least 5% below 1.587",
+   "The improvement's 95% interval [0.044, 0.066] excludes zero",
+   "The range is wider (5.953 vs 4.866)",
+   "Coverage is no lower overall",
+   "Coverage is lower in age 7+ (111 cars): 0.742 vs 0.811"
+  ]
+ },
+ "passes_rule_9": false,
+ "status": "challenger",
+ "hierarchy": "fleet -> powertrain (BEV, PHEV) -> pack-size band; no make or model in the data",
+ "phev_training_cars": 429,
+ "tekion_service_tests": 0
+}

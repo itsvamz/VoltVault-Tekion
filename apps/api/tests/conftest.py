@@ -12,6 +12,12 @@ _directory = tempfile.TemporaryDirectory(prefix="battery-pytest-")
 _admin = None
 _schema = None
 if _test_url:
+    # Same driver rule as the app (store.normalize_database_url): plain postgres:// and
+    # postgresql:// URLs use psycopg 3. Not imported from store, which reads
+    # DATABASE_URL at import time.
+    for _prefix in ("postgres://", "postgresql://"):
+        if _test_url.startswith(_prefix):
+            _test_url = "postgresql+psycopg://" + _test_url[len(_prefix):]
     url = make_url(_test_url)
     if url.get_backend_name() != "postgresql":
         raise RuntimeError(

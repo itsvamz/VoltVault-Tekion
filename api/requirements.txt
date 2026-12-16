@@ -1,9 +1,22 @@
-fastapi==0.115.12
+fastapi==0.168.1
+starlette==1.10.0
 uvicorn==0.34.2
 sqlalchemy==2.0.40
 pydantic==2.11.4
-python-multipart==0.0.20
+python-multipart==0.0.31
 httpx==0.28.1
-pillow==11.2.1
+pillow==13.0.0
 reportlab==4.4.0
 qrcode==8.2
+psycopg[binary]==3.2.9
+# Appraisal agent (Turn 5). Pure Python plus small wheels; no numpy (checked 15 Dec 2026).
+langgraph==1.3.3
+langgraph-checkpoint==4.3.2
+langgraph-checkpoint-sqlite==3.2.0
+langgraph-checkpoint-postgres==3.3.0
+psycopg-pool==3.3.4
+langchain-core==1.9.4
+langchain-openai==1.8.10
+langchain-anthropic==1.9.1
+# Dealer time zones for off-peak reconcile (Turn 6); pure data, used when the OS has none.
+tzdata==2026.6

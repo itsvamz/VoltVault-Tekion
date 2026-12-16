@@ -1,0 +1,19 @@
+# Training and evaluation only (CLAUDE.md rule 11). Never in api/requirements.txt: models
+# ship to the Vercel function as JSON read by pure Python.
+#   python3 -m venv .venv-ml && .venv-ml/bin/pip install -r requirements-ml.txt
+numpy==2.5.5
+pandas==3.1.2
+pyarrow==26.0.1
+lightgbm==4.7.0
+# OKF: learns Kalman noise settings by gradient descent (needs torch).
+Optimized-Kalman-Filter==0.0.9
+torch==2.15.0
+# OKF imports matplotlib and seaborn at load time but does not declare them.
+matplotlib==3.11.2
+seaborn==0.13.2
+# Model P (Turn 8): hedonic OLS with readable coefficients and intervals.
+statsmodels==0.15.0
+# Model H challenger 2 (Turn 9): hierarchical Bayesian model.
+pymc==6.5.0
+pytensor==3.4.1
+arviz==1.3.0

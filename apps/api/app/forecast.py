@@ -82,6 +82,7 @@ def fit(vehicle, readings, assessment, events, today):
     # trained on real used EVs) when it applies, otherwise the published fleet prior.
     from . import health_model
 
+    domain = health_model.domain_check(vehicle, _years(today, anchor))
     prior = health_model.car_prior(vehicle, _years(today, anchor)) or dict(PRIOR, kind="fleet")
     learned = prior["kind"] == "health_model"
     bias, dash_sd = health_model.reading_correction()
@@ -114,7 +115,7 @@ def fit(vehicle, readings, assessment, events, today):
     return {
         "anchor": anchor, "basis": basis, "conflicts": conflicts, "noise": noise, "obs": obs,
         "precision": (l11, l12, l22), "info": (e1, e2), "mean": mean, "cov": cov,
-        "now": _years(today, anchor), "prior": prior,
+        "now": _years(today, anchor), "prior": prior, "domain": domain,
     }
 
 
@@ -144,13 +145,7 @@ def forecast(vehicle, readings, assessment, events, today):
         projections.append({"months": months, "estimate": round(_clamp(m), 1), "interval": interval(m, s)})
 
     thresholds = []
-    for level in THRESHOLDS:
-        hits = {"pessimistic": None, "expected": None, "optimistic": None}
-        for month in range(HORIZON_MONTHS + 1):
-            m, s = _band(mean, cov, now + month / 12, noise)
-            for key, value in (("pessimistic", m - Z * s), ("expected", m), ("optimistic", m + Z * s)):
-                if hits[key] is None and value <= level:
-                    hits[key] = month
+    for level, hits in crossings(f, THRESHOLDS).items():
         state = (
             "at_or_below" if hits["expected"] == 0
             else "beyond_horizon" if hits["expected"] is None
@@ -178,6 +173,8 @@ def forecast(vehicle, readings, assessment, events, today):
             if obs
             else "No readings yet: estimated from this car's age, mileage and pack size by the health model trained on real used EVs"
             if prior["kind"] == "health_model"
+            else f"No eligible readings yet. {f['domain']['message']}"
+            if f["domain"] and not f["domain"]["inside"]
             else "No eligible readings yet: estimate is the fleet average for a pack of this age"
         ),
         "warnings": conflicts,
@@ -197,12 +194,43 @@ def forecast(vehicle, readings, assessment, events, today):
         "observations": [{"age": round(t, 2), "value": y, "date": d} for t, y, _, d in obs],
         "prior": {k: v for k, v in prior.items() if k != "estimate_now"},
         "model_estimate": prior.get("estimate_now"),
+        "domain": f["domain"],
         "disclaimer": (
             "Statistical estimate from a health model trained on real used EVs (European, no make or model) and this pack's confirmed readings."
             if prior["kind"] == "health_model"
             else "Statistical estimate from a published fleet average and this pack's confirmed readings."
         )
         + " Not an OEM determination, warranty test or failure prediction.",
+    }
+
+
+def crossings(f, levels):
+    """First month (from today, up to HORIZON_MONTHS) at which the pessimistic, expected and
+    optimistic 80% bounds reach each level; None when not within the horizon."""
+    mean, cov, now, noise = f["mean"], f["cov"], f["now"], f["noise"]
+    out = {}
+    for level in levels:
+        hits = {"pessimistic": None, "expected": None, "optimistic": None}
+        for month in range(HORIZON_MONTHS + 1):
+            m, s = _band(mean, cov, now + month / 12, noise)
+            for key, value in (("pessimistic", m - Z * s), ("expected", m), ("optimistic", m + Z * s)):
+                if hits[key] is None and value <= level:
+                    hits[key] = month
+        out[level] = hits
+    return out
+
+
+def life_inputs(f, levels):
+    """What domain.remaining_life() needs from a fitted forecast; None without a fit."""
+    if f is None:
+        return None
+    slope_sd = f["cov"][1][1] ** 0.5
+    return {
+        "annual_loss": -f["mean"][1],
+        "annual_loss_interval": [round(-f["mean"][1] - Z * slope_sd, 2), round(-f["mean"][1] + Z * slope_sd, 2)],
+        "crossings": crossings(f, [float(x) for x in levels]),
+        "readings_used": len(f["obs"]),
+        "prior_kind": f["prior"]["kind"],
     }
 
 

@@ -1,0 +1,5 @@
+# Docker builds (scale profile) need only the service code. Everything else stays out,
+# including virtual environments, node_modules, data and any .env file.
+*
+!apps/model_service/
+apps/model_service/__pycache__/

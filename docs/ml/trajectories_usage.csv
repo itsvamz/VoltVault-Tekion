@@ -1,0 +1,10 @@
+vehicle_id,km_per_year,fast_charge_share,mean_temp_c,logged_years
+rwth-Smart-1,13218,0.0,9.7,1.82
+rwth-Smart-2,15298,0.0,13.1,0.69
+rwth-Smart-3,14513,0.0,12.0,0.4
+rwth-Smart-4,1645,0.0,16.0,0.75
+rwth-Smart-5,1928,0.0,15.4,0.74
+rwth-Smart-6,16923,0.4163,8.7,1.36
+rwth-iMiEV-1,9049,0.3098,8.9,0.38
+rwth-iOn-1,4812,0.0017,11.2,0.71
+rwth-iOn-2,9067,0.2768,14.9,0.9

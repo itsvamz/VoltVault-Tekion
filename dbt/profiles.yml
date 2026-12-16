@@ -1,0 +1,15 @@
+# Connection from the environment only (CLAUDE.md rule 5). In production dbt runs as a
+# dedicated transform role that may read raw_events across dealers and write the dbt
+# schema; the app's own role stays bound by row-level security.
+voltvault:
+  target: default
+  outputs:
+    default:
+      type: postgres
+      host: "{{ env_var('DBT_PG_HOST', 'localhost') }}"
+      port: "{{ env_var('DBT_PG_PORT', '5432') | int }}"
+      user: "{{ env_var('DBT_PG_USER') }}"
+      password: "{{ env_var('DBT_PG_PASSWORD') }}"
+      dbname: "{{ env_var('DBT_PG_DATABASE', 'voltvault') }}"
+      schema: "{{ env_var('DBT_SCHEMA', 'dbt_clean') }}"
+      threads: 4

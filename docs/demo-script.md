@@ -1,24 +1,71 @@
-# Four-minute demo
+# Semifinal demo: four minutes
 
-Start the app and sign in as manager. All inventory is synthetic; assessment clock is Nov 16, 2026.
+Production: https://volt-vault-tekion.vercel.app. Reset it first (see `docs/semifinal/DEMO_DAY_CHECKLIST.md`). All inventory is synthetic. The demo clock is 17 Dec 2026 (`ASSESSMENT_DATE` in production, DEPLOY.md). Running locally, set `ASSESSMENT_DATE=2026-12-17` in `.env` (the code default is 16 Nov) and reset.
 
-0:00–0:40 — Queue: show actionable filters, stock search and evidence labels. Open EV-2401 through All vehicles or `/vehicles/1`. Explain health versus charge.
+Every figure below was read from the app on the reset seed with the 17 Dec 2026 clock, on 15 Dec 2026 (Turn 10). If the screen shows something different, the demo was not reset: say what the screen says, not what this page says.
 
-0:40–1:35 — Add reading. Select battery health, enter 91%, Nov 16, 2026, 28,500 mi and OEM diagnostic tool. Confirm. Open updated appraisal; see the new reading and recalculated interval. For a repeated demo, use an isolated demo database or the documented reset after preserving needed records. Do not alter a value merely to bypass duplicate prevention.
+Files to have open on the laptop (all in `data/seed/`):
 
-1:35–2:20 — Inspect Why this estimate and policy assumptions. Accept appraisal. The saved decision is immutable. An override requires a reason and manager permission.
+- `demo-ev2505-vin.png`: a QR label with EV-2505's synthetic demo VIN.
+- `demo-ev2505-charge.png`: a charge-level screen ("Battery: 80%").
+- `demo-ev2505-health.png`: a health screen (84%, 16 Nov 2026, 48,820 mi).
 
-2:20–2:50 — Show cold start `/vehicles/2` and conflict `/vehicles/3`. No readings means no estimate. A conflicting high value requires evidence review, not an automatic premium. `/vehicles/4` separates old and replacement packs.
+Reading a photo in the browser downloads the Tesseract.js engine the first time, so the laptop needs internet. Run it once during the T-60 check so it is cached.
 
-2:50–4:00 — Return to vehicle 1. Preview and publish report. Open public page, inspect masked VIN and absent internal prices. Download PDF. Explain that QR points to this exact immutable version. Revoke through Reports to demonstrate the unavailable status. Localhost QR is not accessible from another phone.
+## 0:00 Landing (20 s)
 
-Optional negative case: select State of charge with 80%; confirmation rejects it. Upload a real test image for manual review; OCR operates when the native macOS adapter is built or TESSERACT_BIN is configured.
+- "Two used EVs, same model, same year, same mileage, can have very different batteries, and a trade-in desk usually cannot tell them apart. VoltVault estimates battery health from the service history a dealer already has, with an honest range, and turns it into a fairer offer."
+- Point at the live route table and the test count on the landing page. Click **Launch demo**.
 
-## Additional verified paths
+## 0:20 Technician (60 s)
 
-- Technician sign-in → upload `data/seed/sample-charge.png` → Extract → ambiguous charge rejected as health. Upload `sample-health.png` → actual local OCR proposes health/date/odometer → review before confirmation. Enable native OCR with `./scripts/build-ocr.sh` on macOS or configure Tesseract first.
-- Manager → Sources & settings → save new policy version. Existing accepted decisions retain the old version.
-- EV-2425 → Warranty shows documented demo headroom of 500 miles and a separate day count; EV-2426 shows missing eligibility. Manufacturer terms are reviewed; VIN-specific eligibility remains synthetic demo evidence.
-- Manager → an evidence record → Correct → original remains superseded. Publish a new report version to include the change; prior reports stay fixed.
-- Sales sign-in → summaries/reports only. Private prices, override reasons and attachment access are unavailable on the server.
-- Browser QA uses disposable ports 8001/5175. Its generated PDF/QR artifacts are test artifacts; create a report in the working app for the jury demonstration.
+1. Sign in as **Service technician**. On the dashboard, the **Test these next** tile lists three packs. The top one is **EV-2505, 2020 Leaf** ("+14 pts confidence, 33% may reroute"). Say: "The model ranks which car is worth a 10-minute diagnostic, by how much one reading would firm up where this pack goes next." Click its arrow.
+2. **Verify the VIN:** **Scan from photo**, pick `demo-ev2505-vin.png`. It shows **Matches this vehicle**. The check-digit line says the demo VIN is not a standard VIN, which is true: demo VINs are synthetic on purpose.
+3. **Upload photo**, pick `demo-ev2505-charge.png`, **Read in browser**. It says **We could not confirm this is battery health**. Say: "80% here is how full the battery is, not how healthy it is. The reader only transcribes; our rules decide what counts as health, so a charge screen never becomes a health reading."
+4. Upload `demo-ev2505-health.png`, **Read in browser**. It fills **Battery health 84%**, 16 Nov 2026, 48,820 mi. Point at the image next to the fields: "The technician checks it against the original." **Confirm and add to Timeline**.
+5. Back on the dashboard, **Test these next** now starts with **EV-2507** and **EV-2506**. EV-2505 drops to the bottom (+5 pts confidence, 17% may reroute): one reading answered most of the question.
+
+## 1:20 Manager (90 s)
+
+1. Sign out, sign in as **Used-car manager**, open **EV-2505** (Vehicles, or `/vehicles/sf-05`).
+2. **Battery health from readings:** **81–87%** of reference capacity, moderate evidence, 2 reading dates over 389 days. "A range, not a fake-precise number."
+3. **Battery forecast:** **85%, likely 82–88%**. "Age and mileage alone predicted 90.6% (86–95%)": that is the health model trained on 2,742 real used EVs. "This car's own readings now carry 77% of the weight; before the new reading it was 47%." **Reaches 80%** in about **2.5 years** (1.1–4.3). The **Projected usable life** card uses the same forecast: above 80% for **1.1 – 4.3 yrs** (9k – 33k mi). Its observed-trend line says the pack's own slope needs readings spanning at least 2 years: "Two readings 13 months apart are noise, not a trend, so the life comes from the forecast, which weighs them against what this car's age and mileage predict."
+4. **Appraisal desk:** starting appraisal $11,200, **battery adjustment -$473 to -$194**, suggested **$10,727 – $11,006**. Click **How?** on the battery adjustment: how far this pack's forecast health sits from a typical car of the same age and mileage, times the value of one health point (pack kWh times replacement cost per kWh), capped by dealer policy. Pricing uses a 90% range because money decisions care about the low tail; the health displays use 80%. Before the new reading the range was -$452 to -$30 and needed a review reason; the new reading narrowed it.
+5. **Accept appraisal** (add a short reason if asked). Then **Send to Tekion**. Open **Sources**, scroll to the Tekion DMS card: the appraisal is in the outbox. "Exports work today; live posting to Tekion APC waits for partner credentials."
+
+Optional if time allows: **EV-2501** (2019 Leaf) shows a worn pack routed to **Plan a second-life route** with 69–75% health.
+
+## 2:50 Buyer (40 s)
+
+1. On EV-2505, **Preview battery report**, then **Publish**.
+2. Scan the QR with a phone. The buyer sees the health range and history, the VIN masked to the last six characters, and no internal price, override reason or attachment. Tap **Download PDF**.
+3. "Each published version is fixed. A new reading means a new version, and the old link keeps showing what the buyer was given."
+
+## 3:30 Sustainability (30 s)
+
+Open **Circularity**.
+
+- **3 packs** are routed to second life now (EV-2501, EV-2502 and EV-2512, all 2019 Leafs). The fleet keeps **2–2.25 MWh** of battery capacity on the road and **134–262 t CO₂e** of manufacturing footprint in use.
+- The second-life supply forecast reaches **about 1.16 MWh (0.99–1.34)** by 2036: "a dealer group can line up storage and recycling partners before the packs arrive."
+- Close: "The model recommends; people decide. Every number has a How? button and a source."
+
+## Other stock numbers worth knowing
+
+| Stock | Car | What it shows |
+|---|---|---|
+| EV-2501, EV-2502, EV-2512 | 2019 Nissan Leaf | Worn packs, second-life route |
+| EV-2503 | 2020 Nissan Leaf | Retail with battery disclosure |
+| EV-2504 | 2019 Chevrolet Bolt EV | Older Bolt, healthy |
+| EV-2505, EV-2506, EV-2507 | 2020 Leaf, 2020 Leaf, 2021 Bolt EV | Thin evidence, test next |
+| EV-2508 | 2021 Chevrolet Bolt EV | Borderline |
+| EV-2509 | 2022 Kia EV6 | Heavy DC fast charging, published report |
+| EV-2510 | 2021 Chevrolet Bolt EV | Intake baseline only |
+| EV-2511 | 2021 Hyundai Kona Electric | Imported from a Tekion export, no reading yet |
+| EV-2425, EV-2426 | 2023 Ford Mustang Mach-E | Warranty headroom; missing warranty eligibility |
+
+## Other verified paths
+
+- Sales sign-in sees summaries and reports only. Private prices, override reasons and attachments are refused by the server, not only hidden.
+- Manager, Sources, Appraisal policy: save a new policy version. Accepted decisions keep the version they were made under.
+- An evidence record, **Correct this reading**: the original stays, marked superseded. Publish a new report version to include the change.
+- Running locally, the QR points at `PUBLIC_BASE_URL`. A phone can only open it if that is the laptop's LAN address (see the checklist).
