@@ -23,6 +23,7 @@ The detail behind the short version in the [README](../README.md). Accuracy figu
 |---|---|---|---|---|
 | Quantile LightGBM, no reading | 2.05 (2.17) | 6.8 | 80.8% (81.2%) | Coverage lower overall and in 4 age groups |
 | Quantile LightGBM + reading | 1.30 (1.59) | 4.2 | 80.2% (80.4%) | Coverage lower overall and in 3 age groups |
+| LightGBM + reading under 7 years, linear from 7 | 1.36 (1.59) | 4.3 | 80.0% (80.4%) | Coverage lower overall and in 2 age groups |
 | Hierarchical Bayesian (PyMC), no reading | 2.13 (2.17) | 8.5 | 87.0% | Under 5% better; range wider |
 | Hierarchical Bayesian + reading | 1.53 (1.59) | 6.0 | 90.0% | Under 5% better; range wider; 7+ yrs lower |
 | Reading correction per pack band | 1.51 (1.59) | 4.8 | 80.6% | Coverage lower at 3–5 yrs |
@@ -64,6 +65,17 @@ Each per-model replacement cost the dealer enters stores its source, such as a d
 - a 90% offer range from conformal residuals.
 
 `./scripts/ml/run_model_p.sh` runs export, evaluation (latest 3 months held out), training and the registry in one command. **Today: Model P: 0 of 300 measured trade-ins**, so it is not fitted and the pricing rule stays in use. The appraisal desk, the AI appraisal and the Tekion card say which one applied and why. Synthetic sandbox deals exercise the pipeline in tests but never count.
+
+**Car value from adverts (data plan step 10). Tested, not used.** The manager still enters the car's starting value. Two open files hold 369,461 car adverts from AutoScout24 (Germany, June 2023; seven European countries, November 2025). 8,262 used electric cars were used. Scores are from 5-fold cross-validation repeated 3 times, on cars the model had not seen:
+
+| Method | Median price error | Adverts within 10% | 80% range holds |
+|---|---|---|---|
+| Plain regression (statsmodels) | 9.0% | 54.4% | 80.0% |
+| Quantile LightGBM | 7.4% | 62.4% | 79.9% |
+
+LightGBM has the lower error and the narrower range, but its range holds slightly less often, mainly for cars under 4 years, so it fails rule 9 and is not shown. Two more reasons to keep the manager's value: these are European asking prices, not US trade-in values, and they age fast. A model trained on the 2023 adverts prices the November 2025 German adverts 22.3% too high at the median (801 cars), and its range holds for only 36.7% of them. Report: `docs/ml/reports/car_value.json`.
+
+**What sellers ask for battery capacity.** Nine models are sold with two or more pack sizes (538 adverts). Inside one model, 1% more capacity goes with 0.36% more price (90% interval 0.25 to 0.53), about €202 per kWh (€144 to €300). Part of that is the better trim that often comes with the bigger pack. The app's $108 per kWh stays what it says it is: a lower bound. Only 61 adverts state a battery health, too few to learn from. Report: `docs/ml/reports/pack_value.json`.
 
 ## Remaining usable life
 

@@ -11,6 +11,9 @@ Model L scripts need the training environment: `python3 -m venv .venv-ml && .ven
 | `.venv-ml/bin/python -m scripts.ml.check_services` | Checks that the training database and file storage answer. Prints no keys. |
 | `.venv-ml/bin/python -m scripts.ml.pipeline all` | Stores each original file, loads its rows into the training database, runs the data checks and records the dataset versions (`docs/ml/zenodo-columns.md`). |
 | `.venv-ml/bin/python -m scripts.ml.pipeline tekion` | Loads consented dealers' battery tests and trade-ins. Private machine only (`scripts/ml/sources/tekion.py`). |
+| `.venv-ml/bin/python -m scripts.ml.pipeline listings` | Car adverts: stores the two published files (170 MB), loads every row into Iceberg tables and the used EVs into `ml.price_example`. Not part of `all`. Run `check` and `build` after it. |
+| `.venv-ml/bin/python -m scripts.ml.train_car_value` | Car value: LightGBM against a regression, cross-validated. Writes `docs/ml/reports/car_value.json`. Nothing is shipped. |
+| `.venv-ml/bin/python -m scripts.ml.evaluate_pack_value` | What sellers ask for a bigger pack inside one model. Needs the spec sheet (`ev-specs-2025`) in `data/raw/listings/`. Writes `docs/ml/reports/pack_value.json`. |
 | `.venv/bin/python -m scripts.ml.build_realworld` | Stores the real-car checks the Sources page shows. |
 | `.venv-ml/bin/python -m scripts.ml.register_models` | Writes each evaluated model to `ml.model_version`: dataset version, held-out scores, status, MLflow run. Run after `build_registry`. |
 | `.venv-ml/bin/python -m scripts.ml.fetch_field_data` | Checks every Model L field dataset: licence, and the RWTH files against `scripts/ml/field_manifest.json`. Download steps: `data/raw/field/README.md`. |

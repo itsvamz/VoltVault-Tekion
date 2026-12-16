@@ -19,14 +19,28 @@
    "label": "Hierarchical Bayesian (powertrain, pack band), no reading",
    "passes_rule_9": false,
    "dev_test": {
-    "mean_abs_error": 2.167,
+    "mean_abs_error": 2.166,
     "coverage": 0.882,
-    "mean_width": 8.649
+    "mean_width": 8.65
    },
    "cross_validation": {
     "mean_abs_error": 2.129,
     "coverage": 0.87,
-    "mean_width": 8.473
+    "mean_width": 8.47
+   }
+  },
+  "h_hybrid_reading": {
+   "label": "LightGBM with the BMS reading under 7 years, linear with the reading from 7",
+   "passes_rule_9": false,
+   "dev_test": {
+    "mean_abs_error": 1.435,
+    "coverage": 0.809,
+    "mean_width": 4.558
+   },
+   "cross_validation": {
+    "mean_abs_error": 1.363,
+    "coverage": 0.8,
+    "mean_width": 4.287
    }
   },
   "h_lgbm_reading": {
@@ -49,12 +63,12 @@
    "dev_test": {
     "mean_abs_error": 1.66,
     "coverage": 0.867,
-    "mean_width": 5.862
+    "mean_width": 5.861
    },
    "cross_validation": {
     "mean_abs_error": 1.533,
     "coverage": 0.9,
-    "mean_width": 5.953
+    "mean_width": 5.952
    }
   },
   "reading_by_band": {
@@ -119,6 +133,38 @@
      "3-4": {
       "cars": 615,
       "coverage": 0.81
+     }
+    }
+   },
+   "h_hybrid_reading": {
+    "dev_test": {
+     "0-3": {
+      "cars": 62,
+      "coverage": 0.726,
+      "inside": 45,
+      "coverage_wilson": [
+       0.604,
+       0.821
+      ]
+     },
+     "3-4": {
+      "cars": 133,
+      "coverage": 0.812,
+      "inside": 108,
+      "coverage_wilson": [
+       0.737,
+       0.869
+      ]
+     }
+    },
+    "cross_validation": {
+     "0-3": {
+      "cars": 369,
+      "coverage": 0.801
+     },
+     "3-4": {
+      "cars": 615,
+      "coverage": 0.8
      }
     }
    },
@@ -290,7 +336,7 @@
   ],
   "explanation": [
    "On the development test the model in use covers 44 of 62 cars aged 0-3 (95% Wilson interval 58.7% to 80.8%, which includes 80%) and 97 of 133 cars aged 3-4 (95% Wilson interval 64.8% to 79.8%, which misses 80%). The groups are small, so these figures are uncertain by about 10 points either way.",
-   "In 5x3 cross-validation over all 2,742 cars, the with-reading models cover the young groups at 79.9% and 81.0% (in_use), 78.3% and 79.5% (h_lgbm_reading), 94.5% and 94.5% (h_bayes_reading), 82.3% and 80.2% (reading_by_band), 80.1% and 79.6% (reading_by_age). The 71-73% figures belong to one 549-car split.",
+   "In 5x3 cross-validation over all 2,742 cars, the with-reading models cover the young groups at 79.9% and 81.0% (in_use), 80.1% and 80.0% (h_hybrid_reading), 78.3% and 79.5% (h_lgbm_reading), 94.5% and 94.5% (h_bayes_reading), 82.3% and 80.2% (reading_by_band), 80.1% and 79.6% (reading_by_age). The 71-73% figures belong to one 549-car split.",
    "The BMS reading is not worse for young cars: its scatter against the independent test grows with age (sd 1.51 at 0+, 2.12 at 3+, 2.7 at 4+, 3.49 at 5+, 4.2 at 7+ points), and its bias is near zero under 3 years. Correcting per age group (reading_by_age) did not lift the 0-3 group on the development test.",
    "No with-reading challenger passed rule 9, so nothing changes. The locked US test (200 cars) is the check that can settle it."
   ]

@@ -1413,9 +1413,9 @@
     "label": "549 held-out cars from Czechia, Slovakia and Poland",
     "kind": "development test (already used to choose a model; not a locked test)",
     "target_coverage": 0.8,
-    "mean_abs_error": 2.167,
+    "mean_abs_error": 2.166,
     "mean_abs_error_ci": [
-     1.981,
+     1.98,
      2.365
     ],
     "coverage": 0.882,
@@ -1423,10 +1423,10 @@
      0.856,
      0.909
     ],
-    "mean_width": 8.649,
+    "mean_width": 8.65,
     "mean_width_ci": [
      8.406,
-     8.92
+     8.921
     ],
     "by_age_group": [
      {
@@ -1481,35 +1481,35 @@
     "repeats": 3,
     "mean_abs_error": 2.129,
     "mean_abs_error_ci": [
-     2.045,
+     2.044,
      2.208
     ],
     "coverage": 0.87,
     "coverage_ci": [
      0.858,
-     0.882
+     0.881
     ],
-    "mean_width": 8.473,
+    "mean_width": 8.47,
     "mean_width_ci": [
-     8.368,
-     8.58
+     8.365,
+     8.577
     ]
    },
    "selection": {
     "against": "linear",
     "on": "dev_test",
     "improvement": {
-     "improvement": 0.053,
+     "improvement": 0.054,
      "ci": [
-      0.024,
+      0.025,
       0.082
      ]
     },
     "passes": false,
     "reasons": [
-     "Average error 2.167 is not at least 5% below 2.22",
-     "The improvement's 95% interval [0.024, 0.082] excludes zero",
-     "The range is wider (8.649 vs 7.071)",
+     "Average error 2.166 is not at least 5% below 2.22",
+     "The improvement's 95% interval [0.025, 0.082] excludes zero",
+     "The range is wider (8.65 vs 7.071)",
      "Coverage is no lower overall"
     ]
    },
@@ -1578,9 +1578,9 @@
      "model": "h_bayes",
      "label": "Hierarchical Bayesian (powertrain, pack band), no reading",
      "in_use": false,
-     "mean_abs_error": 2.167,
+     "mean_abs_error": 2.166,
      "mean_abs_error_ci": [
-      1.981,
+      1.98,
       2.365
      ],
      "coverage": 0.882,
@@ -1588,10 +1588,10 @@
       0.856,
       0.909
      ],
-     "mean_width": 8.649,
+     "mean_width": 8.65,
      "mean_width_ci": [
       8.406,
-      8.92
+      8.921
      ]
     }
    ],
@@ -1608,11 +1608,11 @@
     "reasons": [
      "Average error 2.129 is not at least 5% below 2.169",
      "The improvement's 95% interval [0.023, 0.056] excludes zero",
-     "The range is wider (8.473 vs 7.098)",
+     "The range is wider (8.47 vs 7.098)",
      "Coverage is no lower overall"
     ]
    },
-   "note": "Lost rule 9: Average error 2.129 is not at least 5% below 2.169; The range is wider (8.473 vs 7.098)"
+   "note": "Lost rule 9: Average error 2.129 is not at least 5% below 2.169; The range is wider (8.47 vs 7.098)"
   },
   {
    "id": "H-bayes-reading",
@@ -1660,7 +1660,7 @@
      0.838,
      0.894
     ],
-    "mean_width": 5.862,
+    "mean_width": 5.861,
     "mean_width_ci": [
      5.801,
      5.928
@@ -1723,13 +1723,13 @@
     ],
     "coverage": 0.9,
     "coverage_ci": [
-     0.889,
+     0.89,
      0.911
     ],
-    "mean_width": 5.953,
+    "mean_width": 5.952,
     "mean_width_ci": [
-     5.925,
-     5.982
+     5.924,
+     5.98
     ]
    },
    "selection": {
@@ -1738,15 +1738,15 @@
     "improvement": {
      "improvement": 0.025,
      "ci": [
-      0.005,
-      0.045
+      0.004,
+      0.044
      ]
     },
     "passes": false,
     "reasons": [
      "Average error 1.66 is not at least 5% below 1.685",
-     "The improvement's 95% interval [0.005, 0.045] excludes zero",
-     "The range is wider (5.862 vs 4.786)",
+     "The improvement's 95% interval [0.004, 0.044] excludes zero",
+     "The range is wider (5.861 vs 4.786)",
      "Coverage is no lower overall",
      "Coverage is lower in age 5+ (182 cars): 0.791 vs 0.797",
      "Coverage drops more than 5 points in age 7+ (24 cars): 0.75 vs 0.875 (95% interval [0.583, 0.917])"
@@ -1847,7 +1847,7 @@
       0.838,
       0.894
      ],
-     "mean_width": 5.862,
+     "mean_width": 5.861,
      "mean_width_ci": [
       5.801,
       5.928
@@ -1867,12 +1867,12 @@
     "reasons": [
      "Average error 1.533 is not at least 5% below 1.587",
      "The improvement's 95% interval [0.044, 0.066] excludes zero",
-     "The range is wider (5.953 vs 4.866)",
+     "The range is wider (5.952 vs 4.866)",
      "Coverage is no lower overall",
      "Coverage is lower in age 7+ (111 cars): 0.742 vs 0.811"
     ]
    },
-   "note": "Lost rule 9: Average error 1.533 is not at least 5% below 1.587; The range is wider (5.953 vs 4.866); Coverage is lower in age 7+ (111 cars): 0.742 vs 0.811"
+   "note": "Lost rule 9: Average error 1.533 is not at least 5% below 1.587; The range is wider (5.952 vs 4.866); Coverage is lower in age 7+ (111 cars): 0.742 vs 0.811"
   },
   {
    "id": "reading-by-band",

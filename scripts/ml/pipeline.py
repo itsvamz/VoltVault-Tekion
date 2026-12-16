@@ -2,6 +2,7 @@
 
     .venv-ml/bin/python -m scripts.ml.pipeline all      migrate, ingest, check, build
     .venv-ml/bin/python -m scripts.ml.pipeline tekion   dealer data: private machine only (sources/tekion.py)
+    .venv-ml/bin/python -m scripts.ml.pipeline listings car adverts: full tables to the lake, used EVs to price_example
     .venv-ml/bin/python -m scripts.ml.pipeline status   what is in the database
 
 Safe to run again: the same files give the same rows and the same dataset ids.
@@ -19,6 +20,7 @@ from sqlalchemy import text
 
 from scripts.ml import datasets, db, settings, storage
 from scripts.ml.rows import TABLES
+from scripts.ml.sources import listings as adverts
 from scripts.ml.sources import rwth, zenodo
 
 SOURCES = {"zenodo": zenodo, "rwth": rwth}
@@ -78,20 +80,32 @@ def write(c, source, table, good, bad, raw_id):
     return c.execute(text(f"SELECT count(*) FROM ml.{table} WHERE source = :s"), {"s": source}).scalar() - before  # noqa: S608
 
 
-def ingest(names=None):
-    for name in names or SOURCES:
-        adapter = SOURCES[name]
+def ingest(names=None, sources=SOURCES):
+    for name in names or sources:
+        adapter = sources[name]
         files = [(storage.save(adapter.SOURCE["id"], path, filename), url) for path, filename, url in adapter.originals()]
         # Rows come from the stored copy, checked again, not from the local files.
-        table, found = adapter.rows(*(storage.fetch(f) for f, _ in files))
+        table, found, *skipped = adapter.rows(*(storage.fetch(f) for f, _ in files))
         good, bad = validate(table, found)
+        bad += skipped[0] if skipped else []
         if len({r.source_ref for r in good}) != len(good):
             raise SystemExit(f"{name}: two rows share one reference")
         with db.engine().begin() as c:
             c.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": LOCK})
             raw_id = [record_original(c, adapter.SOURCE, f, url) for f, url in files][0]  # the first file holds the rows
             added = write(c, adapter.SOURCE["id"], table, good, bad, raw_id)
-        print(f"{name}: {len(found)} rows in the file, {added} added, {len(bad)} rejected")
+        print(f"{name}: {len(good) + len(bad)} rows in the file, {added} added, {len(bad)} rejected")
+
+
+def listings():
+    """Apart from `all`: the files are large, and the lake needs PyIceberg."""
+    from scripts.ml import lake  # noqa: PLC0415 - training machines only
+
+    ingest(sources=adverts.ALL)
+    for adapter in adverts.ALL.values():
+        path, filename, _ = adapter.originals()[0]
+        name, rows, new = lake.write(adapter, storage.fetch(storage.save(adapter.id, path, filename)))
+        print(f"{name}: {rows} rows, the same as the published file, {'loaded' if new else 'unchanged'}")
 
 
 def withdraw(c, source, table, allowed, confirm=False):
@@ -166,12 +180,12 @@ def status():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("step", choices=["all", "migrate", "ingest", "tekion", "check", "build", "status"])
+    ap.add_argument("step", choices=["all", "migrate", "ingest", "tekion", "listings", "check", "build", "status"])
     ap.add_argument("--confirm-withdrawal", action="store_true", help="tekion: allow deleting every dealer row")
     args = ap.parse_args()
     step = args.step
     settings.load()
-    steps = {"migrate": db.migrate, "ingest": ingest, "tekion": lambda: tekion(args.confirm_withdrawal), "check": check, "build": build, "status": status}
+    steps = {"migrate": db.migrate, "ingest": ingest, "tekion": lambda: tekion(args.confirm_withdrawal), "listings": listings, "check": check, "build": build, "status": status}
     for name in ("migrate", "ingest", "check", "build") if step == "all" else (step,):
         steps[name]()
 

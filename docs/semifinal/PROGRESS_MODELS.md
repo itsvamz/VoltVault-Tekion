@@ -94,3 +94,28 @@ Scores are from real held-out cars. Every model was judged by the rule in force 
 
 - Vamika and Sneha: agree or reject the new selection rule (TECH_PLAN rule 9).
 - A written quote for a replacement pack, per model, from a dealer's parts desk.
+
+## 17 Dec 2026: step 10, car adverts
+
+| Part | Result | In the app today |
+|---|---|---|
+| Lake | Both files are Iceberg tables on Backblaze: 118,382 and 251,079 rows, the same as the published files, read back from storage. 23 MB in total; the bucket holds 193 MB of its 8 GB limit | Not needed by the app |
+| Price examples | 8,264 used EVs in Neon (`adverts-ev-0413e4fd4295`). The other 1,831 used-EV adverts are listed with a reason: under 1,000 km or no mileage, no model name, rented battery, or advertised twice | No |
+| Car value: LightGBM against a regression | Median error 7.4% against 9.0%. Coverage 79.9% against 80.0% | **Off.** Fails rule 9 on coverage |
+| Battery value, the one retry | 1% more capacity goes with 0.36% more price (90% interval 0.25 to 0.53) | Evidence only. The price rule is unchanged |
+
+Run it with `python -m scripts.ml.pipeline listings`, then `check`, `build`, `python -m scripts.ml.train_car_value` and `python -m scripts.ml.evaluate_pack_value`. A second run loads nothing.
+
+**Also done:** every older evaluation was rerun on the Neon datasets. The linear and LightGBM scores came out identical. The Bayesian ones moved in the third decimal, which is sampling noise. All 13 evaluated versions are in `ml.model_version` with their dataset.
+
+### Decisions
+
+- **Personal details stay in the stored original.** VINs, addresses, seller names and advert text are not copied to the lake or to Neon. Phone numbers, email addresses and links inside titles are replaced with `[removed]`.
+- **Pack size instead of spec-sheet range** for the retry. The open spec sheet lists only cars on sale in 2025, so it could compare only one of these nine models (the Taycan). The test was fixed before its first result.
+- **Trino was not run.** It needs its own server. The row counts are read back with PyIceberg instead.
+- **The US check on Craigslist adverts was skipped.** The model is not shown, so there is nothing to check yet.
+- **Whatever the team decides about rule 9,** the car value model stays off until it has recent prices from the dealer's own country. Prices learned in 2023 were 22.3% too high in 2025.
+
+### Needs the team
+
+- The licences (MIT and CC0) are the uploaders' word, and both collected the adverts from AutoScout24. Get legal advice before any commercial use (`docs/data-licences.md`).

@@ -27,3 +27,5 @@ dbt-core==1.12.8
 dbt-postgres==1.11.0
 # Run tracking: the server is the training database, so the small client is enough.
 mlflow-skinny==3.18.1
+# Full car-listing tables (scripts/ml/lake.py). The catalog is in the training database.
+pyiceberg==0.12.0

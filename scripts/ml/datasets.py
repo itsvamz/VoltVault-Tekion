@@ -25,6 +25,9 @@ SPECS = {
     # Dealer data. Empty until a dealer consents; never the locked US test's cars.
     "health-tekion": {"table": "health_test", "split": "train", "needs": CAR, "dealer_data": True,
                       "where": {"source": "tekion-service-tests", "powertrain": "BEV", "health_basis": "rated_capacity"}},
+    # What sellers asked for used electric cars in Europe. Never mixed with dealers' trade-ins.
+    "adverts-ev": {"table": "price_example", "split": "train", "needs": "extra->>'registered' IS NOT NULL", "optional": True,
+                   "where": {"price_type": "asking", "currency": "EUR"}},
     # The evaluation holds out the latest months itself (evaluate_model_p.py), so no split here.
     "trade-ins": {"table": "price_example", "split": "train", "needs": "health IS NOT NULL", "dealer_data": True,
                   "where": {"source": "tekion-trade-ins", "price_type": "trade_in", "currency": "USD"}},
@@ -50,14 +53,14 @@ def checksum(members):
 
 def build(c, name):
     """Record the current rows as a version and make it current. Returns (id, rows, created now?).
-    Dealer data may have no rows: then the dataset has no current version, (None, 0, False)."""
+    Dealer data and the listings may have no rows: then the dataset has no current version, (None, 0, False)."""
     spec = SPECS[name]
     where = " AND ".join(f"{k} = :{k}" for k in spec["where"])
     found = c.execute(text(
         f"SELECT id, source, source_ref, trim(row_sha) sha, raw_object, extra FROM ml.{spec['table']} "  # noqa: S608 - names come from SPECS
         f"WHERE active AND NOT synthetic AND {spec['needs']} AND {where} "
         "ORDER BY source, source_row, source_ref, row_sha"), spec["where"]).all()
-    if not found and spec.get("dealer_data"):
+    if not found and (spec.get("dealer_data") or spec.get("optional")):
         c.execute(text("DELETE FROM ml.dataset_current WHERE name = :n"), {"n": name})
         return None, 0, False
     if not found:

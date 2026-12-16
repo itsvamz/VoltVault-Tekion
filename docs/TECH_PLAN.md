@@ -294,6 +294,10 @@ Only 9 vehicles have real capacity tests today, so Model L's noise settings rest
 
 **Status (Turn 8, 15 Dec 2026):** the pipeline runs end to end (`scripts/ml/run_model_p.sh`) on consented Tekion trade-ins in the clean tables. Model P: 0 of 300 measured trade-ins, so it is not fitted and the rule stays in use. The 300/50 thresholds gate both the market calibration and Model P.
 
+**Car value reference (data plan step 10, 17 Dec 2026): tested, not shown.** LightGBM quantiles on the log of the asking price, against a statsmodels regression, on used-EV adverts (dataset `adverts-ev`). It would only ever be a reference beside the manager's own starting value, never an input to an offer. It is judged by rule 9 with the regression in the place of the model in use. It fails on coverage, so nothing is shown. Before a later version is shown it also needs prices from the dealer's own country and a recent date: prices learned in 2023 were 22.3% too high in 2025.
+
+**Battery value from adverts: the one retry is done.** The first try used the range each advert states and found nothing. The retry compares pack sizes inside one model and finds 0.36% more price for 1% more capacity (90% interval 0.25 to 0.53). It is evidence that the $108 per kWh rule is a lower bound. It does not change the rule, because it measures new-pack size, asking prices and partly the trim, not capacity lost with age.
+
 ## Appraisal agent: LangChain and LangGraph
 
 **Role:** turn the three models into one appraisal that a person approves. The agent does not compute numbers.
@@ -434,7 +438,7 @@ A row is checked against `platform/contracts.py` before it is stored. A row that
 | Original files, photos, backups | Private object storage, filed by checksum | A dataset is never rebuilt from a file on someone's laptop |
 | Full listing history | Iceberg tables on the same object storage | Only used-EV rows go to Postgres |
 
-Built so far (step 2, 17 Dec 2026): the ML database (Neon, schema `ml`), the originals in Backblaze B2, dataset versions with checksums, and run tracking in MLflow on the same database. Training scripts read dataset versions only. The app tables, photos, backups and Iceberg come in steps 7 to 12 (`docs/semifinal/PROGRESS_MODELS.md`).
+Built so far (step 2, 17 Dec 2026): the ML database (Neon, schema `ml`), the originals in Backblaze B2, dataset versions with checksums, and run tracking in MLflow on the same database. Training scripts read dataset versions only. Step 10 (17 Dec 2026) added the full listing tables in Iceberg, with their catalog in the ML database (schema `lake`). The app tables, photos and backups come in steps 7 to 12 (`docs/semifinal/PROGRESS_MODELS.md`).
 
 ### Battery results inside repair orders
 
