@@ -1,7 +1,7 @@
 """Drift monitoring for Model H (TECH_PLAN production requirements). Pure Python.
 
-Each confirmed diagnostic-tool or independent battery test is compared with what Model H
-predicted for that car at the reading's date and odometer, from age and mileage alone.
+Each confirmed battery test (an independent test or a measured capacity, never the car's own
+BMS value: measurement.py) is compared with what Model H predicted for that car at the reading's date and odometer, from age and mileage alone.
 Over the latest WINDOW tests:
 - coverage: share of tests inside Model H's 80% range;
 - average error: mean absolute gap between the test and Model H's estimate.
@@ -19,12 +19,12 @@ never raise an alert and are never model performance (CLAUDE.md rule 10).
 from datetime import date
 
 from .. import health_model
+from ..measurement import app_method, is_label
 from ..registry import registry
 
 WINDOW = 200
 MIN_COVERAGE = 0.75
 MAX_ERROR_RISE = 0.20
-TEST_SOURCES = {"OEM diagnostic tool", "Independent test"}
 
 
 def reference():
@@ -47,7 +47,7 @@ def eligible(reading, vehicle):
         reading.get("state") == "confirmed"
         and reading.get("measurement") == "health"
         and reading.get("basis") == "usable capacity"
-        and reading.get("source") in TEST_SOURCES
+        and is_label(app_method(reading))
         and reading.get("pack") == "original"
         and vehicle.get("pack") != "replacement"
         and isinstance(reading.get("miles"), (int, float))
@@ -132,11 +132,11 @@ def drift(vehicles, readings):
         model="H",
         window=WINDOW,
         target=WINDOW,
-        headline=f"Monitoring ready: {n} of {WINDOW} real diagnostic tests",
+        headline=f"Monitoring ready: {n} of {WINDOW} real battery tests",
         reference=ref,
         thresholds={"min_coverage": MIN_COVERAGE, "max_error": max_error},
         note=(
-            "No real diagnostic tests yet, so there is no coverage figure and no alert."
+            "No real battery tests yet, so there is no coverage figure and no alert."
             if not n
             else f"{n} real confirmed test{'s' if n != 1 else ''} so far; a coverage figure from under {WINDOW} tests is uncertain."
         ),

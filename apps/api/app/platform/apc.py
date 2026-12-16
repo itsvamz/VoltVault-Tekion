@@ -13,6 +13,8 @@ fields, so customer names, phones, emails and addresses never reach the clean la
 import re
 from datetime import date, datetime, timezone
 
+from ..measurement import TOOL_REPORT_METHOD, is_pack_replacement
+
 # --- transport -----------------------------------------------------------------------
 
 TOKEN_PATH = "/oauth/token"
@@ -247,6 +249,7 @@ def map_repair_order(data):
                 "kind": "diagnostic_test",
                 "measurement": "health",
                 "tool": rep.get("tool"),
+                "method": TOOL_REPORT_METHOD,
                 "confirmed_by": "tool report",
                 "repair_order_id": ro,
                 "state": "confirmed",
@@ -260,6 +263,7 @@ def map_repair_order(data):
         "op_codes": [str(op.get("opCode")) for op in data.get("operations") or [] if op.get("opCode")],
         "battery_result": readings[0]["value"] if readings else None,
         "odometer_km": km,
+        "pack_replaced": int(any(is_pack_replacement(op.get("description")) for op in data.get("operations") or [])),
         "modified_at": modified,
     }
     rows = {"service_visits": [visit], "battery_readings": readings}

@@ -24,6 +24,10 @@ models:
         data_tests: [{accepted_values: {arguments: {values: ['diagnostic_test']}}}]
       - name: state
         data_tests: [{accepted_values: {arguments: {values: ['confirmed']}}}]
+      - name: method
+        data_tests: [not_null, {accepted_values: {arguments: {values: ['bms_estimate']}}}]
+      - name: pack
+        data_tests: [not_null, {accepted_values: {arguments: {values: ['original', 'replacement', 'unknown']}}}]
   - name: deals
     columns:
       - {name: key, data_tests: [unique, not_null]}

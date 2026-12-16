@@ -45,6 +45,7 @@ Go to **Settings**, then **Environment Variables**. Unless noted, set each one f
 | `TEKION_APC_DEALER_ID`, `TEKION_APC_TOKEN_PATH`, `TEKION_APC_APPRAISAL_PATH` | optional | Now optional. Unset: the app's dealer and the sandbox contract paths in `apps/api/app/platform/apc.py`. Set from Tekion's partner documentation. |
 | `TEKION_APC_SANDBOX` | optional | `true` labels a non-localhost base URL as the synthetic sandbox in the UI. |
 | `ALERT_EMAIL`, `SMTP_HOST` | optional | Both set: each new Tekion sync alert is emailed once. Also `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS` (`true`). |
+| `CAR_KEY_SECRET` | not on Vercel | Only on the private machine that exports training rows or fills the locked US test. Keys the hash that stands for a VIN. Set once and never change it. `openssl rand -hex 32`. |
 | `OBJECT_STORE_URL` | optional | Worker only. Nightly raw-event copy: a folder (default `data/object-store`) or `s3://bucket/prefix` with `OBJECT_STORE_ENDPOINT` and the usual `AWS_*` keys (needs `apps/api/requirements-platform.txt`). |
 
 Without the AI variables the app still runs end to end, with in-browser OCR, the help
@@ -121,9 +122,20 @@ no Vercel Cron job: each webhook drains a bounded batch after its acknowledgemen
 "Process now" on the Tekion sync page does the rest by hand. See `docs/data-platform.md`.
 Function size after Turn 6: run `scripts/check_function_size.py` (figures in PROGRESS.md).
 
+## Database schema changes
+
+The app adds missing tables and columns itself when it starts, so a normal deploy needs no
+step. The first start after this change adds `method` and `pack` to `battery_readings` and
+`pack_replaced` to `service_visits`, and marks existing tool reports as BMS estimates. The
+previous version of the app still runs on the changed database.
+
+Alembic records the same changes as numbered migrations (`apps/api/migrations/versions/`):
+`.venv/bin/alembic upgrade head` with `DATABASE_URL` set. Back up first, and never run
+`downgrade` on production.
+
 ## Nightly model checks (optional)
 
-`scripts/ml/nightly.py` checks Model H against confirmed diagnostic tests and re-runs the evaluation report. It is not a Vercel Cron job: run it from a machine with the repo, pointed at the production database (no new environment variables). Schedule and details: `docs/ml/README.md`.
+`scripts/ml/nightly.py` checks Model H against confirmed battery tests and re-runs the evaluation report. It is not a Vercel Cron job: run it from a machine with the repo, pointed at the production database (no new environment variables). Schedule and details: `docs/ml/README.md`.
 
 ## Metrics, logs and staff access (Turn 10, recommended)
 

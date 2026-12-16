@@ -74,7 +74,7 @@ The health model is built on 2,742 real used EVs from Czechia, Slovakia and Pola
 **What we don't know yet**
 
 - Remaining life has been tested on only 9 real cars with repeat tests. Average error was 4.38 points and 4 of 9 results fell inside the 80% range, so its ranges may be too narrow. A newer model had a higher error (5.43), so we did not switch.
-- The training data is European and has no make or model. US testing needs 200 diagnostic tests and has 0 so far.
+- The training data is European and has no make or model. US testing needs 200 independent or measured battery tests and has 0 so far. The car's own BMS value does not count.
 - The trade-in price model needs 300 measured trade-ins and has 0, so offers use the visible pricing rule above.
 
 Full results, including every model that lost: [docs/models.md](docs/models.md).
@@ -131,7 +131,7 @@ flowchart LR
 
 **Privacy:** the server removes internal prices, override reasons and attachments before sales sees a record. Buyer reports are fixed snapshots with a masked VIN.
 
-**Quality:** 315 backend and 20 browser tests passed on 16 Dec 2026, including automated accessibility checks. Four backend tests were skipped because they need extra services or data files. Security scans are in [docs/security](docs/security/README.md); an outside penetration test has not been done.
+**Quality:** 344 backend and 20 browser tests passed on 17 Dec 2026, including automated accessibility checks. Four backend tests were skipped because they need extra services or data files. Security scans are in [docs/security](docs/security/README.md); an outside penetration test has not been done.
 
 ## Run it locally
 

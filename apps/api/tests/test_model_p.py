@@ -124,9 +124,9 @@ def test_assemble_joins_reading_window_model_h_fallback_and_disposal():
     deals = [_deal(), _deal(deal_id="t2", trade_vin="OLD2", trade_acv=15000.0),
              {"dealer_id": "d", "deal_id": "s1", "vin": "OLD1", "date": "2026-10-20", "deal_type": "wholesale", "sale_price": 17500.0, "synthetic": 0},
              {"dealer_id": "d", "deal_id": "s2", "vin": "OLD2", "date": "2026-10-25", "deal_type": "retail", "sale_price": 19000.0, "synthetic": 0}]
-    readings = [{"dealer_id": "d", "vin": "OLD1", "date": "2026-09-01", "value": 91.0, "state": "confirmed", "measurement": "health", "synthetic": 0},
-                {"dealer_id": "d", "vin": "OLD2", "date": "2026-01-01", "value": 95.0, "state": "confirmed", "measurement": "health", "synthetic": 0},
-                {"dealer_id": "d", "vin": "OLD2", "date": "2026-09-30", "value": 60.0, "state": "candidate", "measurement": "health", "synthetic": 0}]
+    readings = [{"dealer_id": "d", "vin": "OLD1", "date": "2026-09-01", "value": 91.0, "method": "measured_capacity", "state": "confirmed", "measurement": "health", "synthetic": 0},
+                {"dealer_id": "d", "vin": "OLD2", "date": "2026-01-01", "value": 95.0, "method": "measured_capacity", "state": "confirmed", "measurement": "health", "synthetic": 0},
+                {"dealer_id": "d", "vin": "OLD2", "date": "2026-09-30", "value": 60.0, "method": "measured_capacity", "state": "candidate", "measurement": "health", "synthetic": 0}]
     rows, skipped = trade_ins.assemble(deals, [], readings, [])
     one, two = rows
     assert not skipped and one["measured"] and one["health"] == 91.0 and one["health_sd"] == trade_ins.TOOL_SD

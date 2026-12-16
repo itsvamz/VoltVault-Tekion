@@ -84,7 +84,7 @@ test("sources shows model health on real tests only and N of 300 sales", async (
   await page.goto("/settings/sources");
   const card = page.getByTestId("model-health");
   await expect(page.getByTestId("model-health-headline")).toHaveText(
-    "Monitoring ready: 0 of 200 real diagnostic tests",
+    "Monitoring ready: 0 of 200 real battery tests",
   );
   await expect(card.locator(".warning")).toHaveCount(0);
   await expect(card.locator(".backtest-figures")).toHaveCount(0);

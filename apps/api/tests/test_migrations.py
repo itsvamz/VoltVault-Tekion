@@ -1,0 +1,100 @@
+"""Alembic and the app's start-up must build the same database, and an older database must
+keep its rows when it is upgraded."""
+
+import os
+import uuid
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.pool import NullPool
+
+from apps.api.app.platform import schema
+from apps.api.app.store import engine
+
+IGNORED = {"alembic_version"}
+
+
+@pytest.fixture
+def empty(tmp_path):
+    """A fresh database of the kind the suite runs on."""
+    if engine.dialect.name == "sqlite":
+        yield create_engine(f"sqlite:///{tmp_path}/m.db", poolclass=NullPool)
+        return
+    name = "migration_test_" + uuid.uuid4().hex
+    with engine.begin() as c:
+        c.execute(text(f'CREATE SCHEMA "{name}"'))
+    url = engine.url.update_query_dict({"options": "-csearch_path=" + name})
+    yield create_engine(url, poolclass=NullPool)
+    with engine.begin() as c:
+        c.execute(text(f'DROP SCHEMA "{name}" CASCADE'))
+
+
+def alembic(eng, fn, *args):
+    config = Config(os.path.join(os.path.dirname(__file__), "../../../alembic.ini"))
+    with eng.begin() as c:
+        config.attributes["connection"] = c
+        fn(config, *args)
+
+
+def shape(eng):
+    """Tables, columns, types, nullability, keys and indexes."""
+    insp, out = inspect(eng), {}
+    for t in set(insp.get_table_names()) - IGNORED:
+        out[t] = (
+            {c["name"]: (str(c["type"]), c["nullable"]) for c in insp.get_columns(t)},
+            tuple(insp.get_pk_constraint(t)["constrained_columns"]),
+            {i["name"]: tuple(i["column_names"]) for i in insp.get_indexes(t)},
+        )
+    return out
+
+
+def test_alembic_builds_what_the_app_builds(empty):
+    alembic(empty, command.upgrade, "head")
+    made, live = shape(empty), shape(engine)
+    assert set(schema.TABLES) | set(schema.SHARED) | {"records"} <= set(made)
+    assert made == {t: live[t] for t in made}
+    missing = {t for t in set(live) - set(made) if not t.startswith(("checkpoint", "writes"))}
+    assert missing == set(), "a table the app creates has no migration"
+
+
+def test_upgrade_keeps_rows_and_marks_old_tool_reports_as_bms(empty):
+    alembic(empty, command.upgrade, "0001_baseline")
+    with empty.begin() as c:
+        for id, kind in (("r1", "diagnostic_test"), ("r2", "ro_note")):
+            c.execute(text("INSERT INTO battery_readings (id, vin, kind, state, value, dealer_id, source, received_at) VALUES (:i, 'V', :k, 'confirmed', 90, 'd', 't', 't')"), {"i": id, "k": kind})
+    alembic(empty, command.upgrade, "head")
+    alembic(empty, command.upgrade, "head")  # running it again changes nothing
+    with empty.connect() as c:
+        rows = {r[0]: tuple(r[1:]) for r in c.execute(text("SELECT id, method, pack, value FROM battery_readings"))}
+    assert rows == {"r1": ("bms_estimate", "unknown", 90), "r2": ("unknown", "unknown", 90)}
+    alembic(empty, command.downgrade, "0001_baseline")
+    with empty.connect() as c:
+        assert c.execute(text("SELECT COUNT(*) FROM battery_readings")).scalar() == 2
+    assert "method" not in {c["name"] for c in inspect(empty).get_columns("battery_readings")}
+
+
+def test_the_baseline_is_only_removed_from_an_empty_database(empty):
+    alembic(empty, command.upgrade, "head")
+    with empty.begin() as c:
+        c.execute(text("INSERT INTO records (kind, id, dealer, payload) VALUES ('vehicle', '1', 'd', '{}')"))
+    with pytest.raises(RuntimeError, match="holds data"):
+        alembic(empty, command.downgrade, "base")
+    with empty.begin() as c:
+        c.execute(text("DELETE FROM records"))
+    alembic(empty, command.downgrade, "base")
+    assert set(inspect(empty).get_table_names()) <= IGNORED
+
+
+def test_the_app_upgrade_marks_old_tool_reports_too(empty):
+    """Production adds the columns at start-up; the result must match the migration."""
+    alembic(empty, command.upgrade, "0001_baseline")
+    with empty.begin() as c:
+        c.execute(text("INSERT INTO battery_readings (id, vin, kind, state, dealer_id, source, received_at) VALUES ('r1', 'V', 'diagnostic_test', 'confirmed', 'd', 't', 't')"))
+        schema._add_columns(c)
+        c.execute(text("UPDATE battery_readings SET method='independent_test'"))
+        schema._add_columns(c)  # a later start does not touch the rows again
+        assert c.execute(text("SELECT method FROM battery_readings")).scalar() == "independent_test"
+    alembic(empty, command.upgrade, "head")
+    assert shape(empty)["battery_readings"] == shape(engine)["battery_readings"]

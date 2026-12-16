@@ -1157,7 +1157,7 @@ def model_drift(s, dealer):
 
 @app.get("/api/ml/drift")
 def ml_drift(a=Depends(actor), s=Depends(db)):
-    """Model H's predictions compared with real confirmed diagnostic tests (manager only)."""
+    """Model H's predictions compared with real confirmed battery tests (manager only)."""
     permit(a, ["manager"])
     return dict(model_drift(s, a["dealer"]), us_validation=us_validation())
 

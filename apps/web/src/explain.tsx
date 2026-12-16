@@ -37,10 +37,10 @@ export const EXPLAIN = {
   model_drift: {
     title: "Model health",
     means:
-      "Whether Model H still predicts real diagnostic tests as well as it did when tested.",
-    how: "For each real confirmed diagnostic or independent test, Model H's estimate from age and mileage at that date. Over the latest 200 tests: the share inside its 80% range and the average error. Alerts below 75% coverage or above 120% of the reference error.",
+      "Whether Model H still predicts real battery tests as well as it did when tested.",
+    how: "For each real confirmed battery test (an independent test or a measured capacity, not the car's own BMS value), Model H's estimate from age and mileage at that date. Over the latest 200 tests: the share inside its 80% range and the average error. Alerts below 75% coverage or above 120% of the reference error.",
     data:
-      "This dealer's confirmed diagnostic tests with real provenance; demo and synthetic readings are left out. The reference is the " +
+      "This dealer's confirmed battery tests with real provenance; demo and synthetic readings are left out. The reference is the " +
       F.HELD_OUT_LABEL +
       " until a locked US test exists.",
     accuracy:
