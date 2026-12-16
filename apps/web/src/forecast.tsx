@@ -118,8 +118,8 @@ export function ForecastCard({ f }: { f: Forecast }) {
           )}
           {f.needs_measured_test && (
             <p className="forecast-model-only" data-testid="measured-test">
-              This pack is 7 or more years old and has no measured capacity
-              test. Ask for one before relying on this number.
+              This pack is 7 or more years old and none of its readings is a
+              measured capacity test. Ask for one before relying on this number.
             </p>
           )}
           {f.status === "updated" && f.model_estimate && (

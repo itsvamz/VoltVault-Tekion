@@ -676,7 +676,7 @@ export function Dashboard() {
                 {needing === 1 ? "s" : ""} attention
               </strong>
               <small>
-                Limited evidence — capture more readings or review existing
+                Limited evidence: capture more readings or review existing
                 evidence
               </small>
             </div>
@@ -1515,7 +1515,7 @@ export function Detail() {
       )}
       {role !== "sales" && v.evidence_state === "baseline_only" && (
         <div className="warning">
-          Acquisition baseline only — no dealer service history yet. The next
+          Acquisition baseline only: no dealer service history yet. The next
           service reading starts the trend a buyer can actually verify.
         </div>
       )}
@@ -2480,7 +2480,7 @@ export function Capture() {
                 >
                   <option>BMS capacity estimate</option>
                   <option>Measured usable energy</option>
-                  <option value="unknown">Unknown — needs review</option>
+                  <option value="unknown">Unknown, needs review</option>
                 </select>
               </label>
               <label>
@@ -2491,7 +2491,7 @@ export function Capture() {
                 >
                   <option>Original usable capacity</option>
                   <option>Documented replacement reference</option>
-                  <option value="unknown">Unknown — needs review</option>
+                  <option value="unknown">Unknown, needs review</option>
                 </select>
               </label>
               <label>
@@ -2503,7 +2503,7 @@ export function Capture() {
                   <option value="usable capacity">
                     Usable capacity relative to reference
                   </option>
-                  <option value="unknown">Unknown — needs review</option>
+                  <option value="unknown">Unknown, needs review</option>
                 </select>
               </label>
               <details>

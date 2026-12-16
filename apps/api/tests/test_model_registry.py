@@ -90,3 +90,9 @@ def test_outbox_payload_carries_versions_as_an_optional_field():
     detail = {"recommendation": {"interval": [1, 2]}, "assessment": {}, "policy": {"version": "x"}}
     v = {"vin": "V", "stock": "S", "year": 2023, "make": "M", "model": "N", "miles": 1, "base": 1}
     assert "models" not in tekion.appraisal_payload(v, detail, "d", "t")
+
+
+def test_every_model_in_the_registry_is_on_the_technology_page():
+    """TECH_PLAN rule 12: a model that lost is still listed."""
+    page = (registry.REGISTRY_FILE.parents[3] / "web/src/TechPlan.tsx").read_text()
+    assert [m["id"] for m in registry.registry()["models"] if f'"{m["id"]}"' not in page] == []

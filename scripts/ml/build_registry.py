@@ -103,6 +103,8 @@ def main():
     life_report = json.loads((REPORTS / "model_l.json").read_text())
     knee = json.loads((REPORTS / "knee_research.json").read_text())
     p_report = json.loads((REPORTS / "model_p.json").read_text())
+    value = json.loads((REPORTS / "car_value.json").read_text())
+    new, old = (value["plain"][m]["all"] for m in ("lightgbm", "regression"))
     p_params = json.loads((ROOT / "apps/api/app/data/model_p.json").read_text())
     zenodo = {"datasets": ["zenodo-22643868"], "cars": h["split"]["train"] + h["split"]["calibration"] + h["split"]["test"]}
     not_evaluated = {"baselines": None, "report": None, "held_out": None, "cross_validation": None, "selection": None, "note": "Not yet evaluated"}
@@ -202,6 +204,18 @@ def main():
             "domain": {"note": "Not trained"} if p_params.get("status") != "in_use" else {"models": sorted(p_report["gate"]["per_model"])},
             **dict(not_evaluated, note=p_report["reason"].replace("; the plan needs", ". The plan needs")),
             "planned": "Train and test once 300 measured trade-ins arrive; hold out the latest 3 months",
+        },
+        {
+            "id": "P-car-value", "name": "Car value from adverts", "role": "What sellers ask for a car like this one: a possible reference beside the manager's starting value",
+            "version": value["version"], "status": "challenger",
+            "method": "Quantile LightGBM on the asking price: make, model, age, mileage, power and country; tested against a plain regression",
+            "training": {"datasets": ["autoscout24-2025-11", "germany-used-cars-2023"], "note": f"{value['dataset']['used']:,} used electric cars"},
+            "domain": {"note": "European asking prices in euros, not US trade-in values"},
+            **dict(not_evaluated, report="docs/ml/reports/car_value.json",
+                   tested=f"{new['median_error_percent']}% median price error",
+                   note=f"{new['median_error_percent']}% median price error against {old['median_error_percent']}% for the regression, on cars it had not seen. "
+                        f"Lost rule 9: {'; '.join(failed(value['reasons'])[:1])}"),
+            "planned": "Recent prices from the dealer's own country",
         },
         {
             "id": "agent", "name": "Appraisal agent", "role": "Runs H, L and P, drafts the explanation and waits for a manager's approval before anything goes to Tekion",

@@ -3162,6 +3162,32 @@
    "planned": "Train and test once 300 measured trade-ins arrive; hold out the latest 3 months"
   },
   {
+   "id": "P-car-value",
+   "name": "Car value from adverts",
+   "role": "What sellers ask for a car like this one: a possible reference beside the manager's starting value",
+   "version": "car-value-v1",
+   "status": "challenger",
+   "method": "Quantile LightGBM on the asking price: make, model, age, mileage, power and country; tested against a plain regression",
+   "training": {
+    "datasets": [
+     "autoscout24-2025-11",
+     "germany-used-cars-2023"
+    ],
+    "note": "8,262 used electric cars"
+   },
+   "domain": {
+    "note": "European asking prices in euros, not US trade-in values"
+   },
+   "baselines": null,
+   "report": "docs/ml/reports/car_value.json",
+   "held_out": null,
+   "cross_validation": null,
+   "selection": null,
+   "note": "7.4% median price error against 9.0% for the regression, on cars it had not seen. Lost rule 9: Coverage is lower overall (0.799 vs 0.8)",
+   "tested": "7.4% median price error",
+   "planned": "Recent prices from the dealer's own country"
+  },
+  {
    "id": "agent",
    "name": "Appraisal agent",
    "role": "Runs H, L and P, drafts the explanation and waits for a manager's approval before anything goes to Tekion",

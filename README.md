@@ -51,7 +51,7 @@ EV-2501 is a synthetic 2019 Nissan Leaf with 75,200 miles and four readings. The
 | How healthy is it? | **69 to 75%** from its own readings. Combined with the health model: 73.3%, likely 71 to 76% |
 | How long will it last? | Already below 80%. Reaches 70% in about **1 year** (4 to 22 months) |
 | How does it compare? | Forecast at 63.3% in 3 years, against 83.7% for a typical car of its age and mileage |
-| What is that worth? | **-$1,500**, the dealer's cap. Without the cap it would be -$3,353: lost capacity at $43 a point, plus a near-certain drop below 70% with no verified warranty |
+| What is that worth? | **-$1,500**, the dealer's cap. Without the cap it would be about -$3,350: lost capacity at $43 a point, plus a near-certain drop below 70% with no verified warranty |
 | What should we offer? | **$8,300**, from a $9,800 starting appraisal |
 | What happens to the pack? | Plan a second-life route |
 
@@ -131,7 +131,7 @@ flowchart LR
 
 **Privacy:** the server removes internal prices, override reasons and attachments before sales sees a record. Buyer reports are fixed snapshots with a masked VIN.
 
-**Quality:** 344 backend and 20 browser tests passed on 17 Dec 2026, including automated accessibility checks. Four backend tests were skipped because they need extra services or data files. Security scans are in [docs/security](docs/security/README.md); an outside penetration test has not been done.
+**Quality:** 426 backend and 20 browser tests passed on 17 Dec 2026, including automated accessibility checks. Eleven backend tests were skipped because they need extra services or data files. Security scans are in [docs/security](docs/security/README.md); an outside penetration test has not been done.
 
 ## Run it locally
 

@@ -304,7 +304,7 @@ const ROLES = [
     icon: Users,
     title: "Sales associate",
     blurb:
-      "Show a buyer the evidence — sanitized summaries and published reports only.",
+      "Show a buyer the evidence: sanitized summaries and published reports only.",
     can: [
       "Read-only vehicle view",
       "Published buyer reports",
@@ -760,7 +760,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
 
       {sessionExpired && (
         <div className="lp-alert" role="status">
-          Session expired — sign back in to continue.
+          Session expired. Sign back in to continue.
         </div>
       )}
 
@@ -1255,7 +1255,7 @@ function Login({
           <h2 className="login-card-title">Select your role</h2>
           {sessionExpired && (
             <div className="error" role="status" style={{ marginBottom: 12 }}>
-              Session expired — your draft is saved locally.
+              Session expired. Your draft is saved locally.
             </div>
           )}
           <div className="login-roles">

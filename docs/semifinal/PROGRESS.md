@@ -1254,3 +1254,26 @@ No model, threshold or price changed.
   (Backblaze replaced Cloudflare R2, which bills past its free limit).
 - **Tekion:** does a diagnostic report carry the test method, and how does a repair order
   record a pack replacement?
+
+## 17 Dec 2026: data plan steps 2 to 6 and 10 (Vamika's part)
+
+Details, decisions and requests for Sneha are in [PROGRESS_MODELS.md](PROGRESS_MODELS.md).
+
+- **Built:** the training database and file store, the new health and life models, the price rule
+  with replacement risk, `POST /api/predict`, the agent on those outputs, and the car adverts.
+- **In the app today:** the price rule, the chances by year, the prediction API and the agent.
+  The new health and life models and the car value model are tested but off, because each fails
+  the selection rule in force (rule 9).
+- **Final review:** every demo car through the prediction API, the car and Technology pages by
+  eye, and a read of all changed app code. Fixed: two tested models were missing from the
+  Technology page, and the "ask for a measured test" message did not fit a car whose timeline
+  shows an independent test recorded as a BMS estimate.
+- **Tests:** 426 backend tests passed on SQLite, 11 skipped; 20 browser tests passed; ruff,
+  typecheck, build and format check passed. 67 training tests passed on a throwaway Neon database.
+- **Left:** steps 7, 8, 9, 11 and 12 (Sneha).
+
+### Needs the team
+- Agree or reject the new rule 9. It decides whether the new health model can be switched on.
+- A written quote for a replacement pack, per model.
+- Legal advice on the car adverts before any commercial use.
+- A separate database for Vercel previews before anyone opens a preview link.

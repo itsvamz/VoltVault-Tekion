@@ -46,6 +46,8 @@ type RegistryModel = {
   method: string;
   training: { datasets: string[]; cars?: number; note?: string };
   domain: Record<string, unknown>;
+  /** A result that is not in health points, so it cannot sit in held_out. */
+  tested?: string;
   held_out:
     | (Metric & {
         label: string;
@@ -110,6 +112,15 @@ const DATASET_NAMES: Record<string, Ref> = {
   "bev-commercial-fleets": {
     label: "Fleet capacity tests (RWTH Aachen, CC BY 4.0)",
     url: "https://doi.org/10.18154/RWTH-2024-01907",
+  },
+  "autoscout24-2025-11": {
+    label: "AutoScout24 adverts, 2025 (Kaggle, MIT as stated by the uploader)",
+    url: "https://www.kaggle.com/datasets/clkmuhammed/autoscout24-car-listings-dataset",
+  },
+  "germany-used-cars-2023": {
+    label:
+      "AutoScout24 Germany adverts, 2023 (Kaggle, CC0 as stated by the uploader)",
+    url: "https://www.kaggle.com/datasets/wspirat/germany-used-cars-dataset-2023",
   },
 };
 
@@ -499,7 +510,7 @@ const statusLabel = (m: RegistryModel) =>
     ? "In use"
     : m.status === "research"
       ? "Research"
-      : m.held_out
+      : m.held_out || m.tested
         ? "Tested, not used"
         : "Waiting for data";
 /** The label already says whether a model is in use. */
@@ -597,15 +608,16 @@ function ModelPanel({ p, reg }: { p: Pillar; reg?: Registry }) {
           "H-gbm",
           "H-lgbm",
           "H-lgbm-reading",
+          "H-hybrid",
           "H-bayes",
           "H-bayes-reading",
           "reading-by-band",
           "reading-by-age",
         ]
       : p.id === "L"
-        ? ["L", "L-kalman", "L-knee"]
+        ? ["L", "L-v2", "L-kalman", "L-knee"]
         : p.id === "P"
-          ? ["P", "P-hedonic"]
+          ? ["P", "P-hedonic", "P-car-value"]
           : [p.id];
   const models = reg?.models.filter((m) => ids.includes(m.id)) ?? [];
   const used = models.filter((m) => m.status === "in_use");
@@ -701,7 +713,7 @@ function ModelPanel({ p, reg }: { p: Pillar; reg?: Registry }) {
                     <small>
                       {m.held_out
                         ? `${m.held_out.mean_abs_error.toFixed(2)} points average error`
-                        : "Not yet evaluated"}
+                        : (m.tested ?? "Not yet evaluated")}
                     </small>
                   </span>
                   <span
