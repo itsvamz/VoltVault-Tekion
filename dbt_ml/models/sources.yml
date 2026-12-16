@@ -1,0 +1,12 @@
+version: 2
+sources:
+  - name: ml
+    schema: ml
+    tables:
+      - name: health_test
+      - name: price_example
+      - name: raw_object
+      - name: reject
+      - name: source
+      - name: dataset_member
+      - name: dataset_version

@@ -26,6 +26,7 @@ so the small groups' ranges are the model's own; the report lists them per group
 import json
 import math
 import os
+from datetime import timedelta
 
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
@@ -38,7 +39,6 @@ DATASETS = ["zenodo-22643868", "tekion-service-tests"]
 CONSENT_GATED = True  # Tekion rows come only through governance.training_rows (pooled consent)
 SEED = 20261204
 DRAWS, TUNE, CHAINS, TARGET_ACCEPT = 1000, 1000, 2, 0.95
-PHEV_BANDS = {"do 9 kWh": 0, "10 - 19 kWh": 1, "20 a více kWh": 2}
 BEV_LABELS = {0: "<40 kWh", 1: "40-59 kWh", 2: "60-79 kWh", 3: "80+ kWh"}
 PHEV_LABELS = {0: "PHEV <10 kWh", 1: "PHEV 10-19 kWh", 2: "PHEV 20+ kWh"}
 GROUP_KEYS = [f"BEV:{b}" for b in range(4)] + [f"PHEV:{b}" for b in range(3)]
@@ -48,23 +48,15 @@ _CACHE = {}
 
 
 def phev_rows():
-    """The 429 PHEV cars from the original file (data/raw, gitignored). [] if it is absent."""
-    from datetime import timedelta
-
-    from scripts.ml import prepare_zenodo as Z
+    """The PHEV cars with a mileage and a BMS reading: 428 of the file's 429. [] if it is absent."""
+    from scripts.ml.sources import zenodo as Z
 
     if not Z.RAW.exists():
         return []
-    out = []
-    for r in Z.read_rows()[1]:
-        if r["typ_pohonu"] != "PHEV" or not r["odo_km"] or not r["BMS_SoH"]:
-            continue
-        days = int(float(r["stáří_vozidla_k_datu_testu_ve_dnech"]))
-        tested = Z.excel_date(r["date_of_test"])
-        out.append({"x": [days / 365.25, float(r["odo_km"]) / 10000, PHEV_BANDS[r["baterka_PHEV"]]],
-                    "y": float(r["Aviloo_SoH"]), "bms": float(r["BMS_SoH"]),
-                    "reg_year": (tested - timedelta(days=days)).year, "powertrain": "PHEV"})
-    return out
+    bands = {label: i for i, label in enumerate(Z.PHEV_BANDS.values())}
+    return [{"x": [r["age_years"], r["odometer_km"] / 10000, bands[r["pack_band"]]], "y": r["measured_health"],
+             "bms": r["bms_health"], "reg_year": (r["test_date"] - timedelta(days=r["extra"]["age_days"])).year, "powertrain": "PHEV"}
+            for r in Z.rows()[1] if r["powertrain"] == "PHEV" and r["odometer_km"] is not None and r["bms_health"] is not None]
 
 
 def key(r):

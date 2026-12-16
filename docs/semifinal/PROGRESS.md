@@ -1219,7 +1219,9 @@ No model, threshold or price changed.
 - **Alembic:** a baseline and this change, tested for upgrade, downgrade, kept rows, and an
   exact match with what the app builds at start-up.
 - **CI:** `.github/workflows/ci.yml` runs the backend on SQLite and PostgreSQL 16, the
-  migrations, the web checks and the browser tests. It has not run yet: that needs a push.
+  migrations, the web checks and the browser tests. All of it passed on GitHub on
+  17 Dec 2026, after two fixes: the Postgres image comes from a mirror, and the Tekion sync
+  test now waits for the page. Photo OCR is skipped there (19 browser tests passed).
 - **Bug found:** `scripts/train_health_model.py` crashed, because a variable reused the name
   of the model's coefficients. So the model in use could not be rebuilt. Fixed; the rebuilt
   file equals `health_model.json` exactly, and a test now checks that.
@@ -1248,6 +1250,7 @@ No model, threshold or price changed.
 - **Sneha and Vamika:** agree or change the proposed rule 9 before step 3.
 - **Either:** ask the Zenodo authors whether the labels are Aviloo PREMIUM or FLASH tests.
   The record does not say, and FLASH is rated at about 3% either way against PREMIUM.
-- **Before step 2:** a second Neon project for training data and a Cloudflare R2 account.
+- **Before step 2:** done on 17 Dec 2026. Neon project `voltvault-ml` and a private Backblaze B2 bucket
+  (Backblaze replaced Cloudflare R2, which bills past its free limit).
 - **Tekion:** does a diagnostic report carry the test method, and how does a repair order
   record a pack replacement?

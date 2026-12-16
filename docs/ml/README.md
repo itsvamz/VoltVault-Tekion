@@ -6,7 +6,8 @@ Model L scripts need the training environment: `python3 -m venv .venv-ml && .ven
 | --- | --- |
 | `.venv/bin/python -m scripts.ml.evaluate --model <name>` | Every metric for one candidate: the development test (reproduces `health_model.json`) with 95% bootstrap intervals, 5x3 grouped cross-validation, the baseline table and the rule 9 selection check. Writes `docs/ml/reports/<name>.json`. Candidates: `fleet_average`, `age_bins`, `linear`, `gradient_boosting`, `linear_reading`. |
 | `.venv/bin/python -m scripts.ml.build_registry` | Rebuilds `apps/api/app/data/model_registry.json` from those reports. |
-| `.venv/bin/python -m scripts.ml.prepare_zenodo` | Downloads and checks the original Zenodo file (`docs/ml/zenodo-columns.md`). |
+| `.venv-ml/bin/python -m scripts.ml.check_services` | Checks that the training database and file storage answer. Prints no keys. |
+| `.venv-ml/bin/python -m scripts.ml.pipeline all` | Stores each original file, loads its rows into the training database, runs the data checks and records the dataset versions (`docs/ml/zenodo-columns.md`). |
 | `.venv-ml/bin/python -m scripts.ml.fetch_field_data` | Checks every Model L field dataset: licence, and the RWTH files against `scripts/ml/field_manifest.json`. Download steps: `data/raw/field/README.md`. |
 | `.venv-ml/bin/python -m scripts.ml.build_trajectories` | Builds `docs/ml/trajectories.csv` (and `.md`, `_usage.csv`) from the labelled capacity tests. |
 | `.venv-ml/bin/python -m scripts.ml.evaluate_model_l` | Model L, leave one vehicle out, last test hidden: three baselines, bootstrap intervals, rule 9. Writes `docs/ml/reports/model_l.json`. Run before training. |
