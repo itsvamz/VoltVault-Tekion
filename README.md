@@ -51,8 +51,8 @@ EV-2501 is a synthetic 2019 Nissan Leaf with 75,200 miles and four readings. The
 | How healthy is it? | **69 to 75%** from its own readings. Combined with the health model: 73.3%, likely 71 to 76% |
 | How long will it last? | Already below 80%. Reaches 70% in about **1 year** (4 to 22 months) |
 | How does it compare? | Forecast at 63.3% in 3 years, against 83.7% for a typical car of its age and mileage |
-| What is that worth? | **-$989 to -$765**. One health point is $43: a 40 kWh pack × $108 per kWh ÷ 100 |
-| What should we offer? | **$8,811 to $9,035**, from a $9,800 starting appraisal |
+| What is that worth? | **-$1,500**, the dealer's cap. Without the cap it would be -$3,353: lost capacity at $43 a point, plus a near-certain drop below 70% with no verified warranty |
+| What should we offer? | **$8,300**, from a $9,800 starting appraisal |
 | What happens to the pack? | Plan a second-life route |
 
 ![One vehicle: health from readings on the left, the offer on the right](docs/images/vehicle.jpg)
@@ -67,7 +67,7 @@ The health model is built on 2,742 real used EVs from Czechia, Slovakia and Pola
 | **Health model, no reading** | **2.22 points** | 81% |
 | **Health model plus the car's own reading** | **1.69 points** | 77% |
 
-- **Simple models win unless a complex one proves better.** Gradient boosting, LightGBM and hierarchical Bayesian models were tested against a [rule set in advance](docs/TECH_PLAN.md). None passed, so the simpler model stays.
+- **Simple models win unless a complex one proves better.** Gradient boosting, LightGBM, hierarchical Bayesian and hybrid models were tested against a [rule set in advance](docs/TECH_PLAN.md). None passed, so the simpler model stays.
 - **No number comes from a language model.** The AI appraisal agent (LangGraph) runs the models, drafts an explanation, then stops until a manager decides. If no AI service is connected, it uses a template.
 - **Every calculated figure explains itself.** "How?" buttons show the meaning, the method, the data and the limits.
 

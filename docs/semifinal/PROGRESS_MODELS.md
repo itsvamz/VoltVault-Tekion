@@ -57,3 +57,40 @@ The settings are in `.env.ml` (never committed): `ML_DATABASE_URL`, `ML_STORE_UR
 - You do not need any keys for step 7 or step 8.
 - **Request for your files:** store the trade-in's fuel type on `deals` (`apc.map_deal`, `dbt/models/clean/deals.sql`), and later a dealer's country and currency.
 - At the next edit of your files: `.env.example` and `DEPLOY.md` need the five `ML_` names above, and `docs/security/README.md` should say `scripts/ml/sources/zenodo.py` instead of `prepare_zenodo.py`.
+
+## 17 Dec 2026: steps 3 to 6
+
+Scores are from real held-out cars. Every model was judged by the rule in force (TECH_PLAN rule 9). The proposed replacement rule was **not** applied to any model, because both of us must agree to it first.
+
+| Step | Result | In the app today |
+|---|---|---|
+| 3. Health: LightGBM with the reading under 7 years, linear from 7 | Cross-validation error 1.363 against 1.587, narrower range (4.29 against 4.87), coverage 80.0% against 80.4%. Through the whole app on 549 cars: error 1.57 against 1.75 | **Off.** It fails rule 9 on coverage alone |
+| 4. Life: version 2, wear rate from 1,645 used EVs | On the 9 repeat-test cars: error 3.26 against 4.38, 7 of 9 tests inside the range against 4, interval score 17.3 against 27.1 | **Off.** Range is wider, and 9 cars cannot rule out luck |
+| 4. Chance of staying above 80% and 70% by month | Works with either life method | **On** |
+| 5. Price rule: lost capacity plus the risk of an uncovered pack replacement | A rule, so there is no accuracy score. Healthy demo cars keep the same offer; badly worn ones reach the dealer cap | **On** |
+| 6. `POST /api/predict`, and the agent on these models | Same numbers as the car's page. Sales and technicians get no price | **On** |
+
+**Switching a model on.** A model is used when its training run passes the rule. The rule is one setting: `RULE` in `apps/api/app/ml/metrics.py`. After we both agree on the new rule, change it and rerun `run_h_challengers.sh`, `evaluate_model_l`, `train_model_l` and `build_registry`. Nothing else in the app changes.
+
+**Found and fixed on the way**
+- The LightGBM models use the registration year. With the age, that gives away the test date, so the model goes stale: one year later its coverage falls from 81.7% to 73.3%. The new health model does not use it.
+- The model's range reaches further up than down. The app now carries over the range itself, not the middle value with an even range around it.
+- Saved decisions did not store the trim or the warranty facts, so a Leaf's price could not be recomputed exactly. They do now. Older decisions still recompute with the older rule.
+
+### Decisions
+
+- **Price rule:** decisions record `forecast-pricing-v3`. Only a warranty verified for the car counts as cover.
+- **Replacement costs:** no manufacturer price was found, and published estimates for one model differ by two to three times. The $108 per kWh default stays, labelled a lower bound.
+- **Life version 2** holds each car's wear rate constant. Nine cars cannot show how it changes.
+- **7 years and older:** the forecast asks for a measured capacity test when the car has none.
+
+### For Sneha
+
+- `predict.py` calls `predictions.record(s, dealer, vehicle_id, outputs)` as soon as your `apps/api/app/predictions.py` exists. Until then the response says `"saved": false`. The records have the agreed shape; a value can be null (for example, years beyond 20).
+- `adapters/tekion.py` can add `replacement` and `uncapped` from the recommendation to the payload as optional fields.
+- Extra fields to keep: `forecast.chances`, `forecast.needs_measured_test`, `recommendation.uncapped`, `recommendation.pricing.replacement`.
+
+### Needs the team
+
+- Vamika and Sneha: agree or reject the new selection rule (TECH_PLAN rule 9).
+- A written quote for a replacement pack, per model, from a dealer's parts desk.

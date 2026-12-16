@@ -13,4 +13,4 @@ accept does it write the decision and the Tekion outbox entry.
 The agent computes no numbers. Every number comes from a tool, and the LLM drafts text only.
 """
 
-VERSION = "appraisal-agent-v1"
+VERSION = "appraisal-agent-v2"

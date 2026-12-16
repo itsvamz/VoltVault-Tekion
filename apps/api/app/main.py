@@ -651,7 +651,7 @@ class Decision(BaseModel):
     policy_version: str = "demo-v2"
 
 
-SNAPSHOT_VEHICLE = ("make", "model", "year", "in_service", "miles", "pack")
+SNAPSHOT_VEHICLE = ("make", "model", "year", "trim", "in_service", "miles", "pack", "market", "sale_state", "transfer_verified", "warranty_start_verified")
 
 
 def model_snapshot(s, v, a, h, rec):
@@ -685,7 +685,8 @@ def reproduce(d):
     h = assess(m["inputs"]["readings"], vehicle_inputs["pack"], as_of)
     f = fit(vehicle_inputs, m["inputs"]["readings"], h, m["inputs"]["events"], as_of)
     pricing = battery_pricing(
-        vehicle_inputs, f, d["policy"], as_of, m["inputs"]["calibration"], m["inputs"].get("model_p"), m["inputs"].get("price_model")
+        vehicle_inputs, f, d["policy"], as_of, m["inputs"]["calibration"], m["inputs"].get("model_p"), m["inputs"].get("price_model"),
+        method=m["versions"]["P"],
     )
     return appraisal(h, d["base"], d["included"], d["policy"], pricing)
 
@@ -2097,3 +2098,5 @@ def reset_demo(request: Request):
 
 
 _seed_reports()
+
+from . import predict  # noqa: E402,F401  (adds POST /api/predict)

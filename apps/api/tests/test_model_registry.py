@@ -36,8 +36,8 @@ def test_registry_lists_h_l_p_and_the_reading_correction_with_held_out_metrics()
     assert "Noise learned from 9 labelled vehicles" == models["L-kalman"]["training"]["note"]
     assert models["H-gbm"]["status"] == "retired" and models["H-gbm"]["selection"]["passes"] is False
     assert registry.versions() == {"H": "health-model-v1", "reading_correction": "reading-model-v1",
-                                   "L": "bayes-v1 / remaining-life-v2", "P": "forecast-pricing-v2",
-                                   "agent": "appraisal-agent-v1"}
+                                   "L": "bayes-v1 / remaining-life-v2", "P": "forecast-pricing-v3",
+                                   "agent": "appraisal-agent-v2"}
 
 
 def test_registry_lists_the_agent_as_not_a_model():

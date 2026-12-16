@@ -94,7 +94,7 @@ def test_happy_path_pauses_for_approval_then_writes_decision_and_outbox():
     # Tool calls are traced with their "How?" panel and the model versions.
     health = next(s for s in run["steps"] if s["node"] == "health")
     assert health["tool_calls"][0]["tool"] == "model_h" and health["tool_calls"][0]["how"] == "measured_health"
-    assert health["model_versions"]["H"] == "health-model-v1" and health["model_versions"]["agent"] == "appraisal-agent-v1"
+    assert health["model_versions"]["H"] == "health-model-v1" and health["model_versions"]["agent"] == "appraisal-agent-v2"
 
     done = decide(run["id"], action="accept", reason="").json()
     assert done["status"] == "sent" and done["steps"][-1]["node"] == "send"
@@ -102,11 +102,11 @@ def test_happy_path_pauses_for_approval_then_writes_decision_and_outbox():
     assert len(approve) == 1 and approve[0]["status"] == "done" and approve[0]["approver"] == "manager"
     [d] = decisions(vid)
     assert d["accepted"] == p["draft_offer"] and d["agent_run"] == run["id"]
-    assert d["models"]["versions"]["agent"] == "appraisal-agent-v1"
+    assert d["models"]["versions"]["agent"] == "appraisal-agent-v2"
     assert d["recommendation"]["interval"] == p["interval"]
     [o] = outbox(vid)
     assert o["channel"] == "outbox" and o["payload"]["decision"]["accepted"] == p["draft_offer"]
-    assert o["payload"]["models"]["P"] == "forecast-pricing-v2"
+    assert o["payload"]["models"]["P"] == "forecast-pricing-v3"
     assert done["result"] == {"decision_id": d["id"], "outbox_id": o["id"], "delivered": False, "channel": "outbox", "state": "held"}
 
 
@@ -362,12 +362,15 @@ QWEN_EV_2508 = (
 
 
 def test_a_draft_with_matching_numbers_but_false_claims_falls_back(monkeypatch):
-    monkeypatch.setattr(explain, "chat_model", lambda: FakeListChatModel(responses=[QWEN_EV_2508]))
+    vid = clone("sf-08")
+    offer = start(vid)["offer"]["amount"]
+    draft = QWEN_EV_2508.replace("16,624", f"{offer:,}")  # the offer under today's price rule
+    monkeypatch.setattr(explain, "chat_model", lambda: FakeListChatModel(responses=[draft]))
     run = start(clone("sf-08"))
     e = run["explanation"]
     # The numbers all matched: the claim check runs only after the number check passes.
     assert e["fallback_reason"].startswith("LLM draft contradicted the tool outputs: ")
-    assert e["source"] == "template" and e["rejected_draft"] == QWEN_EV_2508
+    assert e["source"] == "template" and e["rejected_draft"] == draft
     assert "Model P set the price, but the pricing rule did" in e["fallback_reason"]
     assert "internal field names" in e["fallback_reason"] and "fleet prior" in e["fallback_reason"]
     assert "dealer pricing rule because Model P is not shipped yet" in e["text"]

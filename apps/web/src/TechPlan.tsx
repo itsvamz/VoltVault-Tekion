@@ -776,6 +776,7 @@ function ErrorCell({ m, max }: { m: Metric; max: number }) {
 }
 
 function LifeResults({ reg }: { reg?: Registry }) {
+  const v2 = reg?.models.find((m) => m.id === "L-v2");
   const k = reg?.models.find((m) => m.id === "L-kalman");
   const h = k?.held_out;
   if (!k || !h) return null;
@@ -799,9 +800,9 @@ function LifeResults({ reg }: { reg?: Registry }) {
         Results on {h.label}: {h.kind}. 80% range target. {k.training.note}.
       </p>
       <p>
-        {k.status === "in_use"
-          ? "Model L passed the selection rule and is in use."
-          : "Model L did not pass the selection rule, so the Bayesian line stays in use."}
+        {v2?.status === "in_use"
+          ? "Version 2 passed the selection rule and is in use."
+          : "Version 2 has the lowest error here, but its range is wider and 9 cars cannot rule out luck, so it did not pass the selection rule. The Bayesian line stays in use."}
         {inUse && inUse.coverage < 0.8 && inUse.inside != null
           ? ` The line's 80% range held ${inUse.inside} of ${h.rows} hidden tests; with 9 cars that cannot justify a model change.`
           : ""}{" "}
@@ -878,6 +879,7 @@ function HealthResults({ reg }: { reg?: Registry }) {
     ...turn9(["H-lgbm", "H-bayes"]),
     ["Linear + learned reading correction", r.held_out, true],
     ...turn9([
+      "H-hybrid",
       "H-lgbm-reading",
       "H-bayes-reading",
       "reading-by-band",
@@ -970,9 +972,10 @@ function HealthResults({ reg }: { reg?: Registry }) {
           <h4>What this tells us</h4>
           <ul className="tp-list">
             <li>
-              Age and mileage explain most of it. Better accuracy has to come
-              from new information (model, chemistry, readings, usage), not a
-              more complex model on the same inputs.
+              Age and mileage explain most of it. Without a reading, more
+              complex models barely help. With one, LightGBM has lower error,
+              but in cross-validation its range holds slightly less often, so it
+              is not used. Make, model and chemistry are the next inputs to get.
             </li>
             <li>
               The ranges miss their target with a reading for cars under 4

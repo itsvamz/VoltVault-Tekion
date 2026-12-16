@@ -11,6 +11,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from apps.api.app.ml import metrics
 from scripts import train_health_model as T
 from scripts.ml import datasets, tracking
 from scripts.ml import evaluate as E
@@ -51,6 +52,7 @@ def run(name, write=True, **kw):
     USED.clear()
     report = E.evaluate(name, **kw)
     report["passes_rule_9"] = decide(report)
+    report["rule"] = metrics.RULE
     report["dataset"]["also_trained_on"] = dict(USED)
     report["status"] = "winner" if report["passes_rule_9"] else "challenger"
     if write:

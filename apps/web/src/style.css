@@ -4207,7 +4207,7 @@ main .card > .badge {
 }
 .forecast-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 12px;
 }
@@ -6053,6 +6053,10 @@ main .search input {
 .life-rows > div + div,
 .forecast-grid > div + div {
   border-left: 1px solid var(--line);
+}
+.forecast-grid > div:nth-child(3n + 1) {
+  border-left: 0;
+  padding-left: 0;
 }
 @media (max-width: 700px) {
   .life-rows > div + div,

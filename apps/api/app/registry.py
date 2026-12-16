@@ -19,8 +19,16 @@ def registry():
 
 
 def versions():
-    """Versions of the models in use, keyed by model id."""
-    return {m["id"]: m["version"] for m in registry()["models"] if m["status"] == "in_use"}
+    """Versions of the models in use, keyed by model id. A second version of a model ("L-v2")
+    takes over its key."""
+    return {m["id"].removesuffix("-v2"): m["version"] for m in registry()["models"] if m["status"] == "in_use"}
+
+
+def life_test():
+    """How the remaining-life method in use did on cars with repeat capacity tests."""
+    m = next((m for m in registry()["models"] if m["id"] in ("L", "L-v2") and m["status"] == "in_use"), None)
+    h = (m or {}).get("held_out") or {}
+    return {"cars": h["rows"], "inside": h["inside"], "label": h["label"]} if h else None
 
 
 def public():

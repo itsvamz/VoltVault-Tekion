@@ -1,5 +1,5 @@
 {
- "as_of": "2026-12-15",
+ "as_of": "2026-12-17",
  "models": [
   {
    "id": "H",
@@ -1119,6 +1119,265 @@
    "note": "Lost rule 9: Coverage is lower overall (0.802 vs 0.804); Coverage is lower in age 0+ (369 cars): 0.783 vs 0.799; Coverage is lower in age 3+ (615 cars): 0.795 vs 0.81; Coverage is lower in age 4+ (768 cars): 0.803 vs 0.806"
   },
   {
+   "id": "H-hybrid",
+   "name": "Battery health: LightGBM under 7 years, linear from 7, with reading",
+   "role": "Challenger to the reading correction",
+   "version": "h_hybrid_reading-v1",
+   "status": "challenger",
+   "method": "Quantile LightGBM with the BMS reading for cars under 7 years; the model in use from 7 years, where the data has only 111 cars; conformal margin per age group",
+   "training": {
+    "datasets": [
+     "zenodo-22643868"
+    ],
+    "cars": 2742,
+    "rows_used": "train split, seed 20261204"
+   },
+   "domain": {
+    "ages_years": [
+     0.0,
+     8.28
+    ],
+    "odometer_km": [
+     0,
+     163600
+    ],
+    "markets": [
+     "Czechia",
+     "Slovakia",
+     "Poland"
+    ],
+    "models": "Not recorded in the data (no make or model column)",
+    "powertrain": "Battery-electric only"
+   },
+   "report": "docs/ml/reports/h_hybrid_reading.json",
+   "held_out": {
+    "label": "549 held-out cars from Czechia, Slovakia and Poland",
+    "kind": "development test (already used to choose a model; not a locked test)",
+    "target_coverage": 0.8,
+    "mean_abs_error": 1.435,
+    "mean_abs_error_ci": [
+     1.301,
+     1.576
+    ],
+    "coverage": 0.809,
+    "coverage_ci": [
+     0.774,
+     0.842
+    ],
+    "mean_width": 4.558,
+    "mean_width_ci": [
+     4.343,
+     4.811
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 62,
+      "coverage": 0.726,
+      "coverage_ci": [
+       0.613,
+       0.839
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 133,
+      "coverage": 0.812,
+      "coverage_ci": [
+       0.744,
+       0.88
+      ]
+     },
+     {
+      "from_years": 4,
+      "cars": 148,
+      "coverage": 0.838,
+      "coverage_ci": [
+       0.777,
+       0.899
+      ]
+     },
+     {
+      "from_years": 5,
+      "cars": 182,
+      "coverage": 0.802,
+      "coverage_ci": [
+       0.747,
+       0.857
+      ]
+     },
+     {
+      "from_years": 7,
+      "cars": 24,
+      "coverage": 0.875,
+      "coverage_ci": [
+       0.708,
+       1.0
+      ]
+     }
+    ]
+   },
+   "cross_validation": {
+    "folds": 5,
+    "repeats": 3,
+    "mean_abs_error": 1.363,
+    "mean_abs_error_ci": [
+     1.308,
+     1.424
+    ],
+    "coverage": 0.8,
+    "coverage_ci": [
+     0.787,
+     0.812
+    ],
+    "mean_width": 4.287,
+    "mean_width_ci": [
+     4.189,
+     4.376
+    ]
+   },
+   "selection": {
+    "against": "linear_reading",
+    "on": "dev_test",
+    "improvement": {
+     "improvement": 0.25,
+     "ci": [
+      0.182,
+      0.321
+     ]
+    },
+    "passes": true,
+    "reasons": [
+     "Average error 1.435 is at least 5% below 1.685",
+     "The improvement's 95% interval [0.182, 0.321] excludes zero",
+     "The range is no wider",
+     "Coverage is no lower overall"
+    ]
+   },
+   "baselines": [
+    {
+     "model": "fleet_average",
+     "label": "Fleet-average curve",
+     "in_use": false,
+     "mean_abs_error": 3.751,
+     "mean_abs_error_ci": [
+      3.493,
+      4.026
+     ],
+     "coverage": 0.902,
+     "coverage_ci": [
+      0.876,
+      0.923
+     ],
+     "mean_width": 14.555,
+     "mean_width_ci": [
+      14.288,
+      14.851
+     ]
+    },
+    {
+     "model": "age_bins",
+     "label": "Age bins",
+     "in_use": false,
+     "mean_abs_error": 2.608,
+     "mean_abs_error_ci": [
+      2.402,
+      2.824
+     ],
+     "coverage": 0.812,
+     "coverage_ci": [
+      0.778,
+      0.842
+     ],
+     "mean_width": 7.908,
+     "mean_width_ci": [
+      7.699,
+      8.128
+     ]
+    },
+    {
+     "model": "linear",
+     "label": "Linear, no reading",
+     "in_use": true,
+     "mean_abs_error": 2.22,
+     "mean_abs_error_ci": [
+      2.039,
+      2.411
+     ],
+     "coverage": 0.809,
+     "coverage_ci": [
+      0.778,
+      0.838
+     ],
+     "mean_width": 7.071,
+     "mean_width_ci": [
+      6.842,
+      7.332
+     ]
+    },
+    {
+     "model": "linear_reading",
+     "label": "Linear + learned reading correction",
+     "in_use": true,
+     "mean_abs_error": 1.685,
+     "mean_abs_error_ci": [
+      1.545,
+      1.819
+     ],
+     "coverage": 0.77,
+     "coverage_ci": [
+      0.736,
+      0.807
+     ],
+     "mean_width": 4.786,
+     "mean_width_ci": [
+      4.576,
+      5.01
+     ]
+    },
+    {
+     "model": "h_hybrid_reading",
+     "label": "LightGBM with the BMS reading under 7 years, linear with the reading from 7",
+     "in_use": false,
+     "mean_abs_error": 1.435,
+     "mean_abs_error_ci": [
+      1.301,
+      1.576
+     ],
+     "coverage": 0.809,
+     "coverage_ci": [
+      0.774,
+      0.842
+     ],
+     "mean_width": 4.558,
+     "mean_width_ci": [
+      4.343,
+      4.811
+     ]
+    }
+   ],
+   "selection_cv": {
+    "against": "linear_reading",
+    "improvement": {
+     "improvement": 0.225,
+     "ci": [
+      0.193,
+      0.254
+     ]
+    },
+    "passes": false,
+    "reasons": [
+     "Average error 1.363 is at least 5% below 1.587",
+     "The improvement's 95% interval [0.193, 0.254] excludes zero",
+     "The range is no wider",
+     "Coverage is lower overall (0.8 vs 0.804)",
+     "Coverage is lower in age 3+ (615 cars): 0.8 vs 0.81",
+     "Coverage is lower in age 5+ (879 cars): 0.79 vs 0.801"
+    ]
+   },
+   "note": "Lost rule 9: Coverage is lower overall (0.8 vs 0.804); Coverage is lower in age 3+ (615 cars): 0.8 vs 0.81; Coverage is lower in age 5+ (879 cars): 0.79 vs 0.801"
+  },
+  {
    "id": "H-bayes",
    "name": "Battery health: hierarchical Bayesian",
    "role": "Challenger to Model H, no reading",
@@ -1130,7 +1389,7 @@
      "zenodo-22643868"
     ],
     "cars": 2742,
-    "rows_used": "train split, seed 20261204, plus the file's 429 PHEV cars for training only"
+    "rows_used": "train split, seed 20261204, plus the file's 428 usable PHEV cars for training only"
    },
    "domain": {
     "ages_years": [
@@ -2232,6 +2491,31 @@
    "selection": null,
    "baselines": [
     {
+     "model": "model_l2",
+     "label": "Model L version 2 (wear rate from used EVs)",
+     "in_use": false,
+     "mean_abs_error": 3.264,
+     "mean_abs_error_ci": [
+      1.62,
+      5.256
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 12.871,
+     "mean_width_ci": [
+      12.245,
+      13.393
+     ],
+     "inside": 7,
+     "coverage_wilson": [
+      0.453,
+      0.937
+     ]
+    },
+    {
      "model": "model_l",
      "label": "Model L (Kalman filter)",
      "in_use": false,
@@ -2333,7 +2617,248 @@
     }
    ],
    "note": "4 of 9 held-out tests fell inside its 80% range. Nine cars cannot support a model change",
-   "planned": "Model L (Kalman filter) was tested but did not pass rule 9 on the labelled fleet cars"
+   "planned": "Version 2 (below) takes over once it passes the selection rule"
+  },
+  {
+   "id": "L-v2",
+   "name": "Remaining life: wear rate from used EVs",
+   "role": "Challenger to the Bayesian line: the same line, with the spread of wear rates learned",
+   "version": "model-l-v2",
+   "status": "challenger",
+   "method": "Kalman filter on health and wear rate. The wear rate and how much it differs between cars come from a PyMC regression by pack band, so the range widens with time; test noise learned with OKF on repeat tests",
+   "training": {
+    "datasets": [
+     "bev-commercial-fleets",
+     "zenodo-22643868"
+    ],
+    "cars": 1645,
+    "note": "Wear rate learned from 1,645 used EVs measured once each; tested on 9 cars with repeat tests"
+   },
+   "domain": {
+    "ages_years": [
+     0.0,
+     8.28
+    ],
+    "odometer_km": [
+     0,
+     163600
+    ],
+    "markets": [
+     "Czechia",
+     "Slovakia",
+     "Poland"
+    ],
+    "models": "Not recorded in the data (no make or model column)",
+    "powertrain": "Battery-electric only"
+   },
+   "report": "docs/ml/reports/model_l.json",
+   "held_out": {
+    "label": "9 fleet vehicles in Germany with dynamometer capacity tests, 2014 to 2016",
+    "sample": "9 cars, 2014 to 2016 European fleet",
+    "rows": 9,
+    "kind": "leave one vehicle out, each car's last test hidden (not a locked test)",
+    "target_coverage": 0.8,
+    "mean_abs_error": 3.264,
+    "mean_abs_error_ci": [
+     1.62,
+     5.256
+    ],
+    "coverage": 0.778,
+    "coverage_ci": [
+     0.444,
+     1.0
+    ],
+    "mean_width": 12.871,
+    "mean_width_ci": [
+     12.245,
+     13.393
+    ],
+    "inside": 7,
+    "coverage_wilson": [
+     0.453,
+     0.937
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 9,
+      "coverage": 0.778,
+      "coverage_ci": [
+       0.444,
+       1.0
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 0,
+      "coverage": null,
+      "coverage_ci": null
+     },
+     {
+      "from_years": 4,
+      "cars": 0,
+      "coverage": null,
+      "coverage_ci": null
+     },
+     {
+      "from_years": 5,
+      "cars": 0,
+      "coverage": null,
+      "coverage_ci": null
+     },
+     {
+      "from_years": 7,
+      "cars": 0,
+      "coverage": null,
+      "coverage_ci": null
+     }
+    ]
+   },
+   "watch": "The forecast's ranges may be too narrow on real repeat tests. Re-check when the drift monitor has 200 real diagnostic tests; widening the ranges needs a plan change",
+   "cross_validation": null,
+   "selection": {
+    "incumbent": "bayes_line",
+    "passes": false,
+    "reasons": [
+     "Average error 3.264 is at least 5% below 4.375",
+     "The improvement's 95% interval [-0.15, 2.456] does not exclude zero",
+     "The range is wider (12.871 vs 5.855)",
+     "Coverage is no lower overall"
+    ],
+    "beats_baselines": {
+     "bayes_line": true,
+     "fleet_slope": true,
+     "car_line": true
+    }
+   },
+   "baselines": [
+    {
+     "model": "model_l",
+     "label": "Model L (Kalman filter)",
+     "in_use": false,
+     "mean_abs_error": 5.428,
+     "mean_abs_error_ci": [
+      2.427,
+      8.996
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 17.285,
+     "mean_width_ci": [
+      16.101,
+      18.436
+     ],
+     "inside": 7,
+     "coverage_wilson": [
+      0.453,
+      0.937
+     ]
+    },
+    {
+     "model": "model_l_usage",
+     "label": "Model L with the usage adjuster",
+     "in_use": false,
+     "mean_abs_error": 5.86,
+     "mean_abs_error_ci": [
+      3.345,
+      9.024
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 17.285,
+     "mean_width_ci": [
+      16.101,
+      18.436
+     ],
+     "inside": 7,
+     "coverage_wilson": [
+      0.453,
+      0.937
+     ]
+    },
+    {
+     "model": "bayes_line",
+     "label": "Today's Bayesian line (in use)",
+     "in_use": true,
+     "mean_abs_error": 4.375,
+     "mean_abs_error_ci": [
+      2.231,
+      7.142
+     ],
+     "coverage": 0.444,
+     "coverage_ci": [
+      0.111,
+      0.778
+     ],
+     "mean_width": 5.855,
+     "mean_width_ci": [
+      5.667,
+      6.042
+     ],
+     "inside": 4,
+     "coverage_wilson": [
+      0.189,
+      0.733
+     ]
+    },
+    {
+     "model": "fleet_slope",
+     "label": "Fleet-average slope",
+     "in_use": false,
+     "mean_abs_error": 4.964,
+     "mean_abs_error_ci": [
+      2.367,
+      7.963
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 14.189,
+     "mean_width_ci": [
+      13.405,
+      14.925
+     ],
+     "inside": 7,
+     "coverage_wilson": [
+      0.453,
+      0.937
+     ]
+    },
+    {
+     "model": "car_line",
+     "label": "Per-car straight line",
+     "in_use": false,
+     "mean_abs_error": 7.325,
+     "mean_abs_error_ci": [
+      3.049,
+      12.449
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 23.052,
+     "mean_width_ci": [
+      19.138,
+      25.674
+     ],
+     "inside": 7,
+     "coverage_wilson": [
+      0.453,
+      0.937
+     ]
+    }
+   ],
+   "note": "Lost rule 9: The improvement's 95% interval [-0.15, 2.456] does not exclude zero; The range is wider (12.871 vs 5.855). Interval score (lower is better) 17.318 against 27.057"
   },
   {
    "id": "L-kalman",
@@ -2443,6 +2968,31 @@
     ]
    },
    "baselines": [
+    {
+     "model": "model_l2",
+     "label": "Model L version 2 (wear rate from used EVs)",
+     "in_use": false,
+     "mean_abs_error": 3.264,
+     "mean_abs_error_ci": [
+      1.62,
+      5.256
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 12.871,
+     "mean_width_ci": [
+      12.245,
+      13.393
+     ],
+     "inside": 7,
+     "coverage_wilson": [
+      0.453,
+      0.937
+     ]
+    },
     {
      "model": "model_l_usage",
      "label": "Model L with the usage adjuster",
@@ -2571,9 +3121,9 @@
    "id": "P",
    "name": "Fair trade-in price",
    "role": "Battery adjustment to trade-in value; 90% offer range",
-   "version": "forecast-pricing-v2",
+   "version": "forecast-pricing-v3",
    "status": "in_use",
-   "method": "Rule: (forecast health in 3 years - typical car of the same age and mileage) x pack kWh x replacement cost per kWh / 100. Dealer sales calibration after 300 measured sales",
+   "method": "Rule: capacity lost in 3 years, down to 70%, x pack kWh x replacement cost per kWh / 100, plus the chance of falling below 70% without warranty cover x the cost of a new pack, minus the same for a typical car. Dealer sales calibration after 300 measured sales",
    "training": {
     "datasets": [],
     "note": "No training data: a dealer policy rule. BNEF pack price as the default cost per kWh (a lower bound)."
@@ -2615,7 +3165,7 @@
    "id": "agent",
    "name": "Appraisal agent",
    "role": "Runs H, L and P, drafts the explanation and waits for a manager's approval before anything goes to Tekion",
-   "version": "appraisal-agent-v1",
+   "version": "appraisal-agent-v2",
    "status": "in_use",
    "method": "LangGraph state graph with a checkpoint in the app database and a human approval step; LangChain tools wrap the model functions; an LLM, when configured, drafts text only and every number must match a tool output",
    "training": {

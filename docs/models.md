@@ -36,6 +36,21 @@ Data: Zuvala, Bucsuhazy, Kadula & Dedek (2026), *State of Health of used EVs in 
 
 **On the demo fleet.** `GET /api/forecast/backtest` (shown on the Sources page) hides each pack's latest reading, refits on earlier readings only, and checks whether the hidden reading falls inside the 80% range. On the synthetic demo fleet (27 packs with three or more reading dates, run on 14 Dec 2026 with the demo clock at both 16 Nov and 17 Dec 2026): 85% coverage (target 80%) and a 1.9-point average error. The four misses are the three seeded "conflicting reading" cases the evidence engine flags and the heavy DC fast-charging Kia EV6, whose latest reading fell faster than its history predicted. This is a method check, not field validation.
 
+## The price rule
+
+The battery adjustment compares this pack with a typical car of the same age and mileage over the next 3 years:
+
+- **Capacity lost, down to 70%,** × the value of one health point (pack kWh × replacement cost per kWh ÷ 100).
+- **The chance of falling below 70% without warranty cover** × what a new pack costs beyond that lost capacity. So the two parts together never exceed the price of one pack. Only a warranty verified for this car counts as cover.
+
+A rate learned from real sales (below) already contains the replacement risk, so nothing is added to it. The dealer's cap still applies, and the appraisal also shows the figure without the cap.
+
+**Replacement cost.** We found no manufacturer price for these packs, and published estimates for one model differ by two to three times. So the default stays BNEF's $108 per kWh, labelled as a lower bound, until the dealer enters a quote with its source.
+
+## Prediction API
+
+`POST /api/predict` with `{"vehicle_id": "..."}` returns health, remaining life and price for one car, each with its range, model version and inputs. The numbers are the ones on the car's page. Only managers get the price.
+
 ## Market-calibrated pricing
 
 The default value of a health point is a policy (pack kWh × $/kWh). Once a dealer imports at least 300 closed EV deals with a recorded battery health (50 per model for a model's own offset), `calibration.py` fits sale price on age, mileage, model and battery health by least squares and reads off the value of one health point with an 80% range. Appraisals switch to that market rate only when the range excludes zero; otherwise the policy rate stays and the Sources page says why. A manager can return to the policy rate at any time. Endpoints: `GET /api/pricing/calibration`, `POST /api/integrations/tekion/deals`, `POST /api/pricing/calibration/clear`.
@@ -60,10 +75,11 @@ The appraisal and buyer report also project how long the pack is expected to sta
 |---|---|---|---|
 | Bayesian line (in use) | 4.38 pts | 4 of 9 (18.9–73.3%) | 5.9 pts |
 | Kalman filter, noise learned with OKF (challenger) | 5.43 pts | 7 of 9 (45.3–93.7%) | 17.3 pts |
+| Version 2: wear rate learned from 1,645 used EVs (challenger) | 3.26 pts | 7 of 9 (45.3–93.7%) | 12.9 pts |
 | Fleet-average slope | 4.96 pts | 7 of 9 (45.3–93.7%) | 14.2 pts |
 | Per-car straight line | 7.33 pts | 7 of 9 (45.3–93.7%) | 23.1 pts |
 
-The Kalman filter did not pass the selection rule, so the Bayesian line stays in use. Nine cars cannot support a model change (rule 9 and the small-group rule), so the forecast is unchanged. **Watch item:** its ranges may be too narrow on real repeat tests; this is re-checked when the drift monitor has 200 real diagnostic tests, and widening them needs a plan change. No car fell below 80%, so years-to-80% could not be checked. Details: `docs/ml/reports/model_l.json`; trajectories and the label rule: `docs/ml/trajectories.md`.
+Neither version passed the selection rule, so the Bayesian line stays in use. Version 2 has the lowest error and the best interval score (17.3 against 27.1 for the line; lower is better), but its range is wider and the improvement's 95% interval (−0.15 to 2.46 points) includes zero. Nine cars cannot support a model change (rule 9 and the small-group rule), so the forecast is unchanged. **Watch item:** its ranges may be too narrow on real repeat tests; this is re-checked when the drift monitor has 200 real diagnostic tests, and widening them needs a plan change. No car fell below 80%, so years-to-80% could not be checked. Details: `docs/ml/reports/model_l.json`; trajectories and the label rule: `docs/ml/trajectories.md`.
 
 ## Models used (all optional; numbers never come from an LLM)
 

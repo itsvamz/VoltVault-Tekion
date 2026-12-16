@@ -165,6 +165,12 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
 - the 0–4 year with-reading coverage gap is closed or explained;
 - US validation (rule 7) is done before accuracy is quoted to dealers.
 
+**Next version (approved plan, step 3).** One model reads age, mileage, pack band and the BMS reading together, instead of a correction added afterwards: quantile LightGBM under 7 years, the model in use from 7 years (`scripts/ml/train_h_hybrid.py`).
+- **No registration year.** With the age, it gives away the test date, and all the tests were done in about two years. Moving it on by one year cut the coverage of a model that uses it from 81.7% to 73.3% (`docs/ml/reports/h_app_path.json`).
+- **In the app,** the forecast takes over the model's range as one observation that moves the prior exactly that far, so age, mileage and the reading are never counted twice.
+- **Judged by rule 9, it stays a challenger.** In cross-validation its error is 14% lower (1.363 against 1.587) and its range narrower, but its coverage is 80.0% against 80.4%. The app switches to it only when a training run passes the rule in force.
+- **From 7 years** the forecast asks for a measured capacity test when the car has none, because only 111 of the 2,742 cars are that old.
+
 ## Model L: remaining life
 
 **Output:** years and miles until health reaches 80% and 70%, each with a range; also the route (retail, second life or recycle).
@@ -220,7 +226,12 @@ Only 9 vehicles have real capacity tests today, so Model L's noise settings rest
 
 **Watch item (decided 15 Dec 2026):** the forecast's ranges may be too narrow on real repeat tests. On the RWTH held-out test (9 cars, 2014 to 2016 European fleet; `docs/ml/reports/model_l.json`), the forecast in use put 4 of 9 hidden tests inside its 80% range (95% Wilson interval 18.9% to 73.3%); Model L put 7 of 9 (45.3% to 93.7%). Nine cars cannot support a model change (rule 9 and the small-group rule), so nothing changes now. Re-check when the drift monitor has 200 real diagnostic tests. Widening the ranges needs a plan change recorded here.
 
-**Next version (approved plan, step 4).** Same two-state filter, with three changes: it starts from Model H's estimate and range; the spread of wear rates comes from a PyMC regression on the 2,742 cars instead of 9; and it reports the chance of staying above 80% and 70% by month. Today's line stays unless the new version passes rule 9 on the 9 repeat-test cars.
+**Version 2 (approved plan, step 4, 17 Dec 2026).** Same two-state filter, with these changes:
+- It starts from Model H's estimate and range. Health today and wear rate are correlated: a car below average today has probably worn faster.
+- The wear rate and how much it differs between cars come from a PyMC regression on the 1,645 training cars by pack band (`scripts/ml/train_wear_rate.py`): 0.4 to 0.7 points a year, against 5.34 from 9 cars in version 1.
+- Only the test noise is learned from the 9 repeat-test cars. Each car's wear rate is held constant, because in version 1 leaving one car out moved the learned wander from 0.002 to 57.
+- Result on the 9 cars: error 3.26 against 4.38 for the line, 7 of 9 hidden tests inside the range against 4, interval score 17.3 against 27.1. It fails rule 9: the range is wider (12.9 against 5.9) and the improvement's interval includes zero. So the line stays in use.
+- The chance of staying above 80% and 70% by month is in the app now, from the method in use, with its 4 of 9 result beside it.
 
 ## Model P: fair trade-in price
 
@@ -263,7 +274,11 @@ Only 9 vehicles have real capacity tests today, so Model L's noise settings rest
 - Value of one point = pack kWh × replacement cost per kWh ÷ 100.
 - Use the **retail replacement cost** per kWh, not BNEF's $108/kWh pack price, which understates what a buyer would pay. Source replacement cost per model from dealer service quotes.
 
-**Next rule (approved plan, step 5).** Battery adjustment = value of lost capacity + (chance of falling below 70% within 3 years and outside warranty × pack replacement cost), minus the same for a typical car. The chance comes from Model L. Each replacement cost needs a source. The same loss is never priced twice.
+**The rule in use since step 5 (17 Dec 2026, `forecast-pricing-v3`).** Battery adjustment = value of lost capacity + (chance of falling below 70% within 3 years and outside warranty × pack replacement cost), minus the same for a typical car.
+- The same loss is never priced twice: capacity counts only down to 70%, and the risk term is the pack cost beyond that. A rate learned from real sales gets no risk term.
+- The chance comes from the life method in use. Only a warranty verified for the car counts, up to its time, mileage and capacity floor.
+- Replacement cost: no manufacturer price was found for the packs in the app, and published estimates for one model differ by two to three times. The $108 per kWh default stays, labelled a lower bound, until a dealer enters a quote with its source.
+- Decisions saved under the earlier rule still recompute with that rule.
 
 **How it's tested:**
 - Hold out the latest 3 months of trade-ins (a time split).

@@ -113,9 +113,13 @@ function stepSummary(node: string, o: Record<string, any> | null | undefined) {
     const t = o.life.thresholds.find(
       (x: any) => x.state === "projected" && x.years_range,
     );
+    const method =
+      o.life.applied === "model_l"
+        ? "Model L"
+        : "forecast; Model L not shipped yet";
     return t
-      ? `${t.percent}% health in ${t.years_range.join("–")} yrs${t.open_ended ? " or more" : ""} (forecast; Model L not shipped yet)`
-      : "No crossing projected (forecast; Model L not shipped yet)";
+      ? `${t.percent}% health in ${t.years_range.join("–")} yrs${t.open_ended ? " or more" : ""} (${method})`
+      : `No crossing projected (${method})`;
   }
   if (node === "price")
     return o.price.interval

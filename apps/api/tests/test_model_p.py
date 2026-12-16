@@ -202,7 +202,7 @@ def test_csv_deal_import_keeps_the_trade_in_columns():
 
 
 def _fit_for_pricing():
-    return {"mean": (95.0, -2.0), "cov": [[1.0, 0.0], [0.0, 0.25]], "now": 3.0, "prior": None}
+    return {"mean": (95.0, -2.0), "cov": [[1.0, 0.0], [0.0, 0.25]], "now": 3.0, "noise": 1.5, "prior": None}
 
 
 def test_pricing_uses_model_p_only_when_in_use_and_says_why():

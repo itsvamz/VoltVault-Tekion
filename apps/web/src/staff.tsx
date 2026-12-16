@@ -68,6 +68,8 @@ import {
   qc,
   api,
   money,
+  moneyRange,
+  percent,
   date,
   interval,
   monthsLabel,
@@ -1793,7 +1795,7 @@ export function Detail() {
                 </span>
                 <strong>
                   {v.recommendation.adjustment
-                    ? v.recommendation.adjustment.map(money).join(" to ")
+                    ? moneyRange(v.recommendation.adjustment)
                     : "Pending"}
                 </strong>
               </div>
@@ -1808,7 +1810,7 @@ export function Detail() {
                 </small>
                 <strong>
                   {v.recommendation.interval
-                    ? v.recommendation.interval.map(money).join(" – ")
+                    ? moneyRange(v.recommendation.interval, " – ")
                     : "Obtain more evidence"}
                 </strong>
               </div>
@@ -1840,8 +1842,7 @@ export function Detail() {
                         </a>
                       </>
                     )}
-                    ), capped at ±{money(v.policy.cap)}. Warranty does not add a
-                    premium.
+                    ), capped at ±{money(v.policy.cap)}.
                   </p>
                 ) : (
                   <p>
@@ -1849,6 +1850,31 @@ export function Detail() {
                     {money(v.policy.dollars_per_point)} per percentage point,
                     capped at ±{money(v.policy.cap)}. Unvalidated dealer demo
                     assumptions. Warranty does not add a premium.
+                  </p>
+                )}
+                {v.recommendation.uncapped && (
+                  <p data-testid="uncapped">
+                    The dealer cap limits this. Without it the battery would
+                    move the offer by {moneyRange(v.recommendation.uncapped)}.
+                  </p>
+                )}
+                {v.recommendation.pricing?.replacement && (
+                  <p data-testid="replacement-risk">
+                    Chance of falling below{" "}
+                    {v.recommendation.pricing.replacement.below}% in that time
+                    without warranty cover:{" "}
+                    {percent(v.recommendation.pricing.replacement.chance)} for
+                    this pack,{" "}
+                    {percent(
+                      v.recommendation.pricing.replacement.typical_chance,
+                    )}{" "}
+                    for a typical car. With a{" "}
+                    {money(v.recommendation.pricing.replacement.pack_cost)}{" "}
+                    pack, that difference moves the offer by{" "}
+                    {money(v.recommendation.pricing.replacement.amount)}.{" "}
+                    {v.recommendation.pricing.replacement.warranty_months
+                      ? `Verified battery warranty covers the next ${v.recommendation.pricing.replacement.warranty_months} months.`
+                      : "No verified battery warranty, so none is counted."}
                   </p>
                 )}
                 {v.recommendation.pricing?.price_model && (
