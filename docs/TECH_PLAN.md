@@ -97,7 +97,7 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
 
 11. **Held-out numbers only.** The UI's "How?" panels and the Sources page quote held-out results, never training accuracy. Until the US locked test exists, they quote the European development test and label it as such ("549 held-out cars from Czechia, Slovakia and Poland").
 12. **Failures are reported.** A model that loses the selection rule is still listed in the results, as gradient boosting is today.
-13. **Tests stay green.** All 316 backend tests and 18 browser tests pass (after Turn 10, 15 Dec 2026, SQLite; skipped there: the PostgreSQL-only row-level security test, the ONNX parity test and the Redpanda round trip, which need the scale environment, and the OCR journey). On PostgreSQL 16: 317 passed, 2 skipped (ONNX, Redpanda), and both of those passed in the scale environment:
+13. **Tests stay green.** All 316 backend tests and 19 browser tests pass (after Turn 10, 15 Dec 2026, SQLite; skipped there: the PostgreSQL-only row-level security test, the ONNX parity test and the Redpanda round trip, which need the scale environment, and the OCR journey). On PostgreSQL 16: 317 passed, 2 skipped (ONNX, Redpanda), and both of those passed in the scale environment:
 
     ```
     .venv/bin/python -m pytest -q apps/api/tests

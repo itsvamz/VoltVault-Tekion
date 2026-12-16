@@ -25,11 +25,11 @@ export const ERROR_WITH_READING_CI = [1.54, 1.82] as const;
 export const RANGE_TARGET_PCT = 80;
 // After Turn 10, 15 Dec 2026: 316 passed in `.venv/bin/python -m pytest apps/api/tests -q`
 // on SQLite (3 skipped: the row-level security test needs PostgreSQL; the ONNX parity and
-// Redpanda tests need the scale environment) plus 18 passed in `npm run test:e2e`
+// Redpanda tests need the scale environment) plus 19 passed in `npm run test:e2e`
 // (Chromium; 1 skipped needs a local OCR provider). Skipped tests are not counted.
 export const BACKEND_TESTS = 316;
-export const BROWSER_TESTS = 18;
-export const TESTS_PASSING = 334;
+export const BROWSER_TESTS = 19;
+export const TESTS_PASSING = 335;
 
 // apps/api/app/forecast.py PRIOR (Geotab study): 22,700+ EVs, 2.3%/yr average,
 // about 1.5%/yr mostly AC and 3.0%/yr heavy DC fast charging.

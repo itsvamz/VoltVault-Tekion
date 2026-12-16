@@ -11,15 +11,24 @@ test("technology page shows the plan with live registry status", async ({
   ).toBeVisible();
   const tabs = page.getByRole("tab");
   await expect(tabs).toHaveCount(4);
+  // Each tab opens with a picture, using the registry's own figures.
+  await expect(page.getByTestId("visual-H")).toContainText("81 in 100");
+  await page.getByRole("tab", { name: /trade-in/ }).click();
+  await expect(page.getByTestId("visual-P")).toContainText("$70");
+  await page.getByRole("tab", { name: /agent/ }).click();
+  await expect(page.getByTestId("visual-agent").locator("li")).toHaveCount(8);
+  await page.getByRole("tab", { name: /Remaining life/ }).click();
+  await expect(page.getByTestId("visual-L")).toContainText("4 of 9 cars");
+  await page.getByRole("tab", { name: /Battery health/ }).click();
   // Model H: held-out numbers with the rule 11 label and an interval.
   const h = page.getByTestId("held-out-H");
   await expect(h).toContainText(
     "549 held-out cars from Czechia, Slovakia and Poland",
   );
   await expect(h).toContainText("95% CI");
-  await expect(
-    page.getByText("Lost the selection rule", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Tested, not used", { exact: true })).toHaveCount(
+    7,
+  );
   // Turn 7: Model L is tested on labelled fleet cars; the in-use line and the Kalman
   // challenger both show those held-out numbers, and the knee track says why it did not run.
   await page.getByRole("tab", { name: /Remaining life/ }).click();
@@ -61,7 +70,7 @@ test("technology page shows the plan with live registry status", async ({
   await expect(
     page.getByRole("heading", { name: "Tekion data platform" }),
   ).toBeVisible();
-  await expect(page.locator(".tp-build tbody tr")).toHaveCount(14);
+  await expect(page.locator(".tp-build li")).toHaveCount(14);
   await expect(
     page.getByRole("heading", { name: "Not in the plan" }),
   ).toBeVisible();
@@ -132,7 +141,9 @@ test("the appraisal desk says which pricing applied and why", async ({
   await expect(page.getByTestId("tp-us-validation")).toContainText(
     /US validation: \d+ of 200 tests\./,
   );
-  await expect(page.getByText(/lost rule 9/).first()).toBeVisible();
+  await expect(
+    page.getByText(/LightGBM \(tested, not used\)/).first(),
+  ).toBeVisible();
   // Turn 10: the scale profile and production checks, with the pen test still open.
   const scale = page.getByTestId("tp-scale");
   await expect(scale).toContainText(
@@ -140,4 +151,29 @@ test("the appraisal desk says which pricing applied and why", async ({
   );
   await expect(scale).toContainText("p95 88 ms");
   await expect(scale).toContainText("The external pen test is not done yet.");
+});
+
+test("technology page keeps the site bar for visitors and the sidebar for staff", async ({
+  page,
+}) => {
+  await page.goto("/technology");
+  const bar = page.getByRole("navigation", { name: "Site" });
+  await expect(bar.getByRole("link", { name: "Technology" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("contentinfo")).toContainText(
+    "not affiliated with or endorsed by Tekion",
+  );
+  await bar.getByRole("link", { name: "Roles" }).click();
+  await expect(page.locator("#roles")).toBeInViewport();
+  await signIn(page, "manager");
+  const side = page
+    .getByRole("navigation", { name: "Main navigation" })
+    .first();
+  await side.getByRole("link", { name: "Technology" }).click();
+  await expect(
+    page.getByRole("heading", { name: "The technology behind VoltVault" }),
+  ).toBeVisible();
+  await expect(side.getByRole("link", { name: "Dashboard" })).toBeVisible();
 });

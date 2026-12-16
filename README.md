@@ -144,7 +144,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Last full run (15 Dec 2026, after Turn 10): 316 backend tests passed on SQLite, with 3 skipped: the row-level security test (PostgreSQL only) and the ONNX parity and Redpanda tests (scale environment only). On PostgreSQL 16, 317 passed and 2 skipped (ONNX, Redpanda); both passed in the scale environment. 18 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider); the WebKit mobile journey passed. The landing page counts 334 (316 + 18).
+Last full run (15 Dec 2026, after Turn 10): 316 backend tests passed on SQLite, with 3 skipped: the row-level security test (PostgreSQL only) and the ONNX parity and Redpanda tests (scale environment only). On PostgreSQL 16, 317 passed and 2 skipped (ONNX, Redpanda); both passed in the scale environment. 18 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider); the WebKit mobile journey passed. On 16 Dec 2026, after the Technology page rework: 315 backend tests passed on SQLite with 4 skipped (the same three, plus the Zenodo check, whose raw file was not on that machine), and 20 browser tests passed, including photo OCR. The landing page counts 335: 316 backend and the 19 browser tests that run without a local OCR provider.
 
 Landing-page product screenshots come from the real app: `node --experimental-strip-types scripts/capture_screenshots.ts [vehicle-id]` starts the e2e server, captures the dashboard and a vehicle appraisal at 1440 px, and prints the pin positions for `PREVIEWS` in `main.tsx`.
 

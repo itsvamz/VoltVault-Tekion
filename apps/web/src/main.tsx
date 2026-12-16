@@ -138,21 +138,6 @@ function App() {
     window.addEventListener("battery-session-expired", expire);
     return () => window.removeEventListener("battery-session-expired", expire);
   }, []);
-  if (loc.pathname === "/technology")
-    return (
-      <React.Suspense fallback={<Loading />}>
-        <TechPlan
-          brand={
-            <Link className="lp-brand" to="/">
-              <VoltVaultLogo size={30} />{" "}
-              <span className="vv-word">
-                <b>Volt</b>Vault
-              </span>
-            </Link>
-          }
-        />
-      </React.Suspense>
-    );
   if (loc.pathname.startsWith("/r/"))
     return (
       <React.Suspense fallback={<Loading />}>
@@ -163,6 +148,12 @@ function App() {
     );
   if (session.isPending) return <Loading />;
   if (!session.data || sessionExpired) {
+    if (loc.pathname === "/technology")
+      return (
+        <React.Suspense fallback={<Loading />}>
+          <TechPlan nav={<SiteNav />} footer={<SiteFooter />} />
+        </React.Suspense>
+      );
     // An expired staff session returns to sign-in with the unfinished capture preserved.
     if (sessionExpired && loc.pathname !== "/login")
       return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
@@ -253,6 +244,7 @@ function App() {
               />
               <Route path="/reports/:id/preview" element={<Preview />} />
               <Route path="/settings/sources" element={<Sources />} />
+              <Route path="/technology" element={<TechPlan />} />
               <Route path="/tekion-sync" element={<TekionSync api={api} />} />
               <Route path="*" element={<Navigate to="/work-queue" replace />} />
             </Routes>
@@ -614,10 +606,87 @@ const ACDC = [
   },
 ];
 
+const SITE_LINKS = [
+  ["problem", "Problem"],
+  ["ai", "AI"],
+  ["how", "How it works"],
+  ["theme", "Theme"],
+  ["sdgs", "SDGs"],
+  ["roles", "Roles"],
+  ["insights", "Insights"],
+];
+
+/** The public site's top bar, shared by the landing and Technology pages. */
+function SiteNav() {
+  const nav = useNavigate();
+  const onTechnology = useLocation().pathname === "/technology";
+  return (
+    <header className="lp-nav">
+      <div className="lp-nav-inner">
+        <Link className="lp-brand" to="/">
+          <VoltVaultLogo size={34} animated />{" "}
+          <span className="vv-word">
+            <b>Volt</b>Vault
+          </span>
+        </Link>
+        <nav className="lp-nav-links" aria-label="Site">
+          {SITE_LINKS.map(([id, label]) =>
+            onTechnology ? (
+              <Link key={id} to={`/#${id}`}>
+                {label}
+              </Link>
+            ) : (
+              <a key={id} href={`#${id}`}>
+                {label}
+              </a>
+            ),
+          )}
+          <Link
+            to="/technology"
+            aria-current={onTechnology ? "page" : undefined}
+          >
+            Technology
+          </Link>
+        </nav>
+        <button className="btn primary" onClick={() => nav("/login")}>
+          Launch demo <ArrowRight size={15} />
+        </button>
+      </div>
+    </header>
+  );
+}
+
+/** The public site's footer, shared by the landing and Technology pages. */
+function SiteFooter() {
+  return (
+    <footer className="lp-footer">
+      <div className="lp-footer-inner">
+        <div className="lp-footer-brand">
+          <VoltVaultLogo size={24} />{" "}
+          <span className="vv-word">
+            <b>Volt</b>Vault
+          </span>
+        </div>
+        <p>
+          Independent Tek-Qubit hackathon concept, not affiliated with or
+          endorsed by Tekion. The health model is trained on{" "}
+          {F.MODEL_CARS.toLocaleString("en-US")} real used-EV battery tests
+          (Zenodo, CC BY 4.0) and scored on cars it never saw; the Geotab fleet
+          study is the fallback. The Northline Motors demo inventory is
+          synthetic.
+        </p>
+      </div>
+    </footer>
+  );
+}
+
 function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
   // Wake the serverless API while the visitor reads, so "Launch demo" is quick.
   useEffect(() => {
     fetch("/api/health").catch(() => undefined);
+    // Arriving from another page's top bar, for example /#roles.
+    const id = location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
   }, []);
   const nav = useNavigate();
   const go = () => nav("/login");
@@ -687,29 +756,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
   ];
   return (
     <div className="lp">
-      <header className="lp-nav">
-        <div className="lp-nav-inner">
-          <Link className="lp-brand" to="/">
-            <VoltVaultLogo size={34} animated />{" "}
-            <span className="vv-word">
-              <b>Volt</b>Vault
-            </span>
-          </Link>
-          <nav className="lp-nav-links">
-            <a href="#problem">Problem</a>
-            <a href="#ai">AI</a>
-            <a href="#how">How it works</a>
-            <a href="#theme">Theme</a>
-            <a href="#sdgs">SDGs</a>
-            <a href="#roles">Roles</a>
-            <a href="#insights">Insights</a>
-            <Link to="/technology">Technology</Link>
-          </nav>
-          <button className="btn primary" onClick={go}>
-            Launch demo <ArrowRight size={15} />
-          </button>
-        </div>
-      </header>
+      <SiteNav />
 
       {sessionExpired && (
         <div className="lp-alert" role="status">
@@ -1155,24 +1202,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
         </button>
       </section>
 
-      <footer className="lp-footer">
-        <div className="lp-footer-inner">
-          <div className="lp-footer-brand">
-            <VoltVaultLogo size={24} />{" "}
-            <span className="vv-word">
-              <b>Volt</b>Vault
-            </span>
-          </div>
-          <p>
-            Independent Tek-Qubit hackathon concept, not affiliated with or
-            endorsed by Tekion. The health model is trained on{" "}
-            {F.MODEL_CARS.toLocaleString("en-US")} real used-EV battery tests
-            (Zenodo, CC BY 4.0) and scored on cars it never saw; the Geotab
-            fleet study is the fallback. The Northline Motors demo inventory is
-            synthetic.
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

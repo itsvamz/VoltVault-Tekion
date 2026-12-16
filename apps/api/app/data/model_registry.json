@@ -2333,7 +2333,7 @@
     }
    ],
    "note": "4 of 9 held-out tests fell inside its 80% range. Nine cars cannot support a model change",
-   "planned": "Model L (Kalman filter) is a challenger; it did not pass rule 9 on the labelled fleet cars"
+   "planned": "Model L (Kalman filter) was tested but did not pass rule 9 on the labelled fleet cars"
   },
   {
    "id": "L-kalman",
@@ -2595,7 +2595,7 @@
    "role": "Value of one health point for this car and a 90% offer range, from measured trade-ins",
    "version": "model-p-v1",
    "status": "challenger",
-   "method": "Log trade-in value (ACV) on age, mileage, model, region, month and health; statsmodels; propensity weighting for which cars get measured; errors-in-variables correction for estimated health; LightGBM challenger",
+   "method": "Log trade-in value (ACV) on age, mileage, model, region, month and health; statsmodels; propensity weighting for which cars get measured; errors-in-variables correction for estimated health; LightGBM as the alternative",
    "training": {
     "datasets": [],
     "note": "Model P: 0 of 300 measured trade-ins (consented Tekion trade-ins joined to readings; synthetic sandbox deals never count)"

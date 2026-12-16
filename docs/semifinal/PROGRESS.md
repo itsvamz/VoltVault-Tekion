@@ -1171,3 +1171,16 @@ The current-code PostgreSQL run is the figure the app and README quote.
 - **Metrics:** optional `METRICS_TOKEN` in Vercel, plus a Prometheus scraper or Grafana
   Cloud to load `deploy/monitoring/alerts.yml`.
 - **Scale profile hosting:** only when a trigger in `docs/scale.md` is hit.
+
+## 16 Dec 2026: Technology page rework
+
+- **Layout:** each tab now holds everything about its model: the question it answers,
+  a visual, what goes in, test results and the plan. No model or figure changed.
+- **Visuals:** `apps/web/src/TechVisual.tsx`, one per tab. The example life curve is
+  labelled as an example, not a real car.
+- **Public page:** shares the landing page's bar, hero style and footer. Signed-in staff
+  see it inside the dashboard with the sidebar.
+- **Wording:** two model registry notes are in plainer English; no numbers changed.
+- **Tests:** 315 backend tests passed, 4 skipped (ONNX, PostgreSQL row-level security,
+  Redpanda, and the Zenodo check because its raw file was not downloaded). 20 browser
+  tests passed, including OCR. ruff, typecheck, build and format check passed.

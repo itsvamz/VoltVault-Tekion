@@ -1,16 +1,27 @@
-import { useRef, useState, type ReactNode, type KeyboardEvent } from "react";
-import { Link } from "react-router-dom";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type KeyboardEvent,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   ArrowRight,
   BadgeDollarSign,
   BatteryCharging,
   Bot,
+  Car,
+  ChevronRight,
   ExternalLink,
   Hourglass,
+  ShieldCheck,
+  UserCheck,
 } from "lucide-react";
 import * as F from "./facts";
+import { HeroPack } from "./HeroBattery";
+import { PageBanner } from "./PageBanner";
+import { TechVisual } from "./TechVisual";
 
 /** docs/TECH_PLAN.md as a page. Model status, training data, domain and held-out
  * numbers come from GET /api/public/model-registry; the rest mirrors the plan's text. */
@@ -53,7 +64,7 @@ type RegistryModel = {
   watch?: string;
   note?: string;
 };
-type Registry = {
+export type Registry = {
   as_of: string;
   models: RegistryModel[];
   us_validation?: { label: string; locked: boolean; note: string };
@@ -106,6 +117,7 @@ type Pillar = {
   id: "H" | "L" | "P" | "agent";
   icon: typeof BatteryCharging;
   name: string;
+  ask: string;
   model: string;
   output: string;
   inputs: [string, string, string][];
@@ -119,8 +131,9 @@ const PILLARS: Pillar[] = [
     id: "H",
     icon: BatteryCharging,
     name: "Battery health",
+    ask: "How healthy is the battery today?",
     model:
-      "H: linear health model; quantile LightGBM and hierarchical Bayesian challengers",
+      "H: linear health model; quantile LightGBM and hierarchical Bayesian tested against it",
     output: "Health % with an 80% range (90% for pricing)",
     inputs: [
       ["Age, odometer", "VIN decode, dealer record", "Yes"],
@@ -139,7 +152,7 @@ const PILLARS: Pillar[] = [
     ],
     stack: [LINKS.lightgbm, LINKS.mapie, LINKS.pymc, LINKS.okf],
     ship: [
-      "A challenger passes the selection rule against the linear baseline.",
+      "A new model passes the selection rule against the linear baseline.",
       "The 0–4 year with-reading coverage gap is closed or explained.",
       "US validation (rule 7) is done before accuracy is quoted to dealers.",
     ],
@@ -148,6 +161,7 @@ const PILLARS: Pillar[] = [
     id: "L",
     icon: Hourglass,
     name: "Remaining life",
+    ask: "How long will the battery last?",
     model:
       "L: state-space degradation model (Kalman filter with learned noise)",
     output:
@@ -178,6 +192,7 @@ const PILLARS: Pillar[] = [
     id: "P",
     icon: BadgeDollarSign,
     name: "Fair trade-in price",
+    ask: "What is the battery worth in the offer?",
     model: "P: hedonic trade-in value model",
     output:
       "Value of one health point, the battery adjustment and a 90% offer range",
@@ -211,6 +226,7 @@ const PILLARS: Pillar[] = [
     id: "agent",
     icon: Bot,
     name: "Appraisal agent",
+    ask: "How do the answers become one offer?",
     model: "LangGraph on LangChain; calls H, L and P as tools",
     output: "A drafted offer and explanation that a person approves",
     inputs: [
@@ -336,7 +352,7 @@ const BUILD: [number, string, string, Step, string][] = [
     "Models",
     "Model L: state-space model with learned noise",
     "done",
-    "Turn 7: a challenger; it lost the selection rule on held-out cars",
+    "Turn 7: tested, not used; it lost the selection rule on held-out cars",
   ],
   [
     6,
@@ -383,9 +399,9 @@ const BUILD: [number, string, string, Step, string][] = [
   [
     12,
     "Models",
-    "Locked US test of Model H; challengers if the data allows",
+    "Locked US test of Model H; new models if the data allows",
     "waits",
-    "Turn 9: six challengers ran and lost the selection rule; the locked US test is built and waits for 200 Tekion tests",
+    "Turn 9: six other models ran and lost the selection rule; the locked US test is built and waits for 200 Tekion tests",
   ],
   [
     13,
@@ -439,15 +455,36 @@ const PLATFORM: { title: string; items: string[] }[] = [
   },
 ];
 // Turn 10, measured on the development machine (docs/scale.md, docs/security/README.md).
-const SCALE: string[] = [
-  "Queue: Postgres by default; Kafka or Redpanda by one setting. A real Redpanda round trip is tested.",
-  "dbt rebuilds the clean tables from raw events: identical to the Python worker on all 5 tables, 28 dbt tests passing.",
-  "Raw events copy to an Apache Iceberg table on S3-compatible storage; a rerun never duplicates.",
-  "Cron and Airflow run one shared list of 10 jobs.",
-  "MLflow holds every model version; the JSON registry the app serves stays in step.",
-  "ONNX Runtime model service: within 0.01 points of the in-process model on 546 of 549 held-out cars; 3 differ, by up to 0.37 points.",
-  "Appraisal response on PostgreSQL: p95 88 ms over 400 requests, 8 at a time, against a 2 s target.",
-  "Security: dependency scans clean after upgrades, no high finding in static analysis, every staff read of VIN-level data logged. The external pen test is not done yet.",
+const SCALE: [string, string][] = [
+  [
+    "Queue",
+    "Postgres by default; Kafka or Redpanda by one setting. A real Redpanda round trip is tested.",
+  ],
+  [
+    "Clean tables",
+    "dbt rebuilds them from raw events: identical to the Python worker on all 5 tables, 28 dbt tests passing.",
+  ],
+  [
+    "Raw events",
+    "Copied to an Apache Iceberg table on S3-compatible storage; a rerun never duplicates.",
+  ],
+  ["Jobs", "Cron and Airflow run one shared list of 10 jobs."],
+  [
+    "Model versions",
+    "MLflow holds every one; the JSON registry the app serves stays in step.",
+  ],
+  [
+    "Model service",
+    "ONNX Runtime: within 0.01 points of the in-process model on 546 of 549 held-out cars; 3 differ, by up to 0.37 points.",
+  ],
+  [
+    "Speed",
+    "Appraisal response on PostgreSQL: p95 88 ms over 400 requests, 8 at a time, against a 2 s target.",
+  ],
+  [
+    "Security",
+    "Dependency scans clean after upgrades, no high finding in static analysis, every staff read of VIN-level data logged. The external pen test is not done yet.",
+  ],
 ];
 const LOOP = [
   "An approved appraisal goes to Tekion.",
@@ -456,12 +493,17 @@ const LOOP = [
   "Each service visit with a battery test does the same for Models H and L.",
 ];
 
-const STATUS_LABEL: Record<RegistryModel["status"], string> = {
-  in_use: "In use",
-  challenger: "Challenger",
-  retired: "Lost the selection rule",
-  research: "Research",
-};
+/** Plain words for a model's registry status. */
+const statusLabel = (m: RegistryModel) =>
+  m.status === "in_use"
+    ? "In use"
+    : m.status === "research"
+      ? "Research"
+      : m.held_out
+        ? "Tested, not used"
+        : "Waiting for data";
+/** The label already says whether a model is in use. */
+const plainName = (name: string) => name.replace(/ challenger$/, "");
 
 const ci = (x: number[] | null, digits = 2) =>
   x ? ` (95% CI ${x[0].toFixed(digits)}–${x[1].toFixed(digits)})` : "";
@@ -509,8 +551,9 @@ function Held({ m }: { m: RegistryModel }) {
   return (
     <ul className="tp-held" data-testid={`held-out-${m.id}`}>
       <li>
-        <strong>{h.mean_abs_error.toFixed(2)} points</strong> average error
-        {ci(h.mean_abs_error_ci)}
+        <strong>{h.mean_abs_error.toFixed(2)} points</strong>
+        <span>average error</span>
+        <small>{ci(h.mean_abs_error_ci)}</small>
       </li>
       <li>
         {h.inside != null && h.coverage_wilson ? (
@@ -518,24 +561,27 @@ function Held({ m }: { m: RegistryModel }) {
             <strong>
               {h.inside} of {h.rows}
             </strong>{" "}
-            hidden tests inside the 80% range{wilson(h.coverage_wilson)}
+            <span>hidden tests inside the 80% range</span>
+            <small>{wilson(h.coverage_wilson)}</small>
           </>
         ) : (
           <>
-            <strong>{pct(h.coverage)}</strong> inside the 80% range
-            {ci(h.coverage_ci?.map((x) => x * 100) ?? null, 0)}
+            <strong>{pct(h.coverage)}</strong>
+            <span>inside the 80% range</span>
+            <small>{ci(h.coverage_ci?.map((x) => x * 100) ?? null, 0)}</small>
           </>
         )}
       </li>
       <li>
-        <strong>{h.mean_width.toFixed(1)} points</strong> range width
+        <strong>{h.mean_width.toFixed(1)} points</strong>
+        <span>range width</span>
       </li>
-      {h.sample && (
-        <li className="tp-held-sample" data-testid={`sample-${m.id}`}>
-          {h.sample}
-        </li>
-      )}
       <li className="tp-held-label">
+        {h.sample && (
+          <b className="tp-held-sample" data-testid={`sample-${m.id}`}>
+            {h.sample}
+          </b>
+        )}
         On {h.label}: {h.kind}.
       </li>
     </ul>
@@ -562,81 +608,170 @@ function ModelPanel({ p, reg }: { p: Pillar; reg?: Registry }) {
           ? ["P", "P-hedonic"]
           : [p.id];
   const models = reg?.models.filter((m) => ids.includes(m.id)) ?? [];
+  const used = models.filter((m) => m.status === "in_use");
+  const others = models.filter((m) => m.status !== "in_use");
   return (
-    <div className="tp-model">
-      <div>
-        <h3>{p.model}</h3>
+    <>
+      <div className="tp-intro">
+        <h2>{p.ask}</h2>
         <p>
           <strong>Output:</strong> {p.output}
         </p>
-        {p.why && <p>{p.why}</p>}
-        <table className="tp-table">
-          <caption>Inputs</caption>
-          <thead>
-            <tr>
-              <th scope="col">Input</th>
-              <th scope="col">Source</th>
-              <th scope="col">Required</th>
-            </tr>
-          </thead>
-          <tbody>
-            {p.inputs.map(([a, b, c]) => (
-              <tr key={a}>
-                <th scope="row">{a}</th>
-                <td>{b}</td>
-                <td>{c}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="tp-chips" aria-label="Planned stack">
-          {p.stack.map((s) => (
-            <Chip key={s.label} r={s} />
-          ))}
-        </p>
-        <h4>Ships when</h4>
-        <ul className="tp-list">
-          {p.ship.map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-        </ul>
       </div>
-      <div className="tp-registry">
-        <h4>In the app today</h4>
-        {!reg ? (
-          <p className="tp-none">Loading the model registry…</p>
-        ) : (
-          models.map((m) => (
-            <section key={m.id} className={`tp-reg ${m.status}`}>
-              <p>
-                <span className={`tp-status ${m.status}`}>
-                  {STATUS_LABEL[m.status]}
-                </span>{" "}
-                <strong>{m.name}</strong> <code>{m.version}</code>
-              </p>
-              <p>{m.method}</p>
-              <p className="muted small">
-                Trained on:{" "}
-                {m.training.datasets.length
-                  ? m.training.datasets
-                      .map((d) => DATASET_NAMES[d]?.label ?? d)
-                      .join(", ")
-                  : "no training data"}
-                {m.training.note ? `. ${m.training.note}` : ""}
-              </p>
+
+      <TechVisual id={p.id} reg={reg} />
+
+      <section className="tp-block">
+        <h3>In the app today</h3>
+        {!reg && <p className="tp-none">Loading the model registry…</p>}
+        <div className="tp-cards">
+          {used.map((m) => (
+            <div key={m.id} className="tp-card">
+              <ModelHead m={m} />
               <Held m={m} />
-              {m.watch && m.status === "in_use" && (
-                <p className="tp-watch small">
-                  <strong>Watch item:</strong> {m.watch}.
+              <ModelNotes m={m} />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="tp-block tp-two">
+        <div>
+          <h3>What goes in</h3>
+          <div className="tp-scroll">
+            <table className="tp-table">
+              <thead>
+                <tr>
+                  <th scope="col">Input</th>
+                  <th scope="col">Source</th>
+                  <th scope="col">Required</th>
+                </tr>
+              </thead>
+              <tbody>
+                {p.inputs.map(([a, b, c]) => (
+                  <tr key={a}>
+                    <th scope="row">{a}</th>
+                    <td>{b}</td>
+                    <td>{c}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>The plan</h3>
+          <div className="tp-card">
+            <p>
+              <strong>{p.model}</strong>
+            </p>
+            {p.why && <p>{p.why}</p>}
+            <p className="tp-chips" aria-label="Planned stack">
+              {p.stack.map((s) => (
+                <Chip key={s.label} r={s} />
+              ))}
+            </p>
+            <h4>Ships when</h4>
+            <ul className="tp-list tp-checks">
+              {p.ship.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {p.id === "H" && <HealthResults reg={reg} />}
+      {p.id === "L" && <LifeResults reg={reg} />}
+
+      {others.length > 0 && (
+        <section className="tp-block">
+          <h3>Other models, not in use</h3>
+          <p className="muted tp-hint">
+            We only switch models when the new one has clearly lower error and a
+            range that is just as reliable. Open one to see the details.
+          </p>
+          <div className="tp-others">
+            {others.map((m) => (
+              <details key={m.id} className="tp-other">
+                <summary>
+                  <ChevronRight size={18} aria-hidden="true" />
+                  <span className="tp-other-name">
+                    <strong>{plainName(m.name)}</strong>
+                    <small>
+                      {m.held_out
+                        ? `${m.held_out.mean_abs_error.toFixed(2)} points average error`
+                        : "Not yet evaluated"}
+                    </small>
+                  </span>
+                  <span
+                    className={`tp-status ${m.status === "retired" ? "challenger" : m.status}`}
+                  >
+                    {statusLabel(m)}
+                  </span>
+                </summary>
+                <p>
+                  <code>{m.version}</code> {m.method}
                 </p>
-              )}
-              {m.held_out && m.note && <p className="muted small">{m.note}.</p>}
-              {m.planned && <p className="muted small">Next: {m.planned}.</p>}
-            </section>
-          ))
-        )}
-      </div>
-    </div>
+                <Held m={m} />
+                <ModelNotes m={m} />
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+function ModelHead({ m }: { m: RegistryModel }) {
+  return (
+    <>
+      <p className="tp-card-head">
+        <strong>{plainName(m.name)}</strong>
+        <span
+          className={`tp-status ${m.status === "retired" ? "challenger" : m.status}`}
+        >
+          {statusLabel(m)}
+        </span>
+      </p>
+      <p>
+        {m.method} <code>{m.version}</code>
+      </p>
+    </>
+  );
+}
+
+function ModelNotes({ m }: { m: RegistryModel }) {
+  return (
+    <>
+      <p className="muted small">
+        Trained on:{" "}
+        {m.training.datasets.length
+          ? m.training.datasets
+              .map((d) => DATASET_NAMES[d]?.label ?? d)
+              .join(", ")
+          : "no training data"}
+        {m.training.note ? `. ${m.training.note}` : ""}
+      </p>
+      {m.held_out && m.note && <p className="muted small">{m.note}.</p>}
+      {m.planned && <p className="muted small">Next: {m.planned}.</p>}
+    </>
+  );
+}
+
+/** Average error as a number with a bar, so the rows compare at a glance. */
+function ErrorCell({ m, max }: { m: Metric; max: number }) {
+  return (
+    <td>
+      {m.mean_abs_error.toFixed(2)}
+      <small>{ci(m.mean_abs_error_ci)}</small>
+      <span
+        className="tp-bar"
+        aria-hidden="true"
+        style={{ width: `${(m.mean_abs_error / max) * 100}%` }}
+      />
+    </td>
   );
 }
 
@@ -645,15 +780,16 @@ function LifeResults({ reg }: { reg?: Registry }) {
   const h = k?.held_out;
   if (!k || !h) return null;
   const rows: [string, Metric, boolean][] = [
-    [k.name, h, k.status === "in_use"],
+    [plainName(k.name), h, k.status === "in_use"],
     ...k.baselines.map(
       (b) => [b.label, b, b.in_use] as [string, Metric, boolean],
     ),
   ];
+  const max = Math.max(...rows.map(([, m]) => m.mean_abs_error));
   const inUse = k.baselines.find((b) => b.in_use);
   return (
-    <section className="tp-section" aria-labelledby="tp-life-results">
-      <h2 id="tp-life-results">Where remaining life stands</h2>
+    <section className="tp-block" aria-labelledby="tp-life-results">
+      <h3 id="tp-life-results">Where remaining life stands</h3>
       {h.sample && (
         <p className="tp-held-sample" data-testid="life-sample">
           {h.sample}
@@ -689,10 +825,7 @@ function LifeResults({ reg }: { reg?: Registry }) {
                   {label}
                   {used && !label.includes("(in use)") ? " (in use)" : ""}
                 </th>
-                <td>
-                  {m.mean_abs_error.toFixed(2)}
-                  <small>{ci(m.mean_abs_error_ci)}</small>
-                </td>
+                <ErrorCell m={m} max={max} />
                 <td>
                   <Coverage m={m} rows={h.rows} />
                 </td>
@@ -721,7 +854,7 @@ function HealthResults({ reg }: { reg?: Registry }) {
       return m?.held_out
         ? [
             [
-              `${m.name.replace("Battery health: ", "").replace(/^./, (c) => c.toUpperCase())} (${m.status === "in_use" ? "passed rule 9" : "lost rule 9"})`,
+              `${m.name.replace("Battery health: ", "").replace(/^./, (c) => c.toUpperCase())} (${m.status === "in_use" ? "passed the rule" : "tested, not used"})`,
               m.held_out,
               false,
             ] as [string, Metric, boolean],
@@ -751,9 +884,10 @@ function HealthResults({ reg }: { reg?: Registry }) {
       "reading-by-age",
     ]),
   ];
+  const max = Math.max(...rows.map(([, m]) => m.mean_abs_error));
   return (
-    <section className="tp-section" aria-labelledby="tp-results">
-      <h2 id="tp-results">Where the health model stands</h2>
+    <section className="tp-block" aria-labelledby="tp-results">
+      <h3 id="tp-results">Where the health model stands</h3>
       <p>
         Results on {h.held_out.label}, 80% range target. These cars were already
         used to choose linear over gradient boosting, so they count as
@@ -776,10 +910,7 @@ function HealthResults({ reg }: { reg?: Registry }) {
                   {label}
                   {inUse ? " (in use)" : ""}
                 </th>
-                <td>
-                  {m.mean_abs_error.toFixed(2)}
-                  <small>{ci(m.mean_abs_error_ci)}</small>
-                </td>
+                <ErrorCell m={m} max={max} />
                 <td>
                   {pct(m.coverage)}
                   <small>
@@ -792,82 +923,99 @@ function HealthResults({ reg }: { reg?: Registry }) {
           </tbody>
         </table>
       </div>
-      <div className="tp-scroll">
-        <table className="tp-table">
-          <caption>Coverage by age group, 80% target</caption>
-          <thead>
-            <tr>
-              <th scope="col">Age group</th>
-              <th scope="col">Test cars</th>
-              <th scope="col">No reading</th>
-              <th scope="col">With reading</th>
-            </tr>
-          </thead>
-          <tbody>
-            {h.held_out.by_age_group.map((a, i) => {
-              const w = r.held_out!.by_age_group[i];
-              const next = h.held_out!.by_age_group[i + 1];
-              return (
-                <tr key={a.from_years}>
-                  <th scope="row">
-                    {next
-                      ? `${a.from_years}–${next.from_years}`
-                      : `${a.from_years}+`}{" "}
-                    yrs
-                  </th>
-                  <td>{a.cars}</td>
-                  <td>
-                    {pct(a.coverage)}
-                    <small>
-                      {ci(a.coverage_ci?.map((x) => x * 100) ?? null, 0)}
-                    </small>
-                  </td>
-                  <td>
-                    {pct(w.coverage)}
-                    <small>
-                      {ci(w.coverage_ci?.map((x) => x * 100) ?? null, 0)}
-                    </small>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="tp-two">
+        <div className="tp-scroll">
+          <table className="tp-table">
+            <caption>Coverage by age group, 80% target</caption>
+            <thead>
+              <tr>
+                <th scope="col">Age group</th>
+                <th scope="col">Test cars</th>
+                <th scope="col">No reading</th>
+                <th scope="col">With reading</th>
+              </tr>
+            </thead>
+            <tbody>
+              {h.held_out.by_age_group.map((a, i) => {
+                const w = r.held_out!.by_age_group[i];
+                const next = h.held_out!.by_age_group[i + 1];
+                return (
+                  <tr key={a.from_years}>
+                    <th scope="row">
+                      {next
+                        ? `${a.from_years}–${next.from_years}`
+                        : `${a.from_years}+`}{" "}
+                      yrs
+                    </th>
+                    <td>{a.cars}</td>
+                    <td className={a.coverage < 0.75 ? "tp-low" : undefined}>
+                      {pct(a.coverage)}
+                      <small>
+                        {ci(a.coverage_ci?.map((x) => x * 100) ?? null, 0)}
+                      </small>
+                    </td>
+                    <td className={w.coverage < 0.75 ? "tp-low" : undefined}>
+                      {pct(w.coverage)}
+                      <small>
+                        {ci(w.coverage_ci?.map((x) => x * 100) ?? null, 0)}
+                      </small>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h4>What this tells us</h4>
+          <ul className="tp-list">
+            <li>
+              Age and mileage explain most of it. Better accuracy has to come
+              from new information (model, chemistry, readings, usage), not a
+              more complex model on the same inputs.
+            </li>
+            <li>
+              The ranges miss their target with a reading for cars under 4
+              years, and without one for 5–7 year olds.
+            </li>
+            <li>Small groups are noise: 24 cars prove nothing yet.</li>
+            {reg?.us_validation && (
+              <li data-testid="tp-us-validation">
+                <strong>{reg.us_validation.label}.</strong>{" "}
+                {reg.us_validation.locked
+                  ? "The locked US set is full."
+                  : "Until 200 US tests arrive, these results are the European development test and are labelled that way."}
+              </li>
+            )}
+            <li>
+              Not validated on US cars. The label is an Aviloo test, not a
+              teardown, so its error is a floor on provable accuracy.
+            </li>
+            <li>
+              The original data has no make, model or chemistry column (checked
+              14 Dec 2026).
+            </li>
+          </ul>
+        </div>
       </div>
-      <ul className="tp-list">
-        <li>
-          Age and mileage explain most of it. Better accuracy has to come from
-          new information (model, chemistry, readings, usage), not a more
-          complex model on the same inputs.
-        </li>
-        <li>
-          The ranges miss their target with a reading for cars under 4 years,
-          and without one for 5–7 year olds.
-        </li>
-        <li>Small groups are noise: 24 cars prove nothing yet.</li>
-        {reg?.us_validation && (
-          <li data-testid="tp-us-validation">
-            <strong>{reg.us_validation.label}.</strong>{" "}
-            {reg.us_validation.locked
-              ? "The locked US set is full."
-              : "Until 200 US tests arrive, these results are the European development test and are labelled that way."}
-          </li>
-        )}
-        <li>
-          Not validated on US cars. The label is an Aviloo test, not a teardown,
-          so its error is a floor on provable accuracy.
-        </li>
-        <li>
-          The original data has no make, model or chemistry column (checked 14
-          Dec 2026).
-        </li>
-      </ul>
     </section>
   );
 }
 
 /** Presentation page: docs/TECH_PLAN.md, with live model status from the registry. */
-export function TechPlan({ brand }: { brand: ReactNode }) {
+export function TechPlan({
+  nav,
+  footer,
+}: {
+  nav?: ReactNode;
+  footer?: ReactNode;
+}) {
+  // Visitors get the site's top bar; signed-in staff see it inside the app shell.
+  const Body = nav ? "main" : "div";
+  // Braces matter: newer browsers return a Promise from scrollTo.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   const [active, setActive] = useState(0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const reg = useQuery({
@@ -890,62 +1038,104 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
     tabs.current[next]?.focus();
   };
 
-  return (
-    <div className="tp">
-      <header className="tp-top">
-        <div className="tp-top-inner">
-          {brand}
-          <Link to="/" className="tp-back">
-            <ArrowLeft size={15} aria-hidden="true" /> Back to site
-          </Link>
-        </div>
-      </header>
+  const intro = (
+    <>
+      A health model trained on 2,742 real EVs, a life forecast and a pricing
+      rule answer the three questions in the problem statement: battery health,
+      remaining life and fair trade-in price. An appraisal agent ties them into
+      one offer that a person approves. A model ships only if it beats the
+      simpler one already in use.
+    </>
+  );
+  const registryError = reg.isError && (
+    <p className="tp-none">
+      The model registry could not be loaded, so live model status is not shown.
+    </p>
+  );
+  const pillarTabs = (
+    <div
+      className="tp-tabs"
+      role="tablist"
+      aria-label="Models"
+      onKeyDown={onKey}
+    >
+      {PILLARS.map((x, i) => (
+        <button
+          key={x.id}
+          ref={(el) => {
+            tabs.current[i] = el;
+          }}
+          role="tab"
+          id={`tp-tab-${x.id}`}
+          aria-selected={i === active}
+          aria-controls={`tp-panel-${x.id}`}
+          tabIndex={i === active ? 0 : -1}
+          className="tp-tab"
+          onClick={() => setActive(i)}
+        >
+          <x.icon size={22} aria-hidden="true" />
+          <span>
+            <strong>{x.name}</strong>
+            <small>{x.id === "agent" ? "Agent" : `Model ${x.id}`}</small>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
 
-      <main>
-        <section className="tp-hero">
-          <h1>The technology behind VoltVault</h1>
-          <p>
-            A health model trained on 2,742 real EVs, a life forecast and a
-            pricing rule answer the three questions in the problem statement:
-            battery health, remaining life and fair trade-in price. An appraisal
-            agent ties them into one offer that a person approves. A model ships
-            only if it beats the simpler one already in use.
-          </p>
-          {reg.isError && (
-            <p className="tp-none">
-              The model registry could not be loaded, so live model status is
-              not shown.
-            </p>
-          )}
-          <div
-            className="tp-tabs"
-            role="tablist"
-            aria-label="Models"
-            onKeyDown={onKey}
-          >
-            {PILLARS.map((x, i) => (
-              <button
-                key={x.id}
-                ref={(el) => {
-                  tabs.current[i] = el;
-                }}
-                role="tab"
-                id={`tp-tab-${x.id}`}
-                aria-selected={i === active}
-                aria-controls={`tp-panel-${x.id}`}
-                tabIndex={i === active ? 0 : -1}
-                className="tp-tab"
-                onClick={() => setActive(i)}
-              >
-                <x.icon size={22} aria-hidden="true" />
-                <span>
-                  <strong>{x.name}</strong>
-                  <small>{x.id === "agent" ? "Agent" : `Model ${x.id}`}</small>
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
+  return (
+    <div className={nav ? "tp on-site" : "page tp in-app"}>
+      {nav}
+      <Body>
+        {nav ? (
+          <section className="lp-hero tp-site-hero">
+            <div className="lp-hero-split">
+              <div className="lp-hero-content">
+                <h1 className="lp-h1">
+                  The technology{" "}
+                  <span className="lp-h1-proof">behind VoltVault</span>
+                </h1>
+                <p className="lp-hero-sub">{intro}</p>
+                {registryError}
+                <ul className="lp-hero-proof" aria-label="Proof points">
+                  <li>
+                    <ShieldCheck size={16} aria-hidden="true" />
+                    <span>
+                      Trained on{" "}
+                      <strong>{F.MODEL_CARS.toLocaleString("en-US")}</strong>{" "}
+                      real EVs
+                    </span>
+                  </li>
+                  <li>
+                    <Car size={16} aria-hidden="true" />
+                    <span>
+                      <strong>{F.HELD_OUT_CARS}</strong> cars kept for testing
+                    </span>
+                  </li>
+                  <li>
+                    <UserCheck size={16} aria-hidden="true" />
+                    <span>
+                      A <strong>person</strong> approves every offer
+                    </span>
+                  </li>
+                </ul>
+              </div>
+              <HeroPack />
+            </div>
+            {pillarTabs}
+          </section>
+        ) : (
+          <>
+            <PageBanner
+              label="Technology"
+              title="The technology behind VoltVault"
+            >
+              {intro}
+            </PageBanner>
+            {registryError}
+            {pillarTabs}
+          </>
+        )}
 
         <section
           className="tp-panel"
@@ -953,35 +1143,15 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
           id={`tp-panel-${p.id}`}
           aria-labelledby={`tp-tab-${p.id}`}
         >
-          <h2 className="sr-only">{p.name}</h2>
           <ModelPanel p={p} reg={reg.data} />
         </section>
 
-        <HealthResults reg={reg.data} />
-        <LifeResults reg={reg.data} />
-
-        <section className="tp-section" aria-labelledby="tp-rules">
-          <h2 id="tp-rules">Robustness rules (apply to H, L and P)</h2>
-          <div className="tp-rule-groups">
-            {RULES.map((g, gi) => (
-              <div key={g.group}>
-                <h3>{g.group}</h3>
-                <ol
-                  start={
-                    1 +
-                    RULES.slice(0, gi).reduce((n, x) => n + x.items.length, 0)
-                  }
-                >
-                  {g.items.map(([t, d]) => (
-                    <li key={t}>
-                      <strong>{t}.</strong> {d}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            ))}
-          </div>
-        </section>
+        <nav className="tp-jump" aria-label="More on this page">
+          <a href="#tp-platform">Tekion data platform</a>
+          <a href="#tp-rules">Robustness rules</a>
+          <a href="#tp-build">Build order</a>
+          <a href="#tp-not">Not in the plan</a>
+        </nav>
 
         <section className="tp-section" aria-labelledby="tp-platform">
           <h2 id="tp-platform">Tekion data platform</h2>
@@ -1013,7 +1183,7 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
             ))}
           </ol>
           <h3>The loop that makes it learn</h3>
-          <ol className="tp-list">
+          <ol className="tp-loop-steps">
             {LOOP.map((x) => (
               <li key={x}>{x}</li>
             ))}
@@ -1028,42 +1198,66 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
             The pilot stays one database, one API and one worker. Each scale
             tool is a configuration change, runnable locally:
           </p>
-          <ul className="tp-list" data-testid="tp-scale">
-            {SCALE.map((x) => (
-              <li key={x}>{x}</li>
+          <ul className="tp-scale" data-testid="tp-scale">
+            {SCALE.map(([t, d]) => (
+              <li key={t}>
+                <strong>{t}</strong> {d}
+              </li>
             ))}
           </ul>
         </section>
 
+        <section className="tp-section" aria-labelledby="tp-rules">
+          <h2 id="tp-rules">Robustness rules (apply to H, L and P)</h2>
+          <div className="tp-rule-groups">
+            {RULES.map((g, gi) => (
+              <div key={g.group} className="tp-card">
+                <h3>{g.group}</h3>
+                <ol
+                  start={
+                    1 +
+                    RULES.slice(0, gi).reduce((n, x) => n + x.items.length, 0)
+                  }
+                >
+                  {g.items.map(([t, d]) => (
+                    <li key={t}>
+                      <strong>{t}.</strong> {d}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <section className="tp-section" aria-labelledby="tp-build">
           <h2 id="tp-build">Build order</h2>
-          <div className="tp-scroll">
-            <table className="tp-table tp-build">
-              <thead>
-                <tr>
-                  <th scope="col">#</th>
-                  <th scope="col">Track</th>
-                  <th scope="col">Task</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">When</th>
-                </tr>
-              </thead>
-              <tbody>
-                {BUILD.map(([n, track, task, step, when]) => (
-                  <tr key={n}>
-                    <td>{n}</td>
-                    <td>{track}</td>
-                    <th scope="row">{task}</th>
-                    <td>
-                      <span className={`tp-step ${step}`}>
-                        {STEP_LABEL[step]}
-                      </span>
-                    </td>
-                    <td>{when}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="tp-rule-groups tp-build">
+            {(["done", "planned", "waits"] as Step[]).map((step) => {
+              const tasks = BUILD.filter((b) => b[3] === step);
+              return (
+                <div key={step} className="tp-card">
+                  <h3>
+                    <span className={`tp-step ${step}`}>
+                      {STEP_LABEL[step]}
+                    </span>{" "}
+                    {tasks.length} of {BUILD.length}
+                  </h3>
+                  <ul>
+                    {tasks.map(([n, track, task, , when]) => (
+                      <li key={n}>
+                        <strong>
+                          {n}. {task}
+                        </strong>
+                        <small>
+                          {track}. {when}
+                        </small>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
           </div>
         </section>
 
@@ -1082,7 +1276,8 @@ export function TechPlan({ brand }: { brand: ReactNode }) {
             </p>
           )}
         </section>
-      </main>
+      </Body>
+      {footer}
     </div>
   );
 }

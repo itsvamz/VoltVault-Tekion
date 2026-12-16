@@ -152,7 +152,7 @@ def main():
             **life("bayes_line"),
             "note": "{inside} of {rows} held-out tests fell inside its 80% range. Nine cars cannot support a model change".format(
                 inside=life_report["methods"]["bayes_line"]["inside"], rows=life_report["methods"]["bayes_line"]["rows"]),
-            "planned": "Model L (Kalman filter) is a challenger; it did not pass rule 9 on the labelled fleet cars",
+            "planned": "Model L (Kalman filter) was tested but did not pass rule 9 on the labelled fleet cars",
         },
         {
             "id": "L-kalman", "name": "Remaining life: Kalman filter challenger", "role": "Challenger to the Bayesian line: years and miles to 80% and 70%, route chances",
@@ -183,7 +183,7 @@ def main():
         {
             "id": "P-hedonic", "name": "Trade-in value: hedonic Model P", "role": "Value of one health point for this car and a 90% offer range, from measured trade-ins",
             "version": p_report["version"], "status": "in_use" if p_params.get("status") == "in_use" else "challenger",
-            "method": "Log trade-in value (ACV) on age, mileage, model, region, month and health; statsmodels; propensity weighting for which cars get measured; errors-in-variables correction for estimated health; LightGBM challenger",
+            "method": "Log trade-in value (ACV) on age, mileage, model, region, month and health; statsmodels; propensity weighting for which cars get measured; errors-in-variables correction for estimated health; LightGBM as the alternative",
             "training": {"datasets": [], "note": p_report["gate"]["label"] + " (consented Tekion trade-ins joined to readings; synthetic sandbox deals never count)"},
             "domain": {"note": "Not trained"} if p_params.get("status") != "in_use" else {"models": sorted(p_report["gate"]["per_model"])},
             **dict(not_evaluated, note=p_report["reason"].replace("; the plan needs", ". The plan needs")),
