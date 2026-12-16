@@ -15,11 +15,12 @@ test("Tekion sync: connect, process now, shadow mode, accessible", async ({
     page.getByRole("heading", { name: "Tekion sync" }),
   ).toBeVisible();
   const connect = page.getByRole("button", { name: "Connect to the sandbox" });
-  if (await connect.isVisible()) await connect.click();
   const sync = page.getByTestId("tekion-sync");
-  await expect(
-    sync.getByRole("heading", { name: "Sync health" }),
-  ).toBeVisible();
+  const health = sync.getByRole("heading", { name: "Sync health" });
+  // isVisible does not wait, so first let the page load its connection state.
+  await expect(connect.or(health)).toBeVisible();
+  if (await connect.isVisible()) await connect.click();
+  await expect(health).toBeVisible();
   await expect(sync.getByTestId("event-delay")).toHaveText("0 s");
   await sync.getByRole("button", { name: "Process now" }).click();
   await expect(sync.getByText(/Processed \d+ events/)).toBeVisible();
