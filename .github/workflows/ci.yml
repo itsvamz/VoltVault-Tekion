@@ -20,7 +20,8 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:16
+        # The same official image from Amazon's mirror: Docker Hub refuses some shared runners.
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_PASSWORD: ci-only
         ports: ["5432:5432"]
@@ -63,4 +64,4 @@ jobs:
       # The browser tests start the API with .venv/bin/python.
       - run: python -m venv .venv && .venv/bin/pip install -r apps/api/requirements-dev.txt
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --reporter=list,github
