@@ -3,6 +3,9 @@
 > Approved 17 Dec 2026. Step 1 is done, by Vamika. The other steps are split between Vamika
 > and Sneha, each on their own branch: see [HANDOVER_SNEHA.md](HANDOVER_SNEHA.md). Where the
 > two files differ, follow the handover.
+>
+> Changed later on 17 Dec 2026: file storage is Backblaze B2, not Cloudflare R2. Everything must
+> be free, and R2 bills past its free limit.
 
 ## Context
 Goal: the best working product, at real engineering level, for three questions: battery health, remaining life, fair trade-in price. Focus: data, database, backend, models, architecture.
@@ -23,9 +26,9 @@ Why now: a better health model exists but is unused; life ranges are unreliable;
  OPEN DATA                                    TEKION (synthetic sandbox today)
  Zenodo, RWTH, car listings                   webhook > FastAPI: signature, contact fields removed
         |                                            |
- R2: original file, by checksum               Neon app DB: raw_event (queue) > worker
+ B2: original file, by checksum               Neon app DB: raw_event (queue) > worker
         |                                            |
- Iceberg on R2: full tables                   Neon app DB: core tables (system of record)
+ Iceberg on B2: full tables                   Neon app DB: core tables (system of record)
         |                                            |
         +------> one adapter per source <------------+  (only with pooled consent)
                         |
@@ -44,12 +47,12 @@ Why now: a better health model exists but is unused; life ranges are unreliable;
 |---|---|---|
 | API and models | FastAPI on Vercel, models as JSON in pure Python | Live |
 | Databases | Neon Postgres: app project (existing) and a separate ML project | ML project is new |
-| Files | Cloudflare R2, private buckets: originals, photos, archive, run files, backups | New |
-| Lake | Apache Iceberg on R2 (Cloudflare's managed catalog), written with PyIceberg | Code ran locally; hosting is new |
+| Files | Backblaze B2, private buckets: originals, photos, archive, run files, backups | New |
+| Lake | Apache Iceberg on B2, with its catalog in the ML database, written with PyIceberg | Code ran locally; hosting is new |
 | Schema changes | Alembic | New |
 | Data checks | Pydantic per row, dbt tests per table, rejects kept with a reason | dbt exists |
 | Jobs | `scripts/jobs.py`, run by GitHub Actions | CI is new |
-| Experiments | MLflow, writing to the ML database and R2 | Ran locally |
+| Experiments | MLflow, writing to the ML database and B2 | Ran locally |
 | Agent | LangGraph and LangChain | In the app |
 | Monitoring | `ml/drift.py`, Evidently, Prometheus metrics | Exists |
 
@@ -57,7 +60,7 @@ Why now: a better health model exists but is unused; life ranges are unreliable;
 
 **Scale today:** about 370,000 listings (about 10,000 EVs) and 2,742 battery tests. The design is big-data style; the volume is not big yet.
 
-**Cost:** $0 at this size. Neon free: 1 GB per project, 6-hour restore; a real pilot needs the paid plan (up to 7 days). R2: 10 GB free, then billed; sign-up goes through a checkout. GitHub Actions is free for this public repo, so Tekion data must never run there: it needs a private worker.
+**Cost:** $0 at this size. Neon free: 1 GB per project, 6-hour restore; a real pilot needs the paid plan (up to 7 days). B2: 10 GB free and no card needed, shared by all our buckets; uploads stop at 8 GB. GitHub Actions is free for this public repo, so Tekion data must never run there: it needs a private worker.
 
 ### Agent
 - LangGraph (`agent/graph.py`): gather > read_screen > health > life > price > explain > approve > send. `approve` pauses for a manager; state is saved in the database.
@@ -86,7 +89,7 @@ Every table has `id UUID`, `dealer_id`, `created_at`, `updated_at`, `source`, `r
 | `appraisal` | vehicle, policy_version, base, offer_low, offer_high, accepted, reason, approver, decided_at, snapshot | Every decision; `main.reproduce` still works |
 | `appraisal_prediction` | appraisal, prediction | Which predictions made the offer |
 | `report` | vehicle, token, snapshot, integrity, status, expires_at | Snapshot never changes; masked VIN |
-| `attachment` | sha256, object_key, mime, bytes | Image in R2, served only through the signed-in API |
+| `attachment` | sha256, object_key, mime, bytes | Image in B2, served only through the signed-in API |
 | `consent`, `audit_log`, `access_log` | scope and dates; who, what, when | Logs are add-only |
 
 `raw_event` keeps its design, with JSONB and TIMESTAMPTZ. `public_tokens` stays outside row-level security because a buyer link is opened before the dealer is known. Policies, settings, drafts, tasks and caches stay in `records`, as JSONB.
@@ -108,7 +111,7 @@ Every table has `id UUID`, `dealer_id`, `created_at`, `updated_at`, `source`, `r
 - A row uses only facts dated on or before its test or sale.
 
 ### Getting data in
-1. Fetch job stores the original in R2 at `raw/<source>/<sha256>/`, with licence, URL and date. Sources that block scripts (RWTH, Munich) are uploaded once by hand.
+1. Fetch job stores the original in B2 at `raw/<source>/<sha256>/`, with licence, URL and date. Sources that block scripts (RWTH, Munich) are uploaded once by hand.
 2. Small sources go straight to Postgres. Full listings go to Iceberg, and only their used EV rows go to Postgres (549 MB unpacked) (step 10).
 3. `scripts/ml/sources/{zenodo,rwth,listings,tekion}.py` return the same Pydantic row types. Adding a source means adding one file. Tekion reads go through `governance.training_rows`.
 4. dbt tests run; a failure stops training. Then a dataset version is recorded.
@@ -178,7 +181,7 @@ Listings were scraped by the uploaders (marked MIT and CC0). Record this in `doc
 2. `store.put` writes both; `get` and `all_records` keep their shape, so routes do not change. Code that touches `records` directly is updated by hand: demo reset, calibration clear, dealer deletion, worker projection, drift.
 3. Backfill, then compare every record and screen until there are 0 differences.
 4. Switch reads one type at a time behind a setting, with instant switch back. Add an indexed lookup by car.
-5. Photos move to R2 through signed HTTPS requests with `httpx`, so `boto3` stays out of the Vercel function.
+5. Photos move to B2 through signed HTTPS requests with `httpx`, so `boto3` stays out of the Vercel function.
 6. Drop old copies only after a stable period and a separate yes.
 
 Development and CI use Postgres. SQLite stays only for quick unit tests.
@@ -186,9 +189,9 @@ Development and CI use Postgres. SQLite stays only for quick unit tests.
 ## Taking care of data
 - **Access:** separate database users for app, worker, training and migrations. Training has no access to the app database; the worker exports consented rows.
 - **Privacy:** contact fields dropped before storage, notes redacted, private buckets, VIN reads logged.
-- **Deletion:** one job covers core tables, agent runs, R2 and Iceberg snapshots, marks models for retraining and writes a receipt.
+- **Deletion:** one job covers core tables, agent runs, B2 and Iceberg snapshots, marks models for retraining and writes a receipt.
 - **Retention (dealers to agree):** raw events 90 days in Postgres, then archive; access logs 1 year.
-- **Backups:** Neon restore plus a nightly encrypted dump to R2, with a monthly restore test.
+- **Backups:** Neon restore plus a nightly encrypted dump to B2, with a monthly restore test.
 - **Lineage:** offer > prediction > model version > dataset version > original file.
 
 ## Build order
@@ -197,21 +200,21 @@ Nothing is dropped. Each step is small enough for full attention, and ends with 
 | # | Step | Build | Technology | Done when |
 |---|---|---|---|---|
 | 1 | **Correct data and safety net** | Fix D1, D2, D4, D5. Add method and pack to platform readings. Check which Aviloo test the labels come from. Amend TECH_PLAN. Set up CI | Alembic, Pydantic, pytest, GitHub Actions with Postgres | A BMS value cannot become a label; CI passes on Postgres; today's model scores are reproduced |
-| 2 | **Training data platform** | `ml` schema, originals in R2, Zenodo, RWTH and Tekion adapters, dataset versions, run tracking | Neon (ML project), Cloudflare R2, dbt, MLflow | Training tables rebuild from R2 with the same checksum; no training script reads a local dataset |
+| 2 | **Training data platform** | `ml` schema, originals in B2, Zenodo, RWTH and Tekion adapters, dataset versions, run tracking | Neon (ML project), Backblaze B2, dbt, MLflow | Training tables rebuild from B2 with the same checksum; no training script reads a local dataset |
 | 3 | **Model H: health** | Train, score by the model rule, export, connect to the app | LightGBM, conformal ranges | Passes the model rule on the whole app path, or today's model stays |
 | 4 | **Model L: remaining life** | Wear rate and spread, test noise, Kalman filter starting from Model H | PyMC, ArviZ, Optimized-Kalman-Filter, PyTorch | Better coverage and interval score than today's line on the 9 cars, with limits shown |
 | 5 | **Model P: battery price** | Lost capacity plus out-of-warranty replacement risk; sourced cost per model | Pure Python on Model L's output, `warranty.py` | Price differs by car for explainable reasons; every input has a source |
 | 6 | **Prediction API and agent** | `POST /api/predict`; agent tools, prompt and claim checks; Technology page says what runs today | FastAPI, LangGraph, LangChain | One full appraisal runs to approval on the new models; sales sees no internal pricing |
 | 7 | **App schema, part 1** | `dealer`, `vehicle`, `vehicle_valuation`, `battery_pack`, `battery_reading`, `odometer_event`, `prediction`, `prediction_outcome`, `appraisal`, `appraisal_prediction`. Write both, backfill, compare. Per-dealer locks | Postgres, Alembic, row-level security | 0 differences between old and new; cross-dealer access fails; two dealers write at once |
 | 8 | **Learning loop** | Save every prediction, match it to later tests and sales, send confirmed staff readings to training, ask for a measured test where it changes the decision most, flag retraining | Postgres, `circularity.py` test queue, `ml/drift.py`, Evidently | A synthetic car goes from prediction to outcome to a new dataset version |
-| 9 | **App schema, part 2** | `service_visit`, `deal`, `report`, `attachment`, `consent`, logs. Photos to R2. Switch reads one type at a time | Neon branch, R2, `httpx` | All screens match on a Neon branch; instant switch back works |
+| 9 | **App schema, part 2** | `service_visit`, `deal`, `report`, `attachment`, `consent`, logs. Photos to B2. Switch reads one type at a time | Neon branch, B2, `httpx` | All screens match on a Neon branch; instant switch back works |
 | 10 | **Lake and car value model** | Full listings in Iceberg, EV rows in Postgres, car value model, the one retry on battery value | Iceberg, PyIceberg, Trino for checks, dbt, LightGBM, statsmodels | Row counts match the source; licences recorded; model beats the regression on held-out listings, or is not shown |
 | 11 | **Scale proof** | Load test at 50 events a second; Redpanda compared with the Postgres queue; full job chain | Redpanda, Airflow, Prometheus | Measured throughput and delay are written down; the Airflow chain runs end to end on light data |
-| 12 | **Data care and go-live** | D8, D12, D13: deletion everywhere, note redaction, retention, backups with a tested restore. Then move the live site | Neon restore, encrypted dumps to R2 | A restored backup passes the smoke test; live switch only after a separate yes |
+| 12 | **Data care and go-live** | D8, D12, D13: deletion everywhere, note redaction, retention, backups with a tested restore. Then move the live site | Neon restore, encrypted dumps to B2 | A restored backup passes the smoke test; live switch only after a separate yes |
 
 **Why this order:** models 3 to 5 depend on correct data (1) and repeatable training (2). Price (5) depends on life (4), which starts from health (3). The learning loop (8) needs the prediction tables (7). Scale (11) is tested on the final schema (7, 9).
 
-**Needed from the team:** a second Neon project and a Cloudflare R2 account by step 2. Docker Postgres and MinIO stand in at first; step 2 is finished only when it also runs on the hosted services. Sneha's agreement on the model rule is needed before step 3.
+**Needed from the team:** a second Neon project and a Backblaze B2 account by step 2. The Neon account is managed by Vercel, so the new project is created in Vercel's Storage tab. Real data goes only to the hosted services; Docker is for tests. Sneha's agreement on the model rule is needed before step 3.
 
 ## Verification
 Each check runs in the step that builds it.

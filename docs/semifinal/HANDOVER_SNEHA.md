@@ -32,6 +32,8 @@ TEST_DATABASE_URL=postgresql://battery:local-demo-only@localhost:5432/voltvault_
 
 Vamika's results at this commit: 344 passed and 4 skipped on SQLite, 345 passed and 3 skipped on Postgres 16. Browser tests: 20 passed on Vamika's Mac; 19 passed and 1 skipped on GitHub, which has no photo reader. The local database above is Postgres 17.5, and GitHub checks Postgres 16.
 
+**Changed on 17 Dec 2026:** files go to **Backblaze B2**, not Cloudflare R2. Do not sign up for R2: it bills past its free limit. Vamika creates both buckets and sends you the key for yours.
+
 ## What we are building
 
 VoltVault answers three questions about a used EV: how healthy is the battery, how long will it last, and what is a fair trade-in price. We are building it as a real product, not only a demo.
@@ -41,7 +43,7 @@ Not in scope: sign-in (the three demo roles stay) and demo polish.
 ```
  VAMIKA: training side                     SNEHA: app side
  open datasets                             Tekion events (synthetic sandbox today)
-   > original files in Cloudflare R2         > FastAPI webhook > raw_events > worker
+   > original files in Backblaze B2         > FastAPI webhook > raw_events > worker
    > ML database (second Neon project)       > app database (existing Neon project)
    > train health, life and price models     > app screens, predictions, decisions
    > approved model JSON  -----------------> > FastAPI reads the JSON
@@ -107,10 +109,10 @@ Needs Vamika's step 2.
 | `service_visit` | vehicle, ro_number, opened_on, closed_on, op_codes | Unique (dealer, ro_number) |
 | `deal` | kind, traded vehicle, sold vehicle, acv, allowance, recon_cost, sale_price, closed_on | |
 | `report` | vehicle, token, snapshot, integrity, status, expires_at | Snapshot never changes. VIN is masked |
-| `attachment` | sha256, object_key, mime, bytes | The image is in R2 and served only through the signed-in API |
+| `attachment` | sha256, object_key, mime, bytes | The image is in B2 and served only through the signed-in API |
 | `consent`, `audit_log`, `access_log` | scope and dates; who, what, when | Logs are add only |
 
-- Move photos from base64 text in Postgres to the private R2 bucket. Use signed HTTPS requests with `httpx`. Do not add `boto3` to `api/requirements.txt`.
+- Move photos from base64 text in Postgres to the private B2 bucket. Use signed HTTPS requests with `httpx`. Do not add `boto3` to `api/requirements.txt`.
 - Switch reads to the new tables one type at a time, behind a setting that can switch back at once.
 - Add an indexed lookup by car, so the app stops loading all of a dealer's readings to find one car's.
 - Change `raw_events` to JSONB and TIMESTAMPTZ. Its design stays the same.
@@ -129,10 +131,10 @@ Needs Vamika's step 2.
 
 ### Step 12: data care and go-live
 
-- **Deletion:** one job removes a dealer from the core tables, agent runs, R2 and the Iceberg event archive, then marks models for retraining and writes a receipt. Agent runs and archive copies are missed today.
+- **Deletion:** one job removes a dealer from the core tables, agent runs, B2 and the Iceberg event archive, then marks models for retraining and writes a receipt. Agent runs and archive copies are missed today.
 - **Notes:** remove names typed inside technician notes before they are stored (`apc.strip_pii`).
 - **Retention:** raw events for 90 days in Postgres, then archive. Access logs for 1 year. Dealers must agree to these.
-- **Backups:** a nightly encrypted dump to R2, and a tested restore.
+- **Backups:** a nightly encrypted dump to B2, and a tested restore.
 - **Access:** separate database users for the app, worker, training and migrations.
 
 **Done when:** a restored backup passes the smoke test. We do the move to the live site together, after both of us say yes.
@@ -142,7 +144,7 @@ Needs Vamika's step 2.
 | Step | Work | What it means for you |
 |---|---|---|
 | 1 (done) | Correct data, row checks, Alembic migrations and GitHub checks | Already in `semifinal`. Your work starts from it |
-| 2 | ML database, original files in R2, dataset versions, MLflow | You need this for step 8 |
+| 2 | ML database, original files in B2, dataset versions, MLflow | You need this for step 8 |
 | 3 | Better health model (LightGBM) | The result keeps the same shape |
 | 4 | Better remaining-life model (PyMC and a Kalman filter) | Adds fields. Keep unknown fields in `extra` |
 | 5 | Battery price from lost capacity and out-of-warranty risk | Adds fields, the same way |
@@ -199,7 +201,7 @@ Edit only your own files. If you need a change in Vamika's file, message Vamika 
    `record` adds the time and returns the new ids. Today's models can already fill this, so you do not need to wait for the new ones.
 
 5. **Deletion.** You delete on the app side and write to `retrain_marks`. Vamika removes that dealer's rows from training and builds a new dataset version.
-6. **Settings.** Yours start with `R2_` and Vamika's with `ML_`. We use separate buckets with separate keys.
+6. **Settings.** Yours start with `B2_` and Vamika's with `ML_`. We use separate buckets with separate keys. The free 10 GB is shared by both buckets, so stop your uploads at 1 GB.
 
 ## How we merge
 
@@ -211,6 +213,7 @@ Edit only your own files. If you need a change in Vamika's file, message Vamika 
 
 ## Rules for both of us
 
+- **Everything must be free.** Use free plans only and never add a card. If a service asks for one, stop and tell the other person.
 - **The repository is public.** Never commit keys, database addresses or real dealer data, and never use real dealer data in GitHub Actions. Send keys through a password manager, not chat.
 - No change to the live database without both of us saying yes.
 - No invented numbers. Synthetic data is always labelled and never reported as model performance.
@@ -234,7 +237,7 @@ The browser tests rewrite screenshots and sample files in `docs/`. Commit your o
 | Needed for | What |
 |---|---|
 | Step 8 | Step 2 merged into `semifinal` |
-| Step 9 | Access to a Neon test branch, and a private R2 bucket for the app with its own key |
+| Step 9 | Access to a Neon test branch, and a private B2 bucket for the app with its own key |
 | Step 11 | The list of training jobs |
 | Step 12 | A yes before anything touches the live site |
 
