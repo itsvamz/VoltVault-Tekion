@@ -1,0 +1,399 @@
+{
+ "proof": "pooling on real fleet cars",
+ "dataset": "bev-commercial-fleets",
+ "test": "9 RWTH fleet cars (Germany, 2014 to 2016): last capacity test hidden, leave one car out",
+ "health_unit": "% of the best tested pack of the same model in this dataset, not of the pack when new",
+ "seed": 20261204,
+ "cars": 9,
+ "tests": 27,
+ "method": {
+  "own_rate": "Slope of the least-squares line through the car's first test; level held with one earlier test",
+  "weight": "own precision / (own precision + cohort precision); own = sum(t^2 / noise^2), t from the car's first test; cohort = 1 / spread^2. The same as sum(1 / noise^2) against a cohort spread measured in health points at that age (spread x t)",
+  "cohort": "Mean and SD of the other cars' slopes; noise is the scatter of the other cars' tests around their own lines",
+  "limit": "The first test is treated as exact, so the weight on the car's own rate is somewhat too high"
+ },
+ "methods": {
+  "own_line": {
+   "label": "Own line only (no pooling)",
+   "mean_abs_error": 7.45,
+   "mean_abs_error_ci": [
+    3.482,
+    12.355
+   ]
+  },
+  "pooled": {
+   "label": "Partial pooling",
+   "mean_abs_error": 5.589,
+   "mean_abs_error_ci": [
+    2.799,
+    8.682
+   ]
+  },
+  "no_change": {
+   "label": "No change since the last test",
+   "mean_abs_error": 4.91,
+   "mean_abs_error_ci": [
+    2.402,
+    7.677
+   ]
+  }
+ },
+ "sensitivity": {
+  "cohort_only": {
+   "label": "Other cars' rate only",
+   "mean_abs_error": 6.525,
+   "mean_abs_error_ci": [
+    4.461,
+    8.791
+   ]
+  },
+  "own_line_free": {
+   "label": "Own line, free start",
+   "mean_abs_error": 7.325,
+   "mean_abs_error_ci": [
+    3.253,
+    12.296
+   ]
+  },
+  "pooled_free": {
+   "label": "Partial pooling, free start",
+   "mean_abs_error": 5.645,
+   "mean_abs_error_ci": [
+    2.885,
+    8.699
+   ]
+  },
+  "pooled_noise_removed": {
+   "label": "Partial pooling, noise taken out of the spread",
+   "mean_abs_error": 6.08,
+   "mean_abs_error_ci": [
+    3.649,
+    8.619
+   ]
+  }
+ },
+ "pooled_vs_own_line": {
+  "improvement": 1.862,
+  "ci": [
+   -0.497,
+   5.007
+  ],
+  "cars_better": 6,
+  "cars_worse": 3
+ },
+ "pooled_vs_no_change": {
+  "improvement": -0.679,
+  "ci": [
+   -1.551,
+   0.123
+  ],
+  "cars_better": 3,
+  "cars_worse": 6
+ },
+ "own_line_vs_no_change": {
+  "improvement": -2.54,
+  "ci": [
+   -5.746,
+   -0.132
+  ],
+  "cars_better": 1,
+  "cars_worse": 5
+ },
+ "pooled_free_vs_own_line_free": {
+  "improvement": 1.68,
+  "ci": [
+   -0.657,
+   4.964
+  ],
+  "cars_better": 6,
+  "cars_worse": 3
+ },
+ "cars_with_two_or_more_earlier_tests": {
+  "cars": 6,
+  "own_line": 8.994,
+  "pooled": 5.834,
+  "no_change": 5.183
+ },
+ "per_car": [
+  {
+   "car": "rwth-Smart-1",
+   "earlier_tests": 3,
+   "years_at_last_test": 1.94,
+   "measured": 85.56,
+   "own_rate": -3.01,
+   "cohort_rate": -1.69,
+   "cohort_spread": 5.61,
+   "noise": 5.06,
+   "cohort_spread_without_noise": 0.0,
+   "weight_on_own": 0.81,
+   "pooled_rate": -2.76,
+   "predicted": {
+    "own_line": 90.99,
+    "pooled": 91.47,
+    "no_change": 92.76,
+    "cohort_only": 93.55,
+    "own_line_free": 91.23,
+    "pooled_free": 91.6,
+    "pooled_noise_removed": 93.55
+   },
+   "error": {
+    "own_line": 5.43,
+    "pooled": 5.91,
+    "no_change": 7.2,
+    "cohort_only": 7.99,
+    "own_line_free": 5.67,
+    "pooled_free": 6.04,
+    "pooled_noise_removed": 7.99
+   }
+  },
+  {
+   "car": "rwth-Smart-2",
+   "earlier_tests": 3,
+   "years_at_last_test": 1.69,
+   "measured": 97.34,
+   "own_rate": 2.05,
+   "cohort_rate": -2.24,
+   "cohort_spread": 5.67,
+   "noise": 5.21,
+   "cohort_spread_without_noise": 0.0,
+   "weight_on_own": 0.568,
+   "pooled_rate": 0.19,
+   "predicted": {
+    "own_line": 99.9,
+    "pooled": 96.77,
+    "no_change": 97.7,
+    "cohort_only": 92.65,
+    "own_line_free": 98.49,
+    "pooled_free": 96.52,
+    "pooled_noise_removed": 92.65
+   },
+   "error": {
+    "own_line": 2.56,
+    "pooled": 0.57,
+    "no_change": 0.36,
+    "cohort_only": 4.69,
+    "own_line_free": 1.15,
+    "pooled_free": 0.82,
+    "pooled_noise_removed": 4.69
+   }
+  },
+  {
+   "car": "rwth-Smart-3",
+   "earlier_tests": 2,
+   "years_at_last_test": 1.4,
+   "measured": 90.23,
+   "own_rate": -21.52,
+   "cohort_rate": -1.53,
+   "cohort_spread": 5.49,
+   "noise": 3.67,
+   "cohort_spread_without_noise": 3.09,
+   "weight_on_own": 0.544,
+   "pooled_rate": -12.4,
+   "predicted": {
+    "own_line": 68.13,
+    "pooled": 80.91,
+    "no_change": 82.56,
+    "cohort_only": 96.14,
+    "own_line_free": 68.13,
+    "pooled_free": 81.11,
+    "pooled_noise_removed": 88.45
+   },
+   "error": {
+    "own_line": 22.1,
+    "pooled": 9.32,
+    "no_change": 7.67,
+    "cohort_only": 5.91,
+    "own_line_free": 22.1,
+    "pooled_free": 9.12,
+    "pooled_noise_removed": 1.78
+   }
+  },
+  {
+   "car": "rwth-Smart-4",
+   "earlier_tests": 1,
+   "years_at_last_test": 1.08,
+   "measured": 97.18,
+   "own_rate": null,
+   "cohort_rate": -2.12,
+   "cohort_spread": 5.7,
+   "noise": 4.67,
+   "cohort_spread_without_noise": 1.09,
+   "weight_on_own": 0.0,
+   "pooled_rate": -2.12,
+   "predicted": {
+    "own_line": 98.52,
+    "pooled": 96.22,
+    "no_change": 98.52,
+    "cohort_only": 96.22,
+    "own_line_free": 98.52,
+    "pooled_free": 96.22,
+    "pooled_noise_removed": 96.22
+   },
+   "error": {
+    "own_line": 1.34,
+    "pooled": 0.96,
+    "no_change": 1.34,
+    "cohort_only": 0.96,
+    "own_line_free": 1.34,
+    "pooled_free": 0.96,
+    "pooled_noise_removed": 0.96
+   }
+  },
+  {
+   "car": "rwth-Smart-5",
+   "earlier_tests": 1,
+   "years_at_last_test": 1.08,
+   "measured": 96.74,
+   "own_rate": null,
+   "cohort_rate": -2.83,
+   "cohort_spread": 5.1,
+   "noise": 4.67,
+   "cohort_spread_without_noise": 0.0,
+   "weight_on_own": 0.0,
+   "pooled_rate": -2.83,
+   "predicted": {
+    "own_line": 91.98,
+    "pooled": 88.92,
+    "no_change": 91.98,
+    "cohort_only": 88.92,
+    "own_line_free": 91.98,
+    "pooled_free": 88.92,
+    "pooled_noise_removed": 88.92
+   },
+   "error": {
+    "own_line": 4.76,
+    "pooled": 7.82,
+    "no_change": 4.76,
+    "cohort_only": 7.82,
+    "own_line_free": 4.76,
+    "pooled_free": 7.82,
+    "pooled_noise_removed": 7.82
+   }
+  },
+  {
+   "car": "rwth-Smart-6",
+   "earlier_tests": 2,
+   "years_at_last_test": 1.59,
+   "measured": 93.3,
+   "own_rate": -8.57,
+   "cohort_rate": -1.69,
+   "cohort_spread": 5.61,
+   "noise": 4.8,
+   "cohort_spread_without_noise": 0.0,
+   "weight_on_own": 0.577,
+   "pooled_rate": -5.66,
+   "predicted": {
+    "own_line": 86.4,
+    "pooled": 91.01,
+    "no_change": 91.44,
+    "cohort_only": 97.31,
+    "own_line_free": 86.4,
+    "pooled_free": 90.84,
+    "pooled_noise_removed": 97.31
+   },
+   "error": {
+    "own_line": 6.9,
+    "pooled": 2.29,
+    "no_change": 1.86,
+    "cohort_only": 4.01,
+    "own_line_free": 6.9,
+    "pooled_free": 2.46,
+    "pooled_noise_removed": 4.01
+   }
+  },
+  {
+   "car": "rwth-iMiEV-1",
+   "earlier_tests": 3,
+   "years_at_last_test": 1.94,
+   "measured": 100.0,
+   "own_rate": 1.22,
+   "cohort_rate": -2.43,
+   "cohort_spread": 5.56,
+   "noise": 5.3,
+   "cohort_spread_without_noise": 0.0,
+   "weight_on_own": 0.792,
+   "pooled_rate": 0.46,
+   "predicted": {
+    "own_line": 100.24,
+    "pooled": 98.77,
+    "no_change": 100.0,
+    "cohort_only": 93.17,
+    "own_line_free": 100.28,
+    "pooled_free": 98.62,
+    "pooled_noise_removed": 93.17
+   },
+   "error": {
+    "own_line": 0.24,
+    "pooled": 1.23,
+    "no_change": 0.0,
+    "cohort_only": 6.83,
+    "own_line_free": 0.28,
+    "pooled_free": 1.38,
+    "pooled_noise_removed": 6.83
+   }
+  },
+  {
+   "car": "rwth-iOn-1",
+   "earlier_tests": 2,
+   "years_at_last_test": 1.59,
+   "measured": 100.0,
+   "own_rate": -4.61,
+   "cohort_rate": -2.88,
+   "cohort_spread": 5.0,
+   "noise": 3.95,
+   "cohort_spread_without_noise": 0.92,
+   "weight_on_own": 0.613,
+   "pooled_rate": -3.94,
+   "predicted": {
+    "own_line": 83.26,
+    "pooled": 84.32,
+    "no_change": 85.99,
+    "cohort_only": 86.0,
+    "own_line_free": 83.26,
+    "pooled_free": 84.31,
+    "pooled_noise_removed": 85.86
+   },
+   "error": {
+    "own_line": 16.74,
+    "pooled": 15.68,
+    "no_change": 14.01,
+    "cohort_only": 14.0,
+    "own_line_free": 16.74,
+    "pooled_free": 15.69,
+    "pooled_noise_removed": 14.14
+   }
+  },
+  {
+   "car": "rwth-iOn-2",
+   "earlier_tests": 1,
+   "years_at_last_test": 0.59,
+   "measured": 93.01,
+   "own_rate": null,
+   "cohort_rate": -0.8,
+   "cohort_spread": 4.15,
+   "noise": 4.67,
+   "cohort_spread_without_noise": 0.0,
+   "weight_on_own": 0.0,
+   "pooled_rate": -0.8,
+   "predicted": {
+    "own_line": 100.0,
+    "pooled": 99.53,
+    "no_change": 100.0,
+    "cohort_only": 99.53,
+    "own_line_free": 100.0,
+    "pooled_free": 99.53,
+    "pooled_noise_removed": 99.53
+   },
+   "error": {
+    "own_line": 6.99,
+    "pooled": 6.52,
+    "no_change": 6.99,
+    "cohort_only": 6.52,
+    "own_line_free": 6.99,
+    "pooled_free": 6.52,
+    "pooled_noise_removed": 6.52
+   }
+  }
+ ],
+ "caution": "9 cars is early evidence only, whichever way the result falls"
+}

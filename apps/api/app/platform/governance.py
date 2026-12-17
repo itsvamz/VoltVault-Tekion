@@ -7,7 +7,7 @@ LEARNING_LOOP=on those rows include measured tests that staff entered in the app
 (platform/staff_tests.py), under the same consent.
 
 A dealer leaving has every platform row deleted (raw events, clean tables, errors,
-alerts, shadow comparisons, consent, the connection) plus the app records that came from
+alerts, shadow comparisons, consent, the connection, Battery Network rows) plus the app records that came from
 Tekion. Models that may have learned from the dealer's data are marked for retraining at
 the next scheduled cycle; a deletion receipt keeps only counts.
 """
@@ -19,6 +19,7 @@ from sqlalchemy import text
 
 from ..store import delete, engine, now, serialize_write
 from .. import core_schema, switches
+from ..network import forget
 from . import roles, staff_tests
 from .schema import CLEAN, TABLES, scoped
 
@@ -113,7 +114,7 @@ def dealer_rows(table, dealer):
 def delete_dealer(dealer, requested_by):
     """Delete a leaving dealer's data. Returns the receipt (counts only)."""
     had_pooled = "pooled_training" in scopes(dealer, include_revoked=True)
-    counts = {}
+    counts = {k: n for k, n in forget.rows(dealer).items() if n}  # first: it stops here if it cannot find them all
     with scoped(dealer) as c:
         for table in TABLES:
             counts[table] = c.execute(text(f"DELETE FROM {table} WHERE dealer_id=:d"), {"d": dealer}).rowcount

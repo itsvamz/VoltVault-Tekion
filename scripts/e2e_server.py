@@ -1,12 +1,17 @@
 """Run browser checks against a disposable database, never the working demo."""
 
 import os
+import shutil
 import subprocess
 import tempfile
 import time
 import signal
 import sys
 from pathlib import Path
+
+# --network: a second pair of servers with the Battery Network on and its samples in place.
+NETWORK = "--network" in sys.argv
+API, WEB = ("8002", "5176") if NETWORK else ("8001", "5175")
 
 with tempfile.TemporaryDirectory(prefix="battery-e2e-") as directory:
     env = dict(
@@ -16,9 +21,17 @@ with tempfile.TemporaryDirectory(prefix="battery-e2e-") as directory:
         DEMO_MODE="true",
         DATA_MODE="fixture",
         ASSESSMENT_DATE="2026-11-16",
-        PUBLIC_BASE_URL="http://127.0.0.1:5175",
-        VITE_API_TARGET="http://127.0.0.1:8001",
+        PUBLIC_BASE_URL=f"http://127.0.0.1:{WEB}",
+        VITE_API_TARGET=f"http://127.0.0.1:{API}",
     )
+    for name in ("FEATURE_BULK_CONNECTOR", "FEATURE_BATTERY_LEDGER", "FEATURE_COHORT_MODEL"):
+        env[name] = "on" if NETWORK else ""
+    if NETWORK:
+        samples = Path(directory) / "store/battery-network/samples"
+        samples.mkdir(parents=True)
+        for f in Path("tests/fixtures/network").iterdir():
+            shutil.copy(f, samples / f.name)
+        env.update(NETWORK_STORE_DIR=str(Path(directory) / "store"), LEDGER_SALT="browser-test-salt-only")
     processes = []
 
     def stop(*args):
@@ -45,14 +58,14 @@ with tempfile.TemporaryDirectory(prefix="battery-e2e-") as directory:
                     "--host",
                     "127.0.0.1",
                     "--port",
-                    "8001",
+                    API,
                 ],
                 env=env,
             )
         )
         processes.append(
             subprocess.Popen(
-                ["node", "node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "5175"],
+                ["node", "node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", WEB],
                 env=env,
             )
         )

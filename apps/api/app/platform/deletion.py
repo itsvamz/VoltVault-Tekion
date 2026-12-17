@@ -1,7 +1,8 @@
 """A dealer leaves: one job removes everything the dealer has here (FULL_PLAN step 12).
 
     records and `core`, public report links, agent runs with their steps and checkpoints, the
-    Tekion tables, photos (database, bucket, old files), the raw-event archive and the Iceberg copy
+    Tekion tables, photos (database, bucket, old files), the raw-event archive and the Iceberg copy,
+    and the Battery Network: runs, scores, consent, shared readings and export files
 
 Run by hand: scripts/platform/delete_dealer.py. governance.delete_dealer, behind the API, stays as
 it was: it removes the Tekion data and the records that came from it.
@@ -21,6 +22,7 @@ from sqlalchemy import inspect, text
 
 from .. import core_schema
 from ..adapters import files, objects
+from ..network import forget
 from ..store import delete_all, engine, now, serialize_write
 from . import archive, dealers, governance, schema
 
@@ -63,6 +65,8 @@ def count(dealer, runs=None, lakehouse=None):
         out |= {t: c.execute(text(f"SELECT COUNT(*) FROM {t} WHERE dealer_id=:d"), {"d": dealer}).scalar_one() for t in schema.TABLES}
     out["photos_in_bucket"] = len({k for k, _, _ in objects.versions(files.object_prefix(dealer))}) if objects.configured() else 0
     out["archive_files"] = archive.files(dealer)
+    out |= forget.count(dealer)
+    out["export_files"] = forget.files(dealer)
     if lakehouse:
         out["iceberg_rows"] = lakehouse.count_dealer(dealer)
     return out
@@ -78,7 +82,7 @@ def _photo_ids(c, dealer):
 def _storage(dealer):
     """Delete from the bucket and the archive. Returns how many files went."""
     photos = objects.delete(files.object_prefix(dealer)) if objects.configured() else 0
-    return photos, archive.forget(dealer)
+    return photos, archive.forget(dealer), forget.files(dealer, delete=True)
 
 
 def _old_files(ids):
@@ -108,7 +112,7 @@ def run(dealer, requested_by, lakehouse=None):
     if dealers.get(dealer):
         dealers.set_enabled(dealer, False)
     try:
-        photos, archived = _storage(dealer)
+        photos, archived, exports = _storage(dealer)
         if lakehouse:
             lakehouse.delete_dealer(dealer)
     except Exception as e:
@@ -116,13 +120,14 @@ def run(dealer, requested_by, lakehouse=None):
     old_files = _old_files(photo_ids)
     checkpoint.forget(runs)
     _database(dealer)
-    more_photos, more_archived = _storage(dealer)
+    more_photos, more_archived, more_exports = _storage(dealer)
+    forget.rows(dealer)  # after the files: its runs name the rejected ones
     if lakehouse and lakehouse.count_dealer(dealer):
         lakehouse.delete_dealer(dealer)
     left = {k: n for k, n in count(dealer, runs, lakehouse).items() if n}
     if left:
         raise NotDone(f"Still there: {left}. Run it again")
-    counts |= {"photos_in_bucket": photos + more_photos, "archive_files": archived + more_archived, "old_photo_files": old_files}
+    counts |= {"photos_in_bucket": photos + more_photos, "archive_files": archived + more_archived, "export_files": exports + more_exports, "old_photo_files": old_files}
     return _receipt(dealer, requested_by, counts, pooled, bool(lakehouse))
 
 

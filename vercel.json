@@ -5,9 +5,14 @@
     "api/index.py": {
       "includeFiles": "apps/api/**",
       "maxDuration": 60
+    },
+    "api/ingest/index.py": {
+      "includeFiles": "apps/api/**",
+      "maxDuration": 300
     }
   },
   "rewrites": [
+    { "source": "/api/ingest/(.*)", "destination": "/api/ingest/index.py" },
     { "source": "/api/(.*)", "destination": "/api/index.py" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
