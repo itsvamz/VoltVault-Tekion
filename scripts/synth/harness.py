@@ -2,11 +2,12 @@
 
     DATABASE_URL=<local, loaded with network_1m> .venv/bin/python -m scripts.synth.harness
 
-For every car a sharing dealer has seen, predict its health on 15 Nov 2026 three ways and compare
+For every car a sharing dealer has seen, predict its health on 15 Nov 2026 four ways and compare
 with the true value, which the pipeline never reads:
 - global: Model H from age and mileage, no readings and no cohorts (a dealer's first day);
 - one dealer: cohorts and readings from that dealer only;
-- network: cohorts and readings from every sharing dealer.
+- network: cohorts and readings from every sharing dealer;
+- shipped: as network, but with the cohort_model.json that ships, learned on the development seed.
 Writes docs/ml/reports/finals_synthetic.json and section 4 of docs/finals/PROOFS.md."""
 
 import csv
@@ -21,7 +22,7 @@ from apps.api.app.network import tables
 from scripts.ml import train_cohort as T
 
 ROOT = Path(__file__).resolve().parents[2]
-TRUTH = ROOT / "data/synthetic/network_1m.truth.csv"
+EXPORT = ROOT / "data/synthetic/network_fresh"  # --tag fresh, a seed not used while building
 REPORT = ROOT / "docs/ml/reports/finals_synthetic.json"
 PROOFS = ROOT / "docs/finals/PROOFS.md"
 MARK = "## 4."
@@ -49,11 +50,12 @@ def summary(rows):
 
 
 def main():
-    truth = {r["vin"]: float(r["true_health"]) for r in csv.DictReader(TRUTH.open())}
+    truth = {r["vin"]: float(r["true_health"]) for r in csv.DictReader(Path(f"{EXPORT}.truth.csv").open())}
     sharing = T.dealers()
     network, _ = T.read_cars(sharing)
     shared_params = T.train(network)
-    ways = ("global", "one_dealer", "network")
+    shipped = cohort.load()
+    ways = ("global", "one_dealer", "network", "shipped")
     rows = {w: {"all": [], "cold": [], "read": []} for w in ways}
     per_dealer = []
     levels = {"one_dealer": {}, "network": {}}
@@ -66,7 +68,7 @@ def main():
                 continue
             age = T.years(car["in_service"], AS_OF)
             y = truth[vin]
-            guess = {"global": model_h(car, age), "one_dealer": predict(own_params, car, age), "network": predict(shared_params, network[vin], age)}
+            guess = {"global": model_h(car, age), "one_dealer": predict(own_params, car, age), "network": predict(shared_params, network[vin], age), "shipped": predict(shipped, network[vin], age)}
             group = "read" if car["readings"] else "cold"
             for w, (lo, mid, hi) in guess.items():
                 row = (f"{d}:{vin}", y, lo, mid, hi, age)
@@ -82,7 +84,7 @@ def main():
         run = json.loads(c.execute(text("SELECT report FROM ingest_run WHERE status='done' ORDER BY rows_in DESC LIMIT 1")).scalar())
     total = sum(p["cars"] for p in per_dealer)
     report = {
-        "synthetic": True, "label": "Synthetic. Checks the pipeline, not real-world accuracy", "as_of": AS_OF, "dealers": len(sharing),
+        "synthetic": True, "label": "Synthetic. Checks the pipeline, not real-world accuracy", "seed": json.loads(Path(f"{EXPORT}.meta.json").read_text())["seed"], "shipped_model": shipped["version"], "as_of": AS_OF, "dealers": len(sharing),
         "results": {w: {g: summary(r) for g, r in rows[w].items()} for w in ways}, "levels": levels, "per_dealer": per_dealer,
         "coverage_of_cars": {"cars": total, "own_dealer": round(sum(p["cars_with_own_reading"] for p in per_dealer) / total, 4), "any_dealer": round(sum(p["cars_with_any_reading"] for p in per_dealer) / total, 4)},
         "faults": run["scorecard"],
@@ -93,7 +95,7 @@ def main():
 
 
 def write(r):
-    names = {"global": "Model H only, no readings", "one_dealer": "One dealer's readings", "network": "All sharing dealers"}
+    names = {"global": "Model H only, no readings", "one_dealer": "One dealer's readings", "network": "All sharing dealers", "shipped": "All sharing dealers, shipped model file"}
     lines = [f"{MARK} Synthetic harness", "", "**Synthetic. This checks that the pipeline works. It is not real-world accuracy.**", "",
              f"{r['coverage_of_cars']['cars']:,} car and dealer pairs, {r['dealers']} sharing dealers, fictional makes. Each estimate is compared with the true health the generator wrote, which the pipeline never reads.", "",
              "| Estimate | Error, all cars | Error, cars with no reading at their dealer | 80% range covers | Range width |", "| --- | --- | --- | --- | --- |"]
