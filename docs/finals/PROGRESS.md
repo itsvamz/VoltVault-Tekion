@@ -118,3 +118,11 @@ Vamika put the branch on `main` (`2ef776f`) with their corrections while the eve
 | Smoke, flags off and on | 13 and 13 | 0 | 0 |
 
 The skipped browser test needs a local text-reading tool. `main` counts it, so the landing page says 28. The landing page says 580 backend tests, its count before this merge.
+
+## 18 Dec 2026: demo data and local demo
+
+- Impossible cars fixed in the fleet, the Tekion sandbox and the sample CSV. Table, sources and what was left alone: `DEMO_DATA_AUDIT.md`. No quoted figure changed.
+- `scripts/demo_local.sh` and `LOCAL_DEMO.md`: one way to start, reset and check the stage demo, always on the local database.
+- Found in rehearsal and fixed: the one-million-row sample (34 MB) was stopped by the demo's 25 MB upload cap.
+- Found and avoided, not fixed: with a local AI model set, the worker reads each repair order note inside the write lock, so the sample feed took over a minute and sign-in answered 503. The stage script turns AI models off. Later: read the note before taking the lock.
+- Tests: pytest 596 passed, 93 skipped (SQLite); 672 passed, 17 skipped (PostgreSQL); Playwright 27 passed, 1 skipped; smoke 13 of 13 with the flags off and on.

@@ -32,3 +32,7 @@ data/object-store/
 .env.scale
 dbt/.user.yml
 .schemathesis/
+
+# scripts/demo_local.sh
+data/network-store/
+data/demo-api.log
