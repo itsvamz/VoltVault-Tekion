@@ -94,8 +94,8 @@ export function BatteryNetwork() {
       {d && (
         <>
           <Learning d={d} />
-          {!!d.cohorts.length && <Cohorts d={d} />}
           <Harness d={d} />
+          {!!d.cohorts.length && <Cohorts d={d} />}
         </>
       )}
     </div>
@@ -195,7 +195,7 @@ function Learning({ d }: { d: Overview }) {
         aria-label={`Average error by number of training cars: ${points.map((p) => `${p.cars} cars ${p.mean.toFixed(2)}`).join(", ")}`}
       >
         <div aria-hidden="true">
-          <ResponsiveContainer width="100%" height={260}>
+          <ResponsiveContainer width="100%" height={220}>
             <ComposedChart
               data={points}
               margin={{ top: 10, right: 24, bottom: 4, left: -16 }}

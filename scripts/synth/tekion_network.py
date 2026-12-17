@@ -18,7 +18,6 @@ so that health matches those cars too. --calibrate-report shows how well that wo
 """
 
 import argparse
-import csv
 import hashlib
 import json
 import time
@@ -30,7 +29,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 # Licence register: docs/data-licences.md. Used for calibration only, no row is copied.
 DATASETS = ["zenodo-22643868"]
-REAL = ROOT / "apps/api/app/data/used_ev_soh_cz_sk_pl.csv"
+QUANTILES = Path(__file__).with_name("real_quantiles.json")
 HEALTH_MODEL = ROOT / "apps/api/app/data/health_model.json"
 REPORT = ROOT / "docs/finals/SYNTH_CALIBRATION.md"
 
@@ -111,13 +110,12 @@ def reading_model():
 
 
 def real_cars():
-    """Age in years, km and tested health of the real cars."""
-    with REAL.open() as f:
-        rows = list(csv.DictReader(f))
-    return tuple(
-        np.array([float(r[k]) for r in rows]) / div
-        for k, div in (("age_days", YEAR), ("odometer_km", 1), ("independent_soh", 1))
-    )
+    """Age in years, km and tested health of the real cars, from the training database
+    (ML_DATABASE_URL). Only the calibration report needs them."""
+    from scripts import train_health_model
+
+    rows = train_health_model.load()
+    return (np.array([r["x"][0] for r in rows]), np.array([r["x"][1] * 10000 for r in rows]), np.array([r["y"] for r in rows]))
 
 
 def date_of(day):
@@ -147,9 +145,9 @@ def make_vins(rng, n):
 
 def make_ev_cars(rng, n, knobs):
     """Draw EVs: who they are, how old and driven at one resale moment, and how they fade."""
-    age_real, km_real, _ = real_cars()
+    real = json.loads(QUANTILES.read_text())
     grid = np.linspace(0, 1, 201)
-    age_q = np.quantile(age_real, grid)
+    age_q = np.array(real["age_years"])
 
     # Oversample, then keep cars first sold between October 2017 and December 2025.
     m = 2 * n + 200
@@ -165,10 +163,9 @@ def make_ev_cars(rng, n, knobs):
     # Yearly distance by age band: the oldest real cars drove less a year.
     age = (snap - start) / YEAR
     pace, u = np.empty(n), rng.random(n)
-    for low, high in ((0, 1), (1, 3), (3, 4), (4, 5), (5, 6), (6, 99)):
-        band = (age_real >= low) & (age_real < high)
-        mine = (age >= low) & (age < high)
-        pace[mine] = np.interp(u[mine], grid, np.quantile(km_real[band] / age_real[band], grid))
+    for band in real["km_per_year"]:
+        mine = (age >= band["from_years"]) & (age < band["to_years"])
+        pace[mine] = np.interp(u[mine], grid, band["quantiles"])
 
     model = rng.choice(len(EV_MODELS), n, p=share / share.sum())
     speed = np.array([x[4] for x in EV_MODELS])

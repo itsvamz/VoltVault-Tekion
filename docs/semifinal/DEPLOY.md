@@ -165,6 +165,10 @@ function. Each swap is a configuration change; leaving the variables unset keeps
 path. Variables: `.env.example` (Turn 10 scale block). How to start it and when to flip
 each part: `docs/scale.md`.
 
+## Battery Network (finals, optional)
+
+Off by default. Settings: `FEATURE_BULK_CONNECTOR`, `FEATURE_BATTERY_LEDGER`, `FEATURE_COHORT_MODEL`, `LEDGER_SALT`, `B2_ENDPOINT`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, and optionally `B2_REGION`, `NETWORK_STORE_DIR`, `INGEST_MEMORY`, `INGEST_THREADS`. The steps are in `docs/finals/DEPLOY_CHECKLIST.md`. The bucket can be the one for photos: exports go under `battery-network/`.
+
 ## Schema `core` (plan step 7, off by default)
 
 The main facts (dealers, vehicles, values, packs, readings, mileage, predictions, appraisals)
@@ -297,7 +301,3 @@ owner, because they read every dealer's rows.
 `ML_DATABASE_URL`, `ML_STORE_URL`, `ML_S3_ENDPOINT`, `ML_S3_KEY_ID` and `ML_S3_SECRET` belong to
 `scripts/ml` on the private training machine (`.env.ml`). The app never reads them. Do not set them
 in Vercel.
-
-## Battery Network (finals, optional)
-
-Off by default. Settings: `FEATURE_BULK_CONNECTOR`, `FEATURE_BATTERY_LEDGER`, `FEATURE_COHORT_MODEL`, `LEDGER_SALT`, `B2_ENDPOINT`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, and optionally `B2_REGION`, `NETWORK_STORE_DIR`, `INGEST_MEMORY`, `INGEST_THREADS`. The steps are in `docs/finals/DEPLOY_CHECKLIST.md`.

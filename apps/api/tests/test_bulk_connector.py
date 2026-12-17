@@ -64,6 +64,7 @@ def test_a_clean_file_is_loaded_and_scored(tmp_path):
     petrol = [visit(90 + i, 0, fuelType="GASOLINE") for i in range(5)]
     r = load(car(1) + petrol + car(2), tmp_path)
     assert r["status"] == "done" and r["rows_in"] == 13 and r["rows_clean"] == 8
+    assert r["report"]["disk_mb"] > 0 and r["report"]["memory_mb"] > 20 and r["report"]["processors"] >= 1
     assert r["report"]["not_ev"] == 5 and r["quarantined"] == {} and r["cars_scored"] == 2 and r["synthetic"] == 1
     assert {v["vin"]: round(v["odometer_km"] / ingest.KM) for v in stored("vehicles")} == {vin(1): 49000, vin(2): 49000}
     readings = stored("battery_readings")
@@ -241,3 +242,15 @@ def test_the_bucket_is_required_on_vercel(monkeypatch):
         storage.store()
     assert staff().post("/api/ingest/start", json={"filename": "x.csv", "size": 5}).status_code == 503
 
+
+
+def test_one_wrong_odometer_does_not_get_the_next_visits_held(tmp_path):
+    """The visit that disagrees with the most others is held, not the good ones after it."""
+    rows = car(1, 5)
+    rows[1] = dict(rows[1], odometer=90000)
+    r = load(rows, tmp_path)
+    assert r["quarantined"] == {"odometer_drop": 1} and stored("quarantine_row", "demo")[0]["row_number"] == 2
+    rows = car(2, 5)
+    rows[3] = dict(rows[3], odometer=12)  # the same for one that is far too low
+    r = load(rows, tmp_path, "low.csv")
+    assert r["quarantined"] == {"odometer_drop": 1} and [x["detail"] for x in stored("quarantine_row", "demo") if x["run_id"] == r["run_id"]] == ["went from 46000.0 to 12.0 miles"]

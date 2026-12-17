@@ -32,6 +32,9 @@ governance.grant("demo", "pooled_training", "2026-12-01")
 c = TestClient(main.app); c.post("/api/session", json={"role": "manager"})
 assert c.post("/api/integrations/apc/process").status_code == 200
 from scripts.platform import core_backfill, manual_migrations
+from apps.api.app.network import tables
+from apps.api.app.store import engine
+with engine.begin() as c: tables.apply(c)
 assert core_backfill.run()["demo"]["differences"] == []
 print(manual_migrations.run("roles", True))
 print(manual_migrations.run("roles", True))
@@ -162,6 +165,26 @@ print("fine")
 def test_the_website_works_as_its_own_user(place):
     env = dict(place["env"], STARTUP_MIGRATIONS="off", CORE_READS="all", LEARNING_LOOP="on", DATABASE_URL=place["urls"]["app"].render_as_string(hide_password=False))
     assert "fine" in run(USE, env)
+
+
+LEDGER = """
+from apps.api.app.network import forget, ledger, tables
+assert ledger.grant("demo", "test") == 0
+with tables.writer("demo") as c: assert ledger.add(c, "demo", [("SYN00000000000777", "2025-01-01", 93, "scan_tool", 1)]) == 1
+with tables.reader("demo") as c: assert len(tables.rows(c, "SELECT * FROM ledger_entry")) == 1
+with tables.reader("other") as c: assert tables.rows(c, "SELECT * FROM ledger_entry") == []
+assert forget.rows("demo")["ledger_entry"] == 1
+print("fine")
+"""
+
+
+@pytest.mark.parametrize("who", ["app", "migrations"])
+def test_the_battery_network_works_after_the_roles_step(place, who):
+    env = dict(place["env"], STARTUP_MIGRATIONS="off", LEDGER_SALT="test-salt-test-salt", DATABASE_URL=place["urls"][who].render_as_string(hide_password=False))
+    assert "fine" in run(LEDGER, env)
+    assert ask(place, "worker", "SELECT * FROM ledger_entry") == []  # no dealer named, no rows
+    with pytest.raises(DBAPIError, match="permission denied"):
+        ask(place, "worker", "DELETE FROM ledger_entry")
 
 
 def test_the_worker_works_as_its_own_user(place, tmp_path):

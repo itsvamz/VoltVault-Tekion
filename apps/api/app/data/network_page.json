@@ -57,36 +57,41 @@
  },
  "harness": {
   "synthetic": true,
-  "pairs": 20345,
+  "pairs": 20391,
   "results": {
    "global": {
-    "all": 2.615,
-    "cold": 2.618,
-    "coverage": 0.783
+    "all": 2.583,
+    "cold": 2.562,
+    "coverage": 0.781
    },
    "one_dealer": {
-    "all": 1.902,
-    "cold": 2.648,
-    "coverage": 0.839
+    "all": 1.859,
+    "cold": 2.56,
+    "coverage": 0.82
    },
    "network": {
-    "all": 1.806,
-    "cold": 2.428,
-    "coverage": 0.809
+    "all": 1.778,
+    "cold": 2.394,
+    "coverage": 0.821
+   },
+   "shipped": {
+    "all": 1.796,
+    "cold": 2.44,
+    "coverage": 0.813
    }
   },
   "reading_coverage": {
-   "cars": 20345,
-   "own_dealer": 0.6103,
-   "any_dealer": 0.6647
+   "cars": 20391,
+   "own_dealer": 0.6064,
+   "any_dealer": 0.6611
   },
   "faults": {
    "faults": [
     {
      "fault": "charge_as_health",
      "injected": 1100,
-     "caught": 932,
-     "missed": 168
+     "caught": 940,
+     "missed": 160
     },
     {
      "fault": "duplicate",
@@ -103,8 +108,8 @@
     {
      "fault": "km_as_miles",
      "injected": 1100,
-     "caught": 1069,
-     "missed": 31
+     "caught": 1077,
+     "missed": 23
     },
     {
      "fault": "missing_vin",
@@ -120,12 +125,12 @@
     }
    ],
    "injected": 6600,
-   "caught": 6401,
-   "recall": 0.9698,
-   "precision": 0.9955,
+   "caught": 6417,
+   "recall": 0.9723,
+   "precision": 0.9961,
    "good_rows": 103400,
-   "good_rows_stopped": 25,
-   "good_rows_changed": 4
+   "good_rows_stopped": 20,
+   "good_rows_changed": 5
   }
  }
 }

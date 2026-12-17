@@ -114,14 +114,18 @@ WHERE unit = 'MI' AND expected > 0
 --;
 UPDATE ev SET miles = fixes.conv, unit_fixed = TRUE FROM fixes WHERE ev.row_number = fixes.row_number;
 --;
--- 7. Mileage never goes down for a VIN. Blame the spike if removing it settles the car,
---    otherwise the row that went down.
+-- 7. Mileage never goes down for a VIN. Of a car's visits that disagree, hold the one that
+--    disagrees with the most others. When two disagree only with each other, hold the later one.
+--    Run until no car disagrees (ingest.run_contract).
 INSERT INTO bad
-WITH w AS (
-  SELECT row_number, miles AS m, close_date, lag(row_number) OVER car AS prow, lag(miles) OVER car AS pm, lag(miles, 2) OVER car AS pm2, lead(miles) OVER car AS nm
-  FROM good WINDOW car AS (PARTITION BY vin ORDER BY close_date, row_number))
-SELECT DISTINCT ON (blamed) blamed, 'odometer_drop', 'went from ' || round(pm) || ' to ' || round(m) || ' miles'
-FROM (SELECT *, CASE WHEN coalesce(pm2, 0) <= m + 2 AND nm IS NOT NULL AND nm < pm THEN prow ELSE row_number END AS blamed FROM w WHERE pm > m + 2);
+WITH g AS (SELECT row_number, vin, miles AS m, close_date AS d FROM good),
+pairs AS ( -- a is the earlier visit and shows more miles than b
+  SELECT a.vin, a.row_number AS arow, b.row_number AS brow, a.m AS am, b.m AS bm
+  FROM g a JOIN g b ON a.vin = b.vin AND (a.d, a.row_number) < (b.d, b.row_number) AND a.m > b.m + 2),
+sides AS (SELECT vin, arow AS row_number, FALSE AS later, am, bm FROM pairs UNION ALL SELECT vin, brow, TRUE, am, bm FROM pairs),
+votes AS (SELECT vin, row_number, count(*) AS n, bool_or(later) AS later, max(am) AS high, min(bm) AS low FROM sides GROUP BY ALL)
+SELECT DISTINCT ON (vin) row_number, 'odometer_drop', 'went from ' || round(high) || ' to ' || round(low) || ' miles'
+FROM votes ORDER BY vin, n DESC, later DESC, row_number DESC;
 --;
 -- 8. Health cannot rise by more than the two readings' noise allows. Blame the value further
 --    from a car of that age (100 less 1.64 points a year, the Zenodo cars' average).

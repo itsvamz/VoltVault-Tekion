@@ -96,28 +96,38 @@ Command: `.venv/bin/python -m scripts.ml.finals_proofs --only shape`. Report: `d
 
 **Synthetic. This checks that the pipeline works. It is not real-world accuracy.**
 
-20,345 car and dealer pairs, 6 sharing dealers, fictional makes. Each estimate is compared with the true health the generator wrote, which the pipeline never reads.
+20,391 car and dealer pairs, 6 sharing dealers, fictional makes. Each estimate is compared with the true health the generator wrote, which the pipeline never reads.
 
 | Estimate | Error, all cars | Error, cars with no reading at their dealer | 80% range covers | Range width |
 | --- | --- | --- | --- | --- |
-| Model H only, no readings | 2.62 | 2.62 | 78.3% | 8.20 |
-| One dealer's readings | 1.90 | 2.65 | 83.9% | 6.36 |
-| All sharing dealers | 1.81 | 2.43 | 80.9% | 5.55 |
+| Model H only, no readings | 2.58 | 2.56 | 78.1% | 8.23 |
+| One dealer's readings | 1.86 | 2.56 | 82.0% | 6.03 |
+| All sharing dealers | 1.78 | 2.39 | 82.1% | 5.57 |
+| All sharing dealers, shipped model file | 1.80 | 2.44 | 81.3% | 5.57 |
 
-- Cars with a battery reading: 61.0% at their own dealer, 66.5% at any sharing dealer.
-- Fault checks on the 1,000,000-row file: 6,401 of 6,600 injected faults caught (recall 97.0%, precision 99.6%). 25 good rows were stopped and 4 were changed by mistake, out of 103,400.
+- Cars with a battery reading: 60.6% at their own dealer, 66.1% at any sharing dealer.
+- Fault checks on the 1,000,000-row file: 6,417 of 6,600 injected faults caught (recall 97.2%, precision 99.6%). 20 good rows were stopped and 5 were changed by mistake, out of 103,400.
 
 | Fault | Injected | Caught | Missed |
 | --- | --- | --- | --- |
-| charge_as_health | 1,100 | 932 | 168 |
+| charge_as_health | 1,100 | 940 | 160 |
 | duplicate | 1,100 | 1,100 | 0 |
 | junk_dealer | 1,100 | 1,100 | 0 |
-| km_as_miles | 1,100 | 1,069 | 31 |
+| km_as_miles | 1,100 | 1,077 | 23 |
 | missing_vin | 1,100 | 1,100 | 0 |
 | out_of_order | 1,100 | 1,100 | 0 |
 
-What it misses: charge percentages typed under the normal health label with nothing else to give them away, and km readings on cars with too few visits to compare.
+Before one fix to the odometer check, the same file gave 6,405 caught, 32 good rows stopped and 5 changed. The fix was found on the development seed: hold the visit that disagrees with the most others, not the ones after it.
 
-One change was made after seeing a first run of this harness: cohorts ignored how far each car had driven, and cars with no reading came out worse (2.81) than Model H alone (2.62). Cohorts now use Model H's distance effect, which was learned on real cars. So this table is a check of the method, not an untouched test.
+What it misses: charge percentages typed under the normal health label with nothing else to give them away, and some km readings, about half of them on cars with only one or two visits to compare. We add no rule that holds every surprisingly low value, because it would also hide packs that are really failing.
 
-Command: `DATABASE_URL=<local> .venv/bin/python -m scripts.synth.harness`, after loading `network_1m.csv.gz`.
+Seed 19344583, drawn at random after the method and the shipped model file were frozen, and run once. The shipped row uses a model file learned on the earlier development seed. Development figures are in PROGRESS.md.
+
+Commands, on a local database: `python -m scripts.synth.tekion_network --size 1m --seed 19344583 --tag fresh`, `python -m scripts.synth.load_local data/synthetic/network_fresh.csv.gz`, `python -m scripts.synth.harness`.
+
+## 5. What did not work
+
+- **A curve instead of a line.** The square root of age did not pass rule 9 on real cars: 2.234 points of error against 2.220 for the straight line (section 3). The line stays.
+- **Pooling on the RWTH fleet cars is inconclusive.** Over nine cars it beats each car's own line by 1.86 points, but the interval, -0.50 to 5.01, includes zero. Assuming no change since the last test did better than both (section 2).
+- **More cars stop helping at about 500.** Error is 2.23 with 500 real cars and 2.22 with 1,645 (section 1). More cars make the estimate steadier, not much more accurate.
+- **Charge typed as health, with no other clue, still gets through:** 160 of 1,100 in the synthetic file (section 4).

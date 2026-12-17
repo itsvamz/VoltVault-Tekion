@@ -40,7 +40,6 @@ The demo walk was run with every flag on. EV-2505 still shows 81 to 87% and $10,
 
 - Agree on the database change, then follow `DEPLOY_CHECKLIST.md`.
 - Create the Backblaze bucket and key.
-
 ## 17 Dec 2026, evening: brought onto the live `main`
 
 The branch was built before PRs #3 and #4 reached `main`. It now sits on `0bf7a43`, with these fixes:
@@ -54,3 +53,68 @@ The branch was built before PRs #3 and #4 reached `main`. It now sits on `0bf7a4
 - `fleet_digest.json` was made again from `0bf7a43`. With the flags off, all 120 answers match it.
 
 **Checks:** pytest 580 passed, 93 skipped (SQLite); the five proofs that need the training database passed against it; Playwright 28 passed; ruff, typecheck, build and format pass.
+
+## 17 Dec 2026, evening: fresh seed and checks
+
+Done on the branch while `main` was being updated.
+
+### Fresh seed
+
+The seed was drawn by the system's random generator after the method (commit `9039cf7`) and the shipped model file were frozen. The model ran on it once and was not changed afterwards.
+
+| Synthetic figure | Development seed 20261217 | Fresh seed 19344583, official |
+| --- | --- | --- |
+| Error, all cars: Model H, one dealer, network | 2.62, 1.90, 1.81 | 2.58, 1.86, 1.78 |
+| Error, no reading at the dealer | 2.62, 2.65, 2.43 | 2.56, 2.56, 2.39 |
+| Shipped model file: all cars, no reading | Not run | 1.80, 2.44 |
+| 80% range holds, network | 80.9% | 82.1% |
+| Reading at own dealer, any sharing dealer | 61.0%, 66.5% | 60.6%, 66.1% |
+| Faults caught before the odometer fix | 6,401 of 6,600 | 6,405 of 6,600 |
+| Faults caught after it | 6,411 of 6,600 | 6,417 of 6,600 |
+| Good rows held, before and after | 25, 15 | 32, 20 |
+
+The development report is kept in `docs/ml/reports/finals_synthetic_dev.json`.
+
+### Decisions
+
+- **One change to the checks.** When a car's odometer readings disagree, hold the visit that disagrees with the most others. It was found and tested on the development seed, then scored on the fresh one.
+- **No rule for charge typed as health with no clue.** Holding every surprisingly low value would hide failing packs.
+- **The run report now records** temporary disk, memory and processors, for the Vercel rehearsal.
+- **Layout:** the fault check sits beside the held rows on wide screens, and the pipeline check comes before the cohort charts.
+
+### Tests
+
+| Suite | Passed | Failed | Skipped |
+| --- | --- | --- | --- |
+| pytest, SQLite | 376 | 0 | 5 |
+| pytest, PostgreSQL 17.5 | 378 | 0 | 3 |
+| Playwright | 24 | 0 | 1 |
+
+The generator's 8 tests passed separately. An earlier run had failures: two browser tests while the laptop was asleep, one new test that relied on row order (fixed), and an older rate-limit test that fails if the clock passes a full minute between its calls (not changed).
+
+## 17 Dec 2026, night: branch and `main` brought together
+
+Vamika put the branch on `main` (`2ef776f`) with their corrections while the evening work was still on the branch. This merge keeps their version wherever both sides had changed the same thing.
+
+### What this adds to `main`
+
+- The fresh-seed numbers, the odometer fix, "What did not work" and the wide-screen layout.
+- `test_without_migration.py`: the app runs on a database without migration 004.
+- **Separate database users:** the roles step took the network's rights away. It now gives them out again.
+- **The generator works again without the real-car file.** It uses a small file of quantiles and gives the same 50,000-row file.
+
+### Checked
+
+- **EV-2505:** 81 to 87%, $10,727 to $11,006 after the demo reading, as before. Before the reading, the top of the range is $11,169 instead of $11,170 (price rule v3).
+- **Synthetic numbers stand.** The trained health model has the same values.
+
+### Tests
+
+| Suite | Passed | Failed | Skipped |
+| --- | --- | --- | --- |
+| pytest, SQLite | 587 | 0 | 93 |
+| pytest, PostgreSQL 17.5 | 663 | 0 | 17 |
+| Playwright | 27 | 0 | 1 |
+| Smoke, flags off and on | 13 and 13 | 0 | 0 |
+
+The skipped browser test needs a local text-reading tool. `main` counts it, so the landing page says 28. The landing page says 580 backend tests, its count before this merge.

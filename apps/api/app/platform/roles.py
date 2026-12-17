@@ -69,6 +69,8 @@ def _schemas(c):
 
 
 def apply(c, change):
+    from ..network import tables as network_tables
+
     if c.dialect.name != "postgresql":
         raise SystemExit("Roles need PostgreSQL")
     app, core = _schemas(c)
@@ -93,6 +95,7 @@ def apply(c, change):
         run(f'GRANT USAGE ON SCHEMA "{app}" TO {role}')
         for table, what in rights.items():
             run(f'GRANT {what} ON "{app}"."{table}" TO {role}')
+    network_tables.grants(c, APP, OWNER)
     run(f'REVOKE ALL ON ALL TABLES IN SCHEMA "{app}" FROM {TRAINING}')
     run(f'GRANT USAGE ON SCHEMA "{app}" TO {TRAINING}')  # its name only, no table in it
     if core:
@@ -140,6 +143,8 @@ def undo(c, change):
             run(f'REVOKE ALL ON SCHEMA "{name}" FROM {role}')
     run(f'GRANT {ALL} ON ALL TABLES IN SCHEMA "{app}" TO {schema.ROLE}')  # as start-up grants it
     run(f"REVOKE {schema.ROLE} FROM {APP}, {WORKER}, {OWNER}")  # it can read every table again
+    if c.execute(text("SELECT 1 FROM pg_roles WHERE rolname='voltvault_ingest'")).scalar():
+        run(f"REVOKE voltvault_ingest FROM {APP}, {OWNER}")
     return "the roles stay, without rights here"
 
 
