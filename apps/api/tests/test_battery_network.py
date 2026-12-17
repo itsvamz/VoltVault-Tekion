@@ -136,6 +136,7 @@ def test_the_appraisal_desk_shows_other_dealers_readings_only_after_opting_in():
     seen = c.get(url).json()["readings"]
     assert [set(r) for r in seen] == [{"date", "health", "source", "grade", "synthetic"}] * 2 and "synth-d" not in json.dumps(seen)
     assert c.get("/api/battery-network/vehicles/sf-05/estimate").json()["shared_readings"] == 2
+    assert c.get("/api/battery-network/vehicles/sf-05/estimate").json()["synthetic"] is True
     assert c.get("/api/vehicles/sf-05").json() == before  # the estimate and the offer do not move
     assert c.post("/api/battery-network/consent", json={"share": False}).json()["active"] is False
     assert c.get(url).json()["readings"] == []

@@ -1,0 +1,108 @@
+.net-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--s3);
+  margin: var(--s3) 0;
+}
+.net-stats strong {
+  display: block;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.net-stats small,
+.net-note {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.net-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+.net-page .card > .btn {
+  width: auto;
+  align-self: flex-start;
+}
+.net-drop {
+  border: 2px dashed #8a958f;
+  border-radius: 12px;
+  padding: var(--s4);
+  text-align: center;
+}
+.net-drop.over {
+  border-color: var(--green-ink);
+  background: var(--green-paper-light);
+}
+.net-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: var(--s2) 0;
+}
+.net-steps li {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.net-steps li.done {
+  background: var(--green-paper-light);
+  color: var(--green-ink);
+}
+.net-steps li.now {
+  border-color: var(--green-ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+.net-scroll {
+  overflow-x: auto;
+}
+.net-scroll .tbl td,
+.net-scroll .tbl th {
+  padding: 8px 14px 8px 0;
+}
+.net-scroll th.num {
+  text-align: right;
+}
+.net-page section.card {
+  margin-top: var(--s3);
+}
+.net-page details {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+.net-page summary {
+  cursor: pointer;
+}
+.net-curves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--s3);
+}
+.net-curves h3 {
+  font-size: 15px;
+  margin: 0;
+}
+.net-tip {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--ink);
+}
+@media (max-width: 900px) {
+  /* Nine items do not fit a phone: the bar scrolls instead of squeezing its labels. */
+  .ws-mobile-nav.many {
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
+  .ws-mobile-nav.many .ws-mob-item {
+    flex: 0 0 66px;
+    text-align: center;
+  }
+}
