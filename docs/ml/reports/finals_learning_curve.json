@@ -1,0 +1,379 @@
+{
+ "proof": "network learning curve",
+ "dataset": "zenodo-22643868",
+ "model": "Model H, linear (age, odometer, pack-size band), same fitting code as the shipped model",
+ "test": "549 held-out cars from Czechia, Slovakia and Poland (development test)",
+ "test_note": "The 549 cars are development data (TECH_PLAN rule 6): they were already used to choose the linear model, so this is not a locked test.",
+ "test_cars": 549,
+ "calibration_cars": 548,
+ "seed": 20261204,
+ "intervals": {
+  "draw_interval_95": "2.5 to 97.5 percentile of the mean absolute error across the random draws of training cars; the test cars stay fixed. Draws come from one pool of 1,645 cars, so large draws share many cars and their spread is narrower than it would be with new cars.",
+  "car_bootstrap_95": "Full model only: 95% bootstrap interval that resamples the test cars. It answers a different question, so do not compare its width with the draw interval."
+ },
+ "points": [
+  {
+   "cars": 50,
+   "draws": 20,
+   "mean_abs_error": 2.369,
+   "draw_interval_95": [
+    2.214,
+    2.786
+   ],
+   "worst_draw": 2.845,
+   "coverage": 0.803,
+   "coverage_lowest_draw": 0.756,
+   "mean_width": 7.496,
+   "above_full_pct": 6.7
+  },
+  {
+   "cars": 100,
+   "draws": 20,
+   "mean_abs_error": 2.297,
+   "draw_interval_95": [
+    2.203,
+    2.467
+   ],
+   "worst_draw": 2.51,
+   "coverage": 0.81,
+   "coverage_lowest_draw": 0.763,
+   "mean_width": 7.338,
+   "above_full_pct": 3.5
+  },
+  {
+   "cars": 200,
+   "draws": 20,
+   "mean_abs_error": 2.277,
+   "draw_interval_95": [
+    2.205,
+    2.42
+   ],
+   "worst_draw": 2.432,
+   "coverage": 0.81,
+   "coverage_lowest_draw": 0.792,
+   "mean_width": 7.313,
+   "above_full_pct": 2.6
+  },
+  {
+   "cars": 500,
+   "draws": 20,
+   "mean_abs_error": 2.234,
+   "draw_interval_95": [
+    2.204,
+    2.284
+   ],
+   "worst_draw": 2.291,
+   "coverage": 0.81,
+   "coverage_lowest_draw": 0.791,
+   "mean_width": 7.118,
+   "above_full_pct": 0.6
+  },
+  {
+   "cars": 1000,
+   "draws": 20,
+   "mean_abs_error": 2.22,
+   "draw_interval_95": [
+    2.202,
+    2.239
+   ],
+   "worst_draw": 2.242,
+   "coverage": 0.81,
+   "coverage_lowest_draw": 0.801,
+   "mean_width": 7.077,
+   "above_full_pct": 0.0
+  },
+  {
+   "cars": 1645,
+   "draws": 1,
+   "mean_abs_error": 2.22,
+   "draw_interval_95": null,
+   "worst_draw": 2.22,
+   "coverage": 0.809,
+   "coverage_lowest_draw": 0.809,
+   "mean_width": 7.071,
+   "car_bootstrap_95": [
+    2.039,
+    2.411
+   ],
+   "coverage_ci": [
+    0.778,
+    0.838
+   ],
+   "above_full_pct": 0.0
+  }
+ ],
+ "by_age_group": [
+  {
+   "from_years": 3,
+   "to_years": 4,
+   "test_cars": 133,
+   "points": [
+    {
+     "cars": 50,
+     "draws": 20,
+     "mean_abs_error": 1.735,
+     "draw_interval_95": [
+      1.543,
+      2.094
+     ],
+     "worst_draw": 2.221,
+     "coverage": 0.825,
+     "coverage_lowest_draw": 0.759,
+     "mean_width": 5.641
+    },
+    {
+     "cars": 100,
+     "draws": 20,
+     "mean_abs_error": 1.626,
+     "draw_interval_95": [
+      1.527,
+      1.764
+     ],
+     "worst_draw": 1.766,
+     "coverage": 0.85,
+     "coverage_lowest_draw": 0.82,
+     "mean_width": 5.645
+    },
+    {
+     "cars": 200,
+     "draws": 20,
+     "mean_abs_error": 1.666,
+     "draw_interval_95": [
+      1.522,
+      1.927
+     ],
+     "worst_draw": 1.982,
+     "coverage": 0.838,
+     "coverage_lowest_draw": 0.797,
+     "mean_width": 5.552
+    },
+    {
+     "cars": 500,
+     "draws": 20,
+     "mean_abs_error": 1.638,
+     "draw_interval_95": [
+      1.58,
+      1.698
+     ],
+     "worst_draw": 1.702,
+     "coverage": 0.845,
+     "coverage_lowest_draw": 0.82,
+     "mean_width": 5.469
+    },
+    {
+     "cars": 1000,
+     "draws": 20,
+     "mean_abs_error": 1.615,
+     "draw_interval_95": [
+      1.581,
+      1.649
+     ],
+     "worst_draw": 1.652,
+     "coverage": 0.855,
+     "coverage_lowest_draw": 0.835,
+     "mean_width": 5.546
+    },
+    {
+     "cars": 1645,
+     "draws": 1,
+     "mean_abs_error": 1.623,
+     "draw_interval_95": null,
+     "worst_draw": 1.623,
+     "coverage": 0.857,
+     "coverage_lowest_draw": 0.857,
+     "mean_width": 5.562,
+     "car_bootstrap_95": [
+      1.412,
+      1.88
+     ],
+     "coverage_ci": [
+      0.797,
+      0.91
+     ]
+    }
+   ]
+  },
+  {
+   "from_years": 4,
+   "to_years": 5,
+   "test_cars": 148,
+   "points": [
+    {
+     "cars": 50,
+     "draws": 20,
+     "mean_abs_error": 1.945,
+     "draw_interval_95": [
+      1.814,
+      2.27
+     ],
+     "worst_draw": 2.394,
+     "coverage": 0.805,
+     "coverage_lowest_draw": 0.743,
+     "mean_width": 5.918
+    },
+    {
+     "cars": 100,
+     "draws": 20,
+     "mean_abs_error": 1.873,
+     "draw_interval_95": [
+      1.807,
+      2.021
+     ],
+     "worst_draw": 2.051,
+     "coverage": 0.806,
+     "coverage_lowest_draw": 0.736,
+     "mean_width": 5.734
+    },
+    {
+     "cars": 200,
+     "draws": 20,
+     "mean_abs_error": 1.871,
+     "draw_interval_95": [
+      1.786,
+      2.04
+     ],
+     "worst_draw": 2.102,
+     "coverage": 0.811,
+     "coverage_lowest_draw": 0.736,
+     "mean_width": 5.763
+    },
+    {
+     "cars": 500,
+     "draws": 20,
+     "mean_abs_error": 1.826,
+     "draw_interval_95": [
+      1.798,
+      1.891
+     ],
+     "worst_draw": 1.899,
+     "coverage": 0.813,
+     "coverage_lowest_draw": 0.777,
+     "mean_width": 5.599
+    },
+    {
+     "cars": 1000,
+     "draws": 20,
+     "mean_abs_error": 1.811,
+     "draw_interval_95": [
+      1.798,
+      1.828
+     ],
+     "worst_draw": 1.835,
+     "coverage": 0.809,
+     "coverage_lowest_draw": 0.797,
+     "mean_width": 5.521
+    },
+    {
+     "cars": 1645,
+     "draws": 1,
+     "mean_abs_error": 1.809,
+     "draw_interval_95": null,
+     "worst_draw": 1.809,
+     "coverage": 0.811,
+     "coverage_lowest_draw": 0.811,
+     "mean_width": 5.531,
+     "car_bootstrap_95": [
+      1.495,
+      2.137
+     ],
+     "coverage_ci": [
+      0.743,
+      0.872
+     ]
+    }
+   ]
+  },
+  {
+   "from_years": 5,
+   "to_years": 7,
+   "test_cars": 182,
+   "points": [
+    {
+     "cars": 50,
+     "draws": 20,
+     "mean_abs_error": 3.008,
+     "draw_interval_95": [
+      2.75,
+      3.635
+     ],
+     "worst_draw": 3.834,
+     "coverage": 0.758,
+     "coverage_lowest_draw": 0.72,
+     "mean_width": 8.774
+    },
+    {
+     "cars": 100,
+     "draws": 20,
+     "mean_abs_error": 3.018,
+     "draw_interval_95": [
+      2.769,
+      3.428
+     ],
+     "worst_draw": 3.462,
+     "coverage": 0.756,
+     "coverage_lowest_draw": 0.725,
+     "mean_width": 8.682
+    },
+    {
+     "cars": 200,
+     "draws": 20,
+     "mean_abs_error": 2.965,
+     "draw_interval_95": [
+      2.761,
+      3.232
+     ],
+     "worst_draw": 3.234,
+     "coverage": 0.757,
+     "coverage_lowest_draw": 0.725,
+     "mean_width": 8.639
+    },
+    {
+     "cars": 500,
+     "draws": 20,
+     "mean_abs_error": 2.945,
+     "draw_interval_95": [
+      2.846,
+      3.065
+     ],
+     "worst_draw": 3.087,
+     "coverage": 0.749,
+     "coverage_lowest_draw": 0.714,
+     "mean_width": 8.464
+    },
+    {
+     "cars": 1000,
+     "draws": 20,
+     "mean_abs_error": 2.942,
+     "draw_interval_95": [
+      2.876,
+      3.001
+     ],
+     "worst_draw": 3.011,
+     "coverage": 0.744,
+     "coverage_lowest_draw": 0.714,
+     "mean_width": 8.366
+    },
+    {
+     "cars": 1645,
+     "draws": 1,
+     "mean_abs_error": 2.94,
+     "draw_interval_95": null,
+     "worst_draw": 2.94,
+     "coverage": 0.742,
+     "coverage_lowest_draw": 0.742,
+     "mean_width": 8.372,
+     "car_bootstrap_95": [
+      2.673,
+      3.247
+     ],
+     "coverage_ci": [
+      0.676,
+      0.802
+     ]
+    }
+   ]
+  }
+ ],
+ "flat_from_cars": 500,
+ "flat_rule": "First size whose mean error is within 2% of the full model's"
+}
