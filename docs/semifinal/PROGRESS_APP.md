@@ -93,3 +93,84 @@ export LEARNING_LOOP=on DATABASE_URL='<app database>' CAR_KEY_SECRET='<the one s
 - **L outcomes:** the first test at or below 80% gives the longest the crossing can have taken, so the row says `at_most`.
 - **Drift marks** follow the existing alert, which can fire on few tests. The mark says how many tests it rests on.
 - **The staff queue on US dealers** fills the locked test first. This is the rule already in force.
+
+## Step 9: app schema, part 2 (17 Dec 2026)
+
+**Done on local databases only.** No live database, Vercel project or real key was used. With the settings at their defaults the screens behave as before.
+
+### Every new setting
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `CORE_WRITES` (step 7) | off | Saves to `core` as well as `records` |
+| `LEARNING_LOOP` (step 8) | off | Saves predictions and outcomes |
+| `CORE_READS` | empty | Types read from `core`: a list, or `all`. Ignored unless `CORE_WRITES=on` |
+| `B2_PHOTOS` | off | New photos go to the private bucket |
+| `B2_ENDPOINT`, `B2_REGION`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APPLICATION_KEY` | empty | The bucket and its key |
+| `B2_MAX_BYTES` | 1,000,000,000 | Photos go to the database again above this |
+
+A changed setting takes effect at the next restart or redeploy. No data moves.
+
+### What changed
+- **Tables:** Alembic `0004` adds visits, deals, reports, photo records, consent, the audit log and the access log, then the links from readings to visits and photos. Row-level security is on for all of them. A report's contents never change and must hold a masked VIN. The logs only grow.
+- **Reads:** one setting per type moves reads to `core` and back. Looking up one car's records uses an index.
+- **Photos:** signed requests over httpx, no boto3. Served only through the signed-in API, and checked against a checksum first. If the bucket fails or is full, the photo goes to the database.
+- **Trade-in fuel type** (Vamika's request): `trade_fuel_type` in `apc.map_deal`, the CSV import, the clean `deals` table and `dbt/models/clean/deals.sql`. It has no setting, because it only adds a column that no screen shows.
+- **Not changed:** `public_tokens` stays outside row-level security. No old copy was dropped. `records.payload` stays text.
+
+### Run by hand only
+- `alembic upgrade head`, then `scripts.platform.core_backfill`
+- `scripts.platform.manual_migrations`: `record-keys`, `reading-methods`, `raw-events`, `raw-events-undo`
+- `scripts.platform.move_photos`
+
+### Done when
+| Check | Result |
+| --- | --- |
+| Every screen is the same from both copies | Every GET route, as manager, technician, sales and signed out, plus the training rows: same answers from `records`, from `core`, and from `records` again |
+| Playwright both ways | Both 19 passed, 1 skipped. After the `core` run: 436 records compared, 0 differences |
+| Whole Postgres suite with the settings on | 958 records at 28 dealers, 0 differences |
+| Photos | Passed against the local MinIO, including a refused visitor and a wrong key |
+| dbt and the worker agree | Identical tables with `raw_events` as text and as JSONB |
+
+### Test counts
+| Run | Passed | Failed | Skipped |
+| --- | --- | --- | --- |
+| pytest, SQLite, settings off | 459 | 0 | 38 |
+| pytest, PostgreSQL 17.5, settings off | 486 | 0 | 11 |
+| pytest, PostgreSQL 17.5, `CORE_WRITES=on`, `CORE_READS=all`, `LEARNING_LOOP=on` | 477 | 9 | 11 |
+| Playwright, Chromium, settings off (SQLite) | 19 | 0 | 1 |
+| Playwright, Chromium, the same three settings on (PostgreSQL) | 19 | 0 | 1 |
+
+The 9 failures are test data that `core` refuses: 8 agent tests give several cars one VIN, and one workflow test saves a report for a car that is not on file. The MinIO test is one of the skipped ones in these runs; it passed on its own. ruff, typecheck, build, format check and function size pass.
+
+### Bugs the checks found, now fixed
+- With `CORE_WRITES=on` but no `core` tables, an error was logged at every save. That blocked a cold start whose output nobody read. It is now logged once.
+- A photo uploaded twice kept its first time in `core`.
+- 99 came back as 99.0, which would have changed a report's hash.
+
+### Cost
+Median of 40 requests as manager, demo data, local Postgres in Docker, `CORE_WRITES=on`:
+
+| Page | From `records` | From `core` |
+| --- | --- | --- |
+| Vehicle list | 243.2 ms, 84 database calls | 237.5 ms, 88 calls |
+| One car | 63.3 ms, 13 calls | 21.4 ms, 23 calls |
+| Circularity | 227.6 ms, 79 calls | 231.3 ms, 83 calls |
+
+A hosted database adds network time to every call, so measure on a Neon test branch first.
+
+### Decisions
+- **Only deals, repair orders and consent** are copied from the clean Tekion tables. The pipeline still works on its own tables.
+- **A repair-order number** belongs to one row per dealer. A second row with the same number keeps it in `extra`.
+- **An event time that cannot be read** is now stored as empty, not as text. The original stays in the event.
+
+### For Vamika
+- Merging `semifinal` into `main` would change the live demo through work already on `semifinal` (price rule v3, the prediction API), not through these steps.
+- `trade_fuel_type` is ready to use. It is empty for deals received before this change.
+- `test_agent.py`: give each car its own VIN. `test_workflow.py`, `test_public_token_other_dealer_and_rate_limit`: save the car before its report.
+- The five `ML_` names are in `.env.example` and `DEPLOY.md`, and the security notes name `scripts/ml/sources/zenodo.py`.
+
+### Needs the team
+- A Neon test branch, and a private B2 bucket with its own key and encryption on.
+- Both: say yes before any script above runs on the live database.
+- Do not turn on `B2_PHOTOS` for a real dealer until step 12 also deletes photos from the bucket.
+- Vamika: confirm that previews have their own database.

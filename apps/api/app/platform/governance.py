@@ -18,7 +18,7 @@ import uuid
 from sqlalchemy import text
 
 from ..store import delete, engine, now, serialize_write
-from .. import switches
+from .. import core_schema, switches
 from . import staff_tests
 from .schema import CLEAN, TABLES, scoped
 
@@ -38,17 +38,27 @@ def grant(dealer, scope, signed_date):
                 text("INSERT INTO data_consent (dealer_id, scope, signed_date, source, received_at, modified_at, synthetic) VALUES (:d, :s, :sd, 'dealer agreement', :t, :t, 0)"),
                 values,
             )
+        core_schema.mirror(c, "data_consent", scope, dealer)
 
 
 def revoke(dealer, scope):
     with scoped(dealer) as c:
         c.execute(text("UPDATE data_consent SET revoked_at=:t, modified_at=:t WHERE dealer_id=:d AND scope=:s"), {"d": dealer, "s": scope, "t": now()})
+        core_schema.mirror(c, "data_consent", scope, dealer)
 
 
 def scopes(dealer, include_revoked=False):
     with scoped(dealer, write=False) as c:
-        rows = c.execute(text("SELECT scope, signed_date, revoked_at FROM data_consent WHERE dealer_id=:d"), {"d": dealer}).all()
-    return {r[0]: {"signed_date": r[1], "revoked_at": r[2]} for r in rows if include_revoked or not r[2]}
+        rows = _rows(c, "data_consent", dealer)
+    return {r["scope"]: {"signed_date": r["signed_date"], "revoked_at": r["revoked_at"]} for r in rows if include_revoked or not r["revoked_at"]}
+
+
+def _rows(c, table, dealer):
+    """A clean table's rows, from `core` when CORE_READS names that kind."""
+    kind = core_schema.MIRRORED.get(table)
+    if kind and core_schema.reading(c, kind):
+        return core_schema.all_records(c, kind, dealer)
+    return [dict(r._mapping) for r in c.execute(text(f"SELECT * FROM {table} WHERE dealer_id=:d"), {"d": dealer})]
 
 
 def _dealer_ids():
@@ -79,7 +89,7 @@ def dealer_rows(table, dealer):
     if table not in CLEAN:
         raise ValueError("Not a clean data table")
     with scoped(dealer, write=False) as c:
-        return [dict(r._mapping) for r in c.execute(text(f"SELECT * FROM {table} WHERE dealer_id=:d"), {"d": dealer})]
+        return _rows(c, table, dealer)
 
 
 def delete_dealer(dealer, requested_by):
@@ -90,6 +100,7 @@ def delete_dealer(dealer, requested_by):
         for table in TABLES:
             counts[table] = c.execute(text(f"DELETE FROM {table} WHERE dealer_id=:d"), {"d": dealer}).rowcount
         c.execute(text("DELETE FROM platform_dealers WHERE dealer_id=:d"), {"d": dealer})
+        core_schema.mirror_deleted(c, dealer)
     with engine.begin() as c:
         serialize_write(c, "60s", dealer)
         rows = [(k, i, json.loads(p)) for k, i, p in c.execute(text("SELECT kind, id, payload FROM records WHERE dealer=:d"), {"d": dealer})]

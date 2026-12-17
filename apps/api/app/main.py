@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from PIL import Image
 import qrcode
-from .store import engine, migrate, seed, put, get, all_records, now, today
+from .store import engine, migrate, seed, put, get, all_records, for_vehicle, now, today
 from .store import DATABASE, PERSISTENT
 from .domain import assess, appraisal, remaining_life, POLICY
 from .pricing import battery_pricing
@@ -196,7 +196,7 @@ def vehicle(s, id, a):
 
 
 def readings(s, id, a):
-    return [r for r in all_records(s, "reading", a["dealer"]) if r["vehicle"] == id]
+    return for_vehicle(s, "reading", id, a["dealer"])
 
 
 def evidence_state(s, v, a):
@@ -344,6 +344,7 @@ def vehicles(a=Depends(actor), s=Depends(db), offset: int = 0, limit: int = 50):
     if offset < 0 or not 1 <= limit <= 100:
         fail("pagination", "Invalid page range")
     vs = sorted(all_records(s, "vehicle", a["dealer"]), key=lambda v: v["stock"])
+    all_records(s, "reading", a["dealer"])  # once for the list, not once per car
     return {
         "items": [staff_summary(detail(s, v, a), a["role"]) for v in vs[offset : offset + limit]],
         "total": len(vs),
@@ -364,6 +365,7 @@ def forecast_backtest(a=Depends(actor), s=Depends(db)):
     from .forecast import backtest
 
     events = all_records(s, "event", a["dealer"])
+    all_records(s, "reading", a["dealer"])
     cases = [
         (v, readings(s, v["id"], a), [e for e in events if e["vehicle"] == v["id"]])
         for v in sorted(all_records(s, "vehicle", a["dealer"]), key=lambda v: v["stock"])
@@ -381,6 +383,7 @@ def _fleet_plan(a, s):
     from . import circularity
 
     events = all_records(s, "event", a["dealer"])
+    all_records(s, "reading", a["dealer"])  # once for the fleet, not once per car
     items = []
     for v in sorted(all_records(s, "vehicle", a["dealer"]), key=lambda v: v["stock"]):
         base = detail(s, v, a)
@@ -398,17 +401,16 @@ def one(id: str, a=Depends(actor), s=Depends(db)):
     predictions.save_shown(s, v, a["dealer"])
     result = dict(
         base,
-        packs=[p for p in all_records(s, "pack", a["dealer"]) if p["vehicle"] == id],
+        packs=for_vehicle(s, "pack", id, a["dealer"]),
         readings=readings(s, id, a),
         events=events,
         forecast=forecast(v, base["readings"], base["assessment"], events, today()),
         circularity=_circularity_one(v, base, events),
         decisions=[
             dict(d, newer_evidence=d["revision"] != v["revision"])
-            for d in all_records(s, "decision", a["dealer"])
-            if d["vehicle"] == id
+            for d in for_vehicle(s, "decision", id, a["dealer"])
         ],
-        activity=[e for e in all_records(s, "audit", a["dealer"]) if e["entity"] == id],
+        activity=for_vehicle(s, "audit", id, a["dealer"]),
     )
     return staff_summary(result, a["role"])
 
@@ -620,10 +622,10 @@ async def upload(file: UploadFile = File(...), a=Depends(actor), s=Depends(db)):
         fail("image", "Upload a readable PNG, JPEG or WebP image")
     # The id hashes the original bytes, so re-uploading the same photo is still detected.
     id = hashlib.sha256(content).hexdigest()
-    images.save(s, id, jpeg, a["dealer"])
+    stored = images.save(s, id, jpeg, a["dealer"])
     from .adapters.extraction import configured
 
-    put(s, "attachment", id, {"id": id, "created_at": now()}, a["dealer"])
+    put(s, "attachment", id, {"id": id, "created_at": now(), **stored}, a["dealer"])
     return {
         "id": id,
         "url": f"/api/attachments/{id}",
@@ -860,7 +862,7 @@ def _create_report(s, v, a, valid_days, rid=None, token=None, generated_at=None)
         "limitations": limitations,
     }
     rid = rid or uid()
-    version = 1 + sum(r["vehicle"] == id for r in all_records(s, "report", a["dealer"]))
+    version = 1 + len(for_vehicle(s, "report", id, a["dealer"]))
     payload["version"] = version
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     r = {

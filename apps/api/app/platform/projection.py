@@ -77,8 +77,8 @@ def vehicle(s, dealer, row, source, synthetic=False, ro=None):
     if synthetic:
         v["synthetic"] = True
         v["scenario"] = "APC sandbox (synthetic)"
-    put(s, "visit", v["id"], {"id": v["id"], "vehicle": v["id"], "ro": ro or "Not given", "state": "Inspection open"}, dealer)
     put(s, "vehicle", v["id"], v, dealer)
+    put(s, "visit", v["id"], {"id": v["id"], "vehicle": v["id"], "ro": ro or "Not given", "state": "Inspection open"}, dealer)
     history(s, dealer, row["vin"], synthetic)
     return "created"
 

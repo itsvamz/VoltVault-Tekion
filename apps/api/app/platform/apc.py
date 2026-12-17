@@ -310,6 +310,8 @@ def map_deal(data):
         "trade_year": int(_number(trade.get("year"))) if _number(trade.get("year")) else None,
         "trade_make": (str(trade.get("make")).strip() or None) if trade.get("make") else None,
         "trade_model": (str(trade.get("model")).strip() or None) if trade.get("model") else None,
+        # A deal is kept when either car is electric, so this says whether the trade-in is.
+        "trade_fuel_type": str(trade.get("fuelType") or (trade.get("vehicle") or {}).get("fuelType") or "").upper() or None,
         "disposal_price": _number(data.get("salePrice")) if kind in ("retail", "wholesale") else None,
         "sale_price": _number(data.get("salePrice")),
         "modified_at": modified,
@@ -349,6 +351,7 @@ CSV_DEALS = {
     "trade_acv": ("tradeacv", "tradeinacv", "acv", "actualcashvalue"),
     "trade_allowance": ("tradeallowance", "allowance"),
     "recon_cost": ("reconcost", "reconditioningcost", "recon"),
+    "trade_fuel_type": ("tradefueltype", "tradeinfueltype", "tradefuel"),
     "trade_odometer": ("tradeodometer", "tradeinodometer", "trademileage"),
 }
 

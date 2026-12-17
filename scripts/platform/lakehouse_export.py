@@ -21,6 +21,8 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import text
 
+from apps.api.app.platform.schema import as_iso, as_json
+
 NAMESPACE, TABLE = "voltvault", "raw_events"
 COLUMNS = ("id", "dealer_id", "source", "event_id", "type", "occurred_at", "received_at", "received_date",
            "payload", "status", "attempts", "processed_at", "synthetic")
@@ -31,14 +33,15 @@ def to_row(r):
     received = datetime.fromisoformat(str(r["received_at"]).replace("Z", "+00:00"))
     if received.tzinfo is None:
         received = received.replace(tzinfo=timezone.utc)
+    r = {k: as_iso(v) for k, v in r.items()}
     try:
-        synthetic = bool(json.loads(r["payload"]).get("synthetic"))
+        synthetic = bool(as_json(r["payload"]).get("synthetic"))
     except (TypeError, ValueError, AttributeError):
         synthetic = False
     return {
         "id": r["id"], "dealer_id": r["dealer_id"], "source": r["source"], "event_id": r["event_id"], "type": r["type"],
         "occurred_at": r.get("occurred_at"), "received_at": received, "received_date": received.date(),
-        "payload": r["payload"], "status": r["status"], "attempts": int(r.get("attempts") or 0),
+        "payload": r["payload"] if isinstance(r["payload"], str) else json.dumps(r["payload"]), "status": r["status"], "attempts": int(r.get("attempts") or 0),
         "processed_at": r.get("processed_at"), "synthetic": synthetic,
     }
 
@@ -55,7 +58,7 @@ def read_rows(since=None):
             args = {"d": d["dealer_id"]}
             if since:
                 q += " AND received_at >= :s"
-                args["s"] = since.isoformat()
+                args["s"] = since.isoformat() + "T00:00:00+00:00"
             out.extend(to_row(dict(m._mapping)) for m in c.execute(text(q), args))
     return out
 

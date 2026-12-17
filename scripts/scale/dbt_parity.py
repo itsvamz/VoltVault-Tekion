@@ -30,7 +30,7 @@ COLUMNS = {
     "battery_readings": ("dealer_id", "id", "vin", "date", "value", "unit", "kind", "measurement", "tool", "confirmed_by", "repair_order_id",
                          "state", "method", "pack", "modified_at"),
     "deals": ("dealer_id", "deal_id", "vin", "date", "deal_type", "trade_vin", "trade_acv", "trade_allowance", "recon_cost", "trade_odometer_km",
-              "trade_year", "trade_make", "trade_model", "disposal_price", "sale_price", "modified_at"),
+              "trade_year", "trade_make", "trade_model", "trade_fuel_type", "disposal_price", "sale_price", "modified_at"),
     "odometer_events": ("dealer_id", "id", "vin", "date", "km", "modified_at"),
 }
 FILTER = {"battery_readings": "kind = 'diagnostic_test'"}

@@ -12,11 +12,14 @@ transaction, and `scoped()` switches to the non-owner role `voltvault_dealer` so
 policies apply even when the app connects as the table owner or a superuser.
 """
 
+import json
 import logging
 from contextlib import contextmanager
+from datetime import datetime, timezone
 
 from sqlalchemy import text
 
+from .. import core_schema
 from ..store import engine, serialize_write
 
 log = logging.getLogger("voltvault.platform")
@@ -36,7 +39,7 @@ TABLES = {
     "odometer_events": f"id VARCHAR(120) NOT NULL, vin VARCHAR(17) NOT NULL, date VARCHAR(10) NOT NULL, km REAL NOT NULL, {COMMON}, PRIMARY KEY (dealer_id, id)",
     "battery_readings": f"id VARCHAR(160) NOT NULL, vin VARCHAR(17) NOT NULL, date VARCHAR(10), value REAL, unit VARCHAR(10), kind VARCHAR(30) NOT NULL, measurement VARCHAR(30), tool VARCHAR(80), confirmed_by VARCHAR(60), repair_order_id VARCHAR(60), state VARCHAR(30) NOT NULL, extractor VARCHAR(80), method {METHOD}, pack {PACK}, {COMMON}, PRIMARY KEY (dealer_id, id)",
     "service_visits": f"ro_id VARCHAR(60) NOT NULL, vin VARCHAR(17) NOT NULL, date VARCHAR(10), op_codes TEXT, battery_result REAL, odometer_km REAL, pack_replaced {FLAG}, {COMMON}, PRIMARY KEY (dealer_id, ro_id)",
-    "deals": f"deal_id VARCHAR(80) NOT NULL, vin VARCHAR(17), date VARCHAR(10), deal_type VARCHAR(20), trade_vin VARCHAR(17), trade_acv REAL, trade_allowance REAL, recon_cost REAL, disposal_price REAL, sale_price REAL, year INTEGER, make VARCHAR(60), model VARCHAR(80), odometer_km REAL, battery_health REAL, trade_odometer_km REAL, trade_year INTEGER, trade_make VARCHAR(60), trade_model VARCHAR(80), {COMMON}, PRIMARY KEY (dealer_id, deal_id)",
+    "deals": f"deal_id VARCHAR(80) NOT NULL, vin VARCHAR(17), date VARCHAR(10), deal_type VARCHAR(20), trade_vin VARCHAR(17), trade_acv REAL, trade_allowance REAL, recon_cost REAL, disposal_price REAL, sale_price REAL, year INTEGER, make VARCHAR(60), model VARCHAR(80), odometer_km REAL, battery_health REAL, trade_odometer_km REAL, trade_year INTEGER, trade_make VARCHAR(60), trade_model VARCHAR(80), trade_fuel_type VARCHAR(30), {COMMON}, PRIMARY KEY (dealer_id, deal_id)",
     "appraisals": f"appraisal_id VARCHAR(100) NOT NULL, vin VARCHAR(17) NOT NULL, model_versions TEXT, inputs TEXT, offer_low REAL, offer_high REAL, accepted REAL, approver VARCHAR(40), outcome TEXT, {COMMON}, PRIMARY KEY (dealer_id, appraisal_id)",
     "data_consent": f"scope VARCHAR(30) NOT NULL, signed_date VARCHAR(10) NOT NULL, revoked_at VARCHAR(40), {COMMON}, PRIMARY KEY (dealer_id, scope)",
     # Platform bookkeeping.
@@ -73,7 +76,8 @@ _rls = {"available": False}
 
 # Columns added after a table first shipped; migrate() adds them to existing databases.
 ADDED = {
-    "deals": {"trade_odometer_km": "REAL", "trade_year": "INTEGER", "trade_make": "VARCHAR(60)", "trade_model": "VARCHAR(80)"},  # Turn 8
+    "deals": {"trade_odometer_km": "REAL", "trade_year": "INTEGER", "trade_make": "VARCHAR(60)", "trade_model": "VARCHAR(80)",  # Turn 8
+              "trade_fuel_type": "VARCHAR(30)"},  # plan step 9
     "battery_readings": {"method": METHOD, "pack": PACK},
     "service_visits": {"pack_replaced": FLAG},
 }
@@ -143,6 +147,16 @@ def _setup_role():
 def rls_enforced():
     return engine.dialect.name == "postgresql" and _rls["available"]
 
+def as_json(x):
+    """A payload, whether its column is TEXT or JSONB (manual_migrations raw-events)."""
+    return json.loads(x) if isinstance(x, str) else x
+
+
+def as_iso(x):
+    """A time as ISO text, whether its column is text or TIMESTAMPTZ."""
+    return x.astimezone(timezone.utc).isoformat() if isinstance(x, datetime) else x
+
+
 def scope(c, dealer):
     """Bind a transaction to one dealer: SET LOCAL app.dealer and, on PostgreSQL with the
     role available, SET LOCAL ROLE so the dealer_isolation policies apply."""
@@ -168,3 +182,4 @@ def purge(dealer):
         for name in TABLES:
             c.execute(text(f"DELETE FROM {name} WHERE dealer_id=:d"), {"d": dealer})
         c.execute(text("DELETE FROM platform_dealers WHERE dealer_id=:d"), {"d": dealer})
+        core_schema.mirror_deleted(c, dealer)

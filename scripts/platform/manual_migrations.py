@@ -7,6 +7,9 @@ Steps:
   record-keys      a database from before dealers were kept apart: rebuild `records` with the
                    dealer in its key, and add missing report links
   reading-methods  tool reports stored before readings had a method: mark them bms_estimate
+  raw-events       store webhook payloads as JSONB and their times as TIMESTAMPTZ. PostgreSQL
+                   only. It locks the table while it rewrites it, so stop the worker first
+  raw-events-undo  back to text
 
 Back up first. On the live database each step needs a yes from both of us.
 """
@@ -48,7 +51,53 @@ def reading_methods(c, apply):
     return f"{n} tool reports without a method"
 
 
-STEPS = {"record-keys": record_keys, "reading-methods": reading_methods}
+JSONS, TIMES = ("payload", "outcome"), ("occurred_at", "received_at", "claimed_at", "processed_at")
+
+
+def _raw_types(c):
+    if c.dialect.name != "postgresql":
+        raise SystemExit("This step is for PostgreSQL")
+    rows = c.execute(text("SELECT column_name, data_type FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='raw_events'"))
+    return dict(rows.all())
+
+
+def _no_views(c):
+    """PostgreSQL will not change a column that a view reads. The views are dbt's to rebuild, so
+    say which they are instead of dropping them."""
+    views = c.execute(text("""SELECT DISTINCT r.ev_class::regclass::text FROM pg_depend d JOIN pg_rewrite r ON r.oid = d.objid
+        WHERE d.refobjid = to_regclass('raw_events') AND d.classid = 'pg_rewrite'::regclass AND r.ev_class <> d.refobjid""")).scalars().all()
+    if views:
+        raise SystemExit(f"These views read raw_events: {', '.join(sorted(views))}. Drop them, run this step, then run `dbt build`. Nothing changed")
+
+
+def raw_events(c, apply):
+    if _raw_types(c)["payload"] == "jsonb":
+        return "raw_events is already JSONB and TIMESTAMPTZ"
+    c.execute(text("SET LOCAL timezone = 'UTC'"))  # a time without a zone means UTC
+    checks = " OR ".join([f"NOT pg_input_is_valid({k}, 'jsonb')" for k in JSONS] + [f"NOT pg_input_is_valid({k}, 'timestamptz')" for k in TIMES])
+    total, bad = c.execute(text(f"SELECT COUNT(*), COUNT(*) FILTER (WHERE {checks}) FROM raw_events")).one()
+    if apply:
+        if bad:
+            raise SystemExit(f"{bad} events hold a value that does not convert. Nothing changed")
+        _no_views(c)
+        changes = [f"ALTER COLUMN {k} TYPE JSONB USING {k}::jsonb" for k in JSONS] + [f"ALTER COLUMN {k} TYPE TIMESTAMPTZ USING {k}::timestamptz" for k in TIMES]
+        c.execute(text("ALTER TABLE raw_events " + ", ".join(changes)))
+    return f"{total} events, {bad} that do not convert"
+
+
+def raw_events_undo(c, apply):
+    if _raw_types(c)["payload"] != "jsonb":
+        return "raw_events is already text"
+    if apply:
+        _no_views(c)
+        c.execute(text("SET LOCAL timezone = 'UTC'"))
+        iso = "to_char({k}, 'YYYY-MM-DD\"T\"HH24\\:MI\\:SS.US\"+00\\:00\"')"
+        changes = [f"ALTER COLUMN {k} TYPE TEXT USING {k}::text" for k in JSONS] + [f"ALTER COLUMN {k} TYPE VARCHAR(40) USING {iso.format(k=k)}" for k in TIMES]
+        c.execute(text("ALTER TABLE raw_events " + ", ".join(changes)))
+    return f"{c.execute(text('SELECT COUNT(*) FROM raw_events')).scalar()} events"
+
+
+STEPS = {"record-keys": record_keys, "reading-methods": reading_methods, "raw-events": raw_events, "raw-events-undo": raw_events_undo}
 
 
 def run(step, apply=False, eng=engine):

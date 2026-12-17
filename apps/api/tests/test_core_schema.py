@@ -69,9 +69,11 @@ def differences(eng, dealer="a"):
 
 
 def test_a_value_its_column_cannot_hold_is_kept_exactly():
-    columns, rest = core.split("decision", {"id": "d", "vehicle": "v", "base": 100.123, "accepted": 8300, "at": "not a time", "reason": "", "note": {"a": 1}})
+    columns, rest = core.split("decision", {"id": "d", "vehicle": "v", "base": 100.123, "accepted": 8300.0, "at": "not a time", "reason": "", "note": {"a": 1}})
     assert float(columns["base"]) == 100.12 and columns["decided_at"] is None
     assert rest == {"base": 100.123, "at": "not a time", "note": {"a": 1}}
+    columns, rest = core.split("reading", {"id": "r", "vehicle": "v", "pack": "original", "value": 99})
+    assert columns["health"] == 99 and json.dumps(rest) == '{"value": 99}'  # not 99.0
 
 
 def test_predictions_behind_an_offer_come_only_from_what_the_decision_stored():
@@ -84,6 +86,7 @@ def test_predictions_behind_an_offer_come_only_from_what_the_decision_stored():
 
 def test_saving_a_prediction_works_without_core_and_checks_its_shape(monkeypatch):
     monkeypatch.delenv("CORE_WRITES", raising=False)
+    monkeypatch.delenv("LEARNING_LOOP", raising=False)
     store.migrate()
     with Session(engine) as s:
         assert predictions.record(s, "shape-test", "v1", [OUTPUT]) is None  # off by default
@@ -183,7 +186,7 @@ def test_every_table_has_a_dealer_policy_that_binds_its_owner(db):
     with db.connect() as c:
         rows = c.execute(text("SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relkind='r' AND relnamespace=CAST(:s AS regnamespace)"), {"s": f'"{core.name(c)}"'}).all()
         links = c.execute(text("SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE contype='f' AND connamespace=CAST(:s AS regnamespace)"), {"s": f'"{core.name(c)}"'}).all()
-    assert len(rows) == 10 and all(r[1] and r[2] for r in rows)
+    assert len(rows) == 17 and all(r[1] and r[2] for r in rows)
     assert links and all("(dealer_id" in d for _, d in links)
 
 
@@ -206,7 +209,7 @@ def test_copying_old_records_twice_gives_no_differences(db, monkeypatch):
     for _ in range(2):
         with db.begin() as c:
             result = core.copy(c, "a")
-        assert result["copied"] == {"dealer": 0, "vehicle": 1, "pack": 0, "reading": 1, "prediction": 0, "prediction_outcome": 0, "decision": 0}
+        assert {k: n for k, n in result["copied"].items() if n} == {"vehicle": 1, "reading": 1}
         assert result["failed"] == [{"kind": "reading", "id": "bad", "reason": "LookupError"}]
     assert [(d["id"], d["fields"]) for d in differences(db)] == [("bad", ["missing in core"])]
     with Session(db) as s:

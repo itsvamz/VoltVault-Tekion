@@ -21,9 +21,12 @@ from pathlib import Path
 from sqlalchemy import text
 
 from . import dealers
-from .schema import scoped
+from .schema import as_iso, as_json, scoped
 
 FIELDS = ("id", "source", "event_id", "type", "occurred_at", "received_at", "payload", "status", "attempts", "processed_at")
+
+
+UTC = "T00:00:00+00:00"
 
 
 def target():
@@ -52,12 +55,12 @@ def copy_day(dealer, day):
     with scoped(dealer, write=False) as c:
         rows = c.execute(
             text(f"SELECT {', '.join(FIELDS)} FROM raw_events WHERE dealer_id=:d AND received_at >= :a AND received_at < :b ORDER BY received_at, id"),
-            {"d": dealer, "a": day, "b": str(date.fromisoformat(day) + timedelta(days=1))},
+            {"d": dealer, "a": day + UTC, "b": str(date.fromisoformat(day) + timedelta(days=1)) + UTC},
         ).all()
     lines = []
     for r in rows:
-        item = dict(zip(FIELDS, r))
-        item["payload"] = json.loads(item["payload"])
+        item = dict(zip(FIELDS, (as_iso(x) for x in r)))
+        item["payload"] = as_json(item["payload"])
         lines.append(json.dumps(dict(item, dealer_id=dealer), sort_keys=True))
     location = _write(f"raw_events/dealer={dealer}/date={day}.jsonl", "\n".join(lines) + ("\n" if lines else ""))
     return location, len(lines)

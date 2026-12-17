@@ -181,7 +181,7 @@ the repo, with `DATABASE_URL` set to the **direct** (not pooled) address:
 4. Run step 2 again, to pick up anything saved in between.
 5. Later checks: `.venv/bin/python -m scripts.platform.core_backfill --compare` (changes nothing).
 
-**Switch back:** remove `CORE_WRITES` and redeploy. `records` is still what the app reads, so
+**Switch back:** remove `CORE_WRITES` and redeploy. Every save still goes to `records`, so
 nothing is lost. Before switching on again, repeat step 2.
 
 If `CORE_WRITES` is on but the tables are missing, the app keeps running on `records` and logs
@@ -198,3 +198,57 @@ migration. Schedule `scripts.jobs run learning_loop` once a day with the same se
 Start-up only adds tables, columns, indexes and policies. Anything that changes stored data is
 run by hand with `python -m scripts.platform.manual_migrations <step>`. It says what would
 change, and changes it only with `--yes`. Back up first. Both of us must agree before it runs on the live database.
+
+| Step | What it does | Before it |
+| --- | --- | --- |
+| `record-keys` | Rebuilds a `records` table from before dealers were kept apart | Back up |
+| `reading-methods` | Marks old tool reports as BMS values | Back up |
+| `raw-events` | Stores webhook payloads as JSONB and their times as TIMESTAMPTZ | Stop the worker. Drop the dbt views it names, then run `dbt build` after |
+| `raw-events-undo` | Back to text | The same |
+
+Two more scripts are run only by hand: `scripts.platform.core_backfill` and
+`scripts.platform.move_photos`.
+
+## Reading from `core` (plan step 9, off by default)
+
+Do the five steps under "Schema `core`" first. `alembic upgrade head` now also creates visits,
+deals, reports, photo records, consent and the two logs. If step 7's tables are already there,
+run `upgrade head` and the backfill again.
+
+1. The last compare must show 0 differences.
+2. Set `CORE_READS` to one type, for example `vehicle`, and redeploy. Check the screens.
+3. Add types one at a time, or use `all`.
+
+**Switch back:** remove `CORE_READS` and redeploy. No data moves, because every save still goes to
+both copies. Nothing reads `core` unless `CORE_WRITES=on`, so stale rows are never shown.
+
+To check every screen both ways on a laptop:
+
+```sh
+npm run test:e2e
+TEST_DATABASE_URL=postgresql://.../voltvault_test .venv/bin/python -m scripts.e2e_core
+```
+
+## Photos in a private bucket (plan step 9, off by default)
+
+1. Create a **private** Backblaze B2 bucket on the free plan, without a card. Turn on its default encryption.
+2. Create an application key limited to that bucket, with read and write.
+3. Set `B2_ENDPOINT`, `B2_BUCKET`, `B2_KEY_ID` and `B2_APPLICATION_KEY`, then `B2_PHOTOS=on`. Redeploy.
+   New photos go to the bucket. If it fails or is full, the photo goes to the database instead.
+4. To copy the old photos, from a machine with the same settings: `python -m scripts.platform.move_photos`
+   counts them, `--yes` copies them, `--check` reads every one back. The database copies stay.
+
+**Switch back:** remove `B2_PHOTOS` but **keep the other `B2_` settings**. Photos taken while it was
+on exist only in the bucket, and are read from there.
+
+A dealer deletion or demo reset does not remove photos from the bucket yet (plan step 12). Do not
+switch this on for a real dealer before that.
+
+To test against a local S3 server, set `B2_TEST_ENDPOINT`, `B2_TEST_BUCKET`, `B2_TEST_KEY_ID` and
+`B2_TEST_APPLICATION_KEY`, then run `pytest apps/api/tests/test_photos.py`.
+
+## Training machine
+
+`ML_DATABASE_URL`, `ML_STORE_URL`, `ML_S3_ENDPOINT`, `ML_S3_KEY_ID` and `ML_S3_SECRET` belong to
+`scripts/ml` on the private training machine (`.env.ml`). The app never reads them. Do not set them
+in Vercel.

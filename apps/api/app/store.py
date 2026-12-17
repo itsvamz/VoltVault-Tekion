@@ -150,6 +150,12 @@ def migrate():
         c.execute(text("CREATE INDEX IF NOT EXISTS agent_runs_dealer ON agent_runs (dealer, status)"))
 
 
+def _forget(s, kind, dealer):
+    """Drop cached rows of a kind (None: every kind) after a write."""
+    for k in [k for k in s.info if isinstance(k, tuple) and k[0] == "records" and k[2] == dealer and kind in (None, k[1])]:
+        del s.info[k]
+
+
 def put(s, kind, id, data, dealer="demo"):
     s.execute(
         text(
@@ -157,7 +163,7 @@ def put(s, kind, id, data, dealer="demo"):
         ),
         {"k": kind, "i": id, "d": dealer, "p": json.dumps(data)},
     )
-    s.info.pop(("records", kind, dealer), None)
+    _forget(s, kind, dealer)
     if core_schema.writing(s):
         core_schema.put(s, kind, id, data, dealer)
 
@@ -165,7 +171,7 @@ def put(s, kind, id, data, dealer="demo"):
 def delete(s, kind, id, dealer="demo"):
     """Remove one record, and its `core` row when double writing."""
     s.execute(text("DELETE FROM records WHERE kind=:k AND id=:i AND dealer=:d"), {"k": kind, "i": id, "d": dealer})
-    s.info.pop(("records", kind, dealer), None)
+    _forget(s, kind, dealer)
     if core_schema.writing(s):
         core_schema.delete(s, kind, id, dealer)
 
@@ -173,8 +179,7 @@ def delete(s, kind, id, dealer="demo"):
 def delete_all(s, dealer="demo"):
     """Remove every record of a dealer, and its `core` rows when double writing."""
     s.execute(text("DELETE FROM records WHERE dealer=:d"), {"d": dealer})
-    for k in [k for k in s.info if isinstance(k, tuple) and k[0] == "records" and k[2] == dealer]:
-        del s.info[k]
+    _forget(s, None, dealer)
     if core_schema.writing(s):
         core_schema.delete_all(s, dealer)
 
@@ -185,6 +190,8 @@ def dealers(s):
 
 
 def get(s, kind, id, dealer="demo"):
+    if core_schema.reading(s, kind):
+        return core_schema.get(s, kind, id, dealer)
     r = s.execute(
         text("SELECT payload FROM records WHERE kind=:k AND id=:i AND dealer=:d"),
         {"k": kind, "i": id, "d": dealer},
@@ -198,6 +205,8 @@ def all_records(s, kind, dealer="demo"):
     clears the cached kind, and every call parses fresh copies callers may mutate."""
     key = ("records", kind, dealer)
     rows = s.info.get(key)
+    if rows is None and core_schema.reading(s, kind):
+        rows = s.info[key] = [json.dumps(r) for r in core_schema.all_records(s, kind, dealer)]
     if rows is None:
         rows = s.info[key] = list(
             s.execute(
@@ -206,6 +215,19 @@ def all_records(s, kind, dealer="demo"):
             ).scalars()
         )
     return [json.loads(r) for r in rows]
+
+
+def for_vehicle(s, kind, vehicle, dealer="demo"):
+    """One car's records of a kind (for `audit`, the entries about it). From `core` this is an
+    indexed lookup. From `records` it filters the dealer's rows, as before. A page that lists
+    many cars calls all_records first, and then this uses those rows."""
+    if core_schema.reading(s, kind) and ("records", kind, dealer) not in s.info:
+        key = ("records", kind, dealer, vehicle)
+        if key not in s.info:
+            s.info[key] = [json.dumps(r) for r in core_schema.for_vehicle(s, kind, vehicle, dealer)]
+        return [json.loads(r) for r in s.info[key]]
+    field = "entity" if kind == "audit" else "vehicle"
+    return [r for r in all_records(s, kind, dealer) if r[field] == vehicle]
 
 
 def consume_public_request(client_key, window):

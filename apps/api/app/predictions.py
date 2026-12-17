@@ -21,7 +21,7 @@ from sqlalchemy.exc import DBAPIError
 
 from . import switches
 from .measurement import app_method, is_label
-from .store import all_records, get, now, put, serialize_write, today
+from .store import for_vehicle, get, now, put, serialize_write, today
 
 log = logging.getLogger("voltvault.predictions")
 FIELDS = {"model", "model_version", "dataset_version", "inputs", "estimate", "low", "high", "coverage", "extra"}
@@ -79,8 +79,8 @@ def save_shown(s, v, dealer):
 
 def _tests(s, dealer, vehicle_id):
     found = [
-        r for r in all_records(s, "reading", dealer)
-        if r["vehicle"] == vehicle_id and r.get("state") == "confirmed" and r.get("measurement") == "health" and is_label(app_method(r))
+        r for r in for_vehicle(s, "reading", vehicle_id, dealer)
+        if r.get("state") == "confirmed" and r.get("measurement") == "health" and is_label(app_method(r))
     ]
     return sorted(found, key=lambda r: (r["date"], r["id"]))
 
@@ -122,7 +122,7 @@ def match(s, dealer, vehicle_id, deals=()):
         return 0
     from .ml.drift import is_real
 
-    mine = [p for p in all_records(s, "prediction", dealer) if p["vehicle"] == vehicle_id]
+    mine = for_vehicle(s, "prediction", vehicle_id, dealer)
     v = get(s, "vehicle", vehicle_id, dealer)
     if not mine or not v:
         return 0

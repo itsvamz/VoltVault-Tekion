@@ -21,7 +21,7 @@ each is listed below with the reason.
   FastAPI from 0.115 to 0.168 and Starlette to 1.x; all backend and browser tests pass on
   the new versions. The model service now uses a lifespan handler (Starlette 1.x has no
   `on_event`).
-- **bandit B324 (high)**: MD5 in `scripts/ml/prepare_zenodo.py` checks the download
+- **bandit B324 (high)**: MD5 in `scripts/ml/sources/zenodo.py` checks the download
   against Zenodo's published checksum. It is not a security use; marked
   `usedforsecurity=False`.
 - **bandit B310 (medium)**: the model-service client now accepts only http(s) URLs
@@ -56,10 +56,10 @@ the origins the app actually loads (report-only first). Listed under "Needs the 
 - **Subprocess with an environment value** (semgrep, `adapters/extraction.py`): the OCR
   binary comes from `TESSERACT_BIN`, set by the operator. Arguments are a list (no shell),
   and the image path is a temporary file the server created.
-- **XML parsing** (bandit B314 x2, `scripts/ml/prepare_zenodo.py`): parses the Zenodo
+- **XML parsing** (bandit B314 x2, `scripts/ml/sources/zenodo.py`): parses the Zenodo
   spreadsheet only after its MD5 matches the published value. It runs offline, never in
   the API.
-- **urlretrieve** (bandit B310, `prepare_zenodo.py`): a constant https URL.
+- **urlretrieve** (bandit B310, `zenodo.py`): a constant https URL.
 - **`fetch` over http** (semgrep, `scripts/capture_screenshots.ts`, `visual_pass.ts`):
   development scripts that call localhost.
 - **Low** (bandit, 44): `assert` in scripts (11), `random` for synthetic fixtures (10),
