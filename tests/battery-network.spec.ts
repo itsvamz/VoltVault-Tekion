@@ -65,7 +65,7 @@ test("Data Drop: a file from this computer", async ({ page }) => {
   ).toBeVisible({ timeout: 30000 });
 });
 
-test("Ledger: opt in, then another dealer's readings show and the offer stays", async ({
+test("Ledger: opt in, then another rooftop's readings show and the offer stays", async ({
   page,
 }) => {
   await signIn(page, "manager");
@@ -90,10 +90,10 @@ test("Ledger: opt in, then another dealer's readings show and the offer stays", 
   await accessible(page);
   await page.goto("/vehicles/sf-05");
   await expect(
-    ledger.getByText("From another Tekion dealer (consented)"),
+    ledger.getByText("Another rooftop in your dealer group (consented)"),
   ).toHaveCount(2);
   await expect(page.getByTestId("network-estimate")).toContainText(
-    "2 from other dealers",
+    "2 from other rooftops",
   );
   expect(await offer.innerText()).toBe(before);
   await page.goto("/battery-network");

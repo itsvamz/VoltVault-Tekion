@@ -1,13 +1,13 @@
 # The Battery Network
 
-A battery reading taken at one sharing dealer helps the next dealer that sees the car.
+A battery reading taken at one rooftop helps the next rooftop in the dealer group that sees the car.
 
 It has three parts. Each has its own switch, and all three are off by default.
 
 | Part | What it does | Flag |
 | --- | --- | --- |
 | Bulk connector | Loads a dealer's whole Tekion service export and checks every row | `FEATURE_BULK_CONNECTOR` |
-| Shared ledger | Readings follow a car between dealers that agreed to share | `FEATURE_BATTERY_LEDGER` |
+| Shared ledger | Readings follow a car to other rooftops in the dealer group (consented) | `FEATURE_BATTERY_LEDGER` |
 | Cohort model | Learns how each make, model, year and pack fades | `FEATURE_COHORT_MODEL` |
 
 ```mermaid
@@ -16,19 +16,19 @@ flowchart LR
   B --> F[Ingest function<br/>DuckDB checks]
   F -->|clean and rejected rows| B
   F -->|car state, new readings| P[(PostgreSQL<br/>per dealer)]
-  F -->|readings of sharing dealers<br/>hashed VIN| L[(Shared ledger)]
+  F -->|readings of sharing rooftops<br/>hashed VIN| L[(Shared ledger)]
   L --> C[Cohort model<br/>trained offline]
   C -->|JSON file| A[Main API]
   P --> A
   L --> A
-  A --> D[Appraisal desk<br/>Network estimate, other dealers' readings]
+  A --> D[Appraisal desk<br/>Network estimate, other rooftops' readings]
 ```
 
 ## What the judges asked
 
 | Question | Answer |
 | --- | --- |
-| EVs rarely come in for service | In the synthetic network 60.6% of a dealer's EVs have a reading there and 66.1% have one at any sharing dealer. With no reading at all, the estimate starts from similar cars |
+| EVs rarely come in for service | In the synthetic network 60.6% of a dealer's EVs have a reading there and 66.1% have one at any sharing rooftop. With no reading at all, the estimate starts from similar cars |
 | Dashboards show charge, not health | A charge value is held when its label says so, or when it climbs within a day. Charge typed as health with no other clue is missed: 160 of 1,100 in the test file |
 | How Tekion data gets in | One export file for the history. Live events use the existing Tekion data integration |
 | Big data | 1,000,000 rows in 17.6 to 27.0 s on a laptop, see [SCALE.md](SCALE.md) |
@@ -44,7 +44,7 @@ Details and intervals are in [PROOFS.md](PROOFS.md).
 
 - **More cars make the estimate steadier, not much sharper.** Error goes from 2.37 points with 50 training cars to 2.22 with 1,645. The worst of 20 draws goes from 2.85 to 2.29 at 500 cars.
 - **Pooling is promising, not proven.** On nine real fleet cars, pooling has an error of 5.59 against 7.45 for each car's own line. The interval includes zero, and simply assuming no change did better (4.91).
-- **The benefit of sharing between dealers is shown on synthetic data only.** No public data set follows cars between dealers.
+- **The benefit of sharing between rooftops is shown on synthetic data only.** No public data set follows cars between dealers.
 
 ## Decisions
 
@@ -66,6 +66,7 @@ Details and intervals are in [PROOFS.md](PROOFS.md).
 
 ## Limits
 
+- The ledger shares between every dealer in the same database that agreed. It does not check that two dealers belong to the same group. Until it does, only put one dealer group in a database with the ledger on.
 - The cohort model file was trained on synthetic dealers with made-up makes. Real cars have no group yet, so they use Model H, and the page says so.
 - Agreeing to share in the ledger is not agreeing to model training. The trainer refuses real dealers' readings until that consent is collected through the existing training consent.
 - Noise of a diagnostic tool (1.0 point) and a lab test (0.5) is assumed. Dashboard noise is learned from real cars.

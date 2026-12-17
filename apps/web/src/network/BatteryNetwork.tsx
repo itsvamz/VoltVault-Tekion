@@ -68,7 +68,7 @@ const pct = (x: number) => (x * 100).toFixed(1) + "%";
 const WAYS: [Way, string][] = [
   ["global", "Age, miles and pack only"],
   ["one_dealer", "One dealer's readings"],
-  ["network", "All sharing dealers"],
+  ["network", "All sharing rooftops"],
 ];
 
 /** Battery Network: what sharing readings changes, on real cars and in the synthetic check. */
@@ -85,8 +85,8 @@ export function BatteryNetwork() {
   return (
     <div className="page net-page">
       <PageBanner label="Battery Network" title="Battery Network">
-        A reading taken at one sharing dealer helps the next dealer that sees
-        the car.
+        A reading taken at one rooftop helps the next rooftop in your dealer
+        group that sees the car.
       </PageBanner>
       {q.isError && <ErrorBox error={friendlyError(q.error)} />}
       {q.isLoading && <Loading />}
@@ -137,9 +137,10 @@ function Sharing() {
         </Badge>
       </h2>
       <p>
-        When this is on, your battery readings follow the car to other sharing
-        dealers, and you see theirs. No customer, price or dealer name is
-        shared. Turning it off deletes what you shared.
+        When this is on, your battery readings follow the car to other rooftops
+        in your dealer group that also agreed (consented), and you see theirs.
+        No customer, price or dealer name is shared. Turning it off deletes what
+        you shared.
       </p>
       <button
         className={"btn " + (active ? "secondary" : "primary")}
@@ -335,7 +336,7 @@ function Harness({ d }: { d: Overview }) {
         />
         <Stat
           v={pct(h.reading_coverage.any_dealer)}
-          t="have one at any sharing dealer"
+          t="have one at any sharing rooftop"
         />
         <Stat v={pct(h.faults.recall)} t="of planted faults caught" />
         {d.ledger && (

@@ -1821,6 +1821,27 @@ export function Detail() {
                     : "Obtain more evidence"}
                 </strong>
               </div>
+              {h.quality === "limited" && (
+                <div className="quick-scan" data-testid="quick-scan">
+                  <small>Next step: the evidence is thin</small>
+                  {v.evidence_state === "none" ? (
+                    <button
+                      className="button primary"
+                      onClick={startIntake}
+                      disabled={busy}
+                    >
+                      Take a 1-minute scan now
+                    </button>
+                  ) : (
+                    <Link
+                      className="button primary"
+                      to={"/service/" + id + "/capture"}
+                    >
+                      Take a 1-minute scan now
+                    </Link>
+                  )}
+                </div>
+              )}
               <details>
                 <summary>Why this recommendation?</summary>
                 <p>{v.recommendation.reason}</p>

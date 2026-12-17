@@ -105,7 +105,7 @@ export default function VehicleNetwork({
                     from this car's {e.readings}{" "}
                     {e.readings === 1 ? "reading" : "readings"}
                     {e.shared_readings > 0 &&
-                      `, ${e.shared_readings} from other dealers`}
+                      `, ${e.shared_readings} from other rooftops`}
                   </small>
                 </div>
               </div>
@@ -125,7 +125,9 @@ export default function VehicleNetwork({
           data-testid="shared-ledger"
           aria-labelledby="net-led"
         >
-          <h2 id="net-led">Readings from other dealers</h2>
+          <h2 id="net-led">
+            Readings from other rooftops in your dealer group
+          </h2>
           {!l.consent ? (
             <p>
               Sharing is off for this dealer.{" "}
@@ -136,7 +138,9 @@ export default function VehicleNetwork({
               )}
             </p>
           ) : !l.readings.length ? (
-            <p>No other sharing dealer has tested this car.</p>
+            <p>
+              No other sharing rooftop in your dealer group has tested this car.
+            </p>
           ) : (
             <div className="net-scroll">
               <table className="tbl">
@@ -157,7 +161,7 @@ export default function VehicleNetwork({
                       <td>{SOURCE[r.source]}</td>
                       <td>{r.grade}</td>
                       <td>
-                        From another Tekion dealer (consented){" "}
+                        Another rooftop in your dealer group (consented){" "}
                         {r.synthetic && <Badge tone="amber">Synthetic</Badge>}
                       </td>
                     </tr>
