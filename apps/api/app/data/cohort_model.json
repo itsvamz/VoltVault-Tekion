@@ -1,0 +1,761 @@
+{
+ "version": "cohort-v1-synthetic-2026-11-16",
+ "synthetic": true,
+ "note": "Learned from synthetic dealers with fictional makes. It tests the method and says nothing about real cars",
+ "shape": "line",
+ "min_cars": 30,
+ "dealers": 6,
+ "cohorts_of_30_or_more": 68,
+ "cohorts": {
+  "Make A|Model A1|2018|40": {
+   "rate": 0.9623,
+   "spread": 0.6159,
+   "se": 0.1382,
+   "cars": 23
+  },
+  "Make A|Model A1|2019|40": {
+   "rate": 1.0816,
+   "spread": 1.0738,
+   "se": 0.1329,
+   "cars": 69
+  },
+  "Make A|Model A1|2020|40": {
+   "rate": 1.1253,
+   "spread": 0.7449,
+   "se": 0.0488,
+   "cars": 267
+  },
+  "Make A|Model A1|2021|40": {
+   "rate": 0.9906,
+   "spread": 0.7463,
+   "se": 0.0435,
+   "cars": 357
+  },
+  "Make A|Model A1|2022|40": {
+   "rate": 1.0574,
+   "spread": 0.7889,
+   "se": 0.056,
+   "cars": 253
+  },
+  "Make A|Model A1|2023|40": {
+   "rate": 1.1732,
+   "spread": 0.7645,
+   "se": 0.0722,
+   "cars": 164
+  },
+  "Make A|Model A1|2024|40": {
+   "rate": 1.3068,
+   "spread": 0.7394,
+   "se": 0.1215,
+   "cars": 72
+  },
+  "Make A|Model A1|2025|40": {
+   "rate": 1.3582,
+   "spread": 0.05,
+   "se": 0.2997,
+   "cars": 8
+  },
+  "Make A|Model A2|2018|62": {
+   "rate": 0.9669,
+   "spread": 0.5792,
+   "se": 0.1323,
+   "cars": 21
+  },
+  "Make A|Model A2|2019|62": {
+   "rate": 0.77,
+   "spread": 0.5902,
+   "se": 0.0886,
+   "cars": 51
+  },
+  "Make A|Model A2|2020|62": {
+   "rate": 0.6819,
+   "spread": 0.5356,
+   "se": 0.0408,
+   "cars": 208
+  },
+  "Make A|Model A2|2021|62": {
+   "rate": 0.9119,
+   "spread": 0.6129,
+   "se": 0.0387,
+   "cars": 319
+  },
+  "Make A|Model A2|2022|62": {
+   "rate": 0.9877,
+   "spread": 0.6973,
+   "se": 0.0489,
+   "cars": 272
+  },
+  "Make A|Model A2|2023|62": {
+   "rate": 1.0205,
+   "spread": 0.678,
+   "se": 0.0729,
+   "cars": 143
+  },
+  "Make A|Model A2|2024|62": {
+   "rate": 1.5714,
+   "spread": 0.9406,
+   "se": 0.1841,
+   "cars": 43
+  },
+  "Make A|Model A2|2025|62": {
+   "rate": 1.55,
+   "spread": 1.0199,
+   "se": 0.4573,
+   "cars": 17
+  },
+  "Make A|Model A3|2018|77": {
+   "rate": 0.8727,
+   "spread": 0.5966,
+   "se": 0.2237,
+   "cars": 8
+  },
+  "Make A|Model A3|2019|77": {
+   "rate": 0.6509,
+   "spread": 0.6825,
+   "se": 0.113,
+   "cars": 41
+  },
+  "Make A|Model A3|2020|77": {
+   "rate": 0.6252,
+   "spread": 0.5075,
+   "se": 0.0577,
+   "cars": 100
+  },
+  "Make A|Model A3|2021|77": {
+   "rate": 0.6159,
+   "spread": 0.6327,
+   "se": 0.0485,
+   "cars": 209
+  },
+  "Make A|Model A3|2022|77": {
+   "rate": 0.9231,
+   "spread": 0.7401,
+   "se": 0.0642,
+   "cars": 168
+  },
+  "Make A|Model A3|2023|77": {
+   "rate": 0.8158,
+   "spread": 0.6062,
+   "se": 0.0781,
+   "cars": 100
+  },
+  "Make A|Model A3|2024|77": {
+   "rate": 0.8759,
+   "spread": 0.6595,
+   "se": 0.154,
+   "cars": 38
+  },
+  "Make A|Model A3|2025|77": {
+   "rate": 1.5177,
+   "spread": 1.5165,
+   "se": 0.6925,
+   "cars": 8
+  },
+  "Make B|Model B1|2018|52": {
+   "rate": 0.4144,
+   "spread": 0.2572,
+   "se": 0.0901,
+   "cars": 12
+  },
+  "Make B|Model B1|2019|52": {
+   "rate": 0.9314,
+   "spread": 0.8967,
+   "se": 0.1133,
+   "cars": 67
+  },
+  "Make B|Model B1|2020|52": {
+   "rate": 0.9643,
+   "spread": 0.7092,
+   "se": 0.0544,
+   "cars": 197
+  },
+  "Make B|Model B1|2021|52": {
+   "rate": 0.9264,
+   "spread": 0.6296,
+   "se": 0.0425,
+   "cars": 282
+  },
+  "Make B|Model B1|2022|52": {
+   "rate": 1.0461,
+   "spread": 0.6641,
+   "se": 0.0485,
+   "cars": 261
+  },
+  "Make B|Model B1|2023|52": {
+   "rate": 1.2053,
+   "spread": 0.8953,
+   "se": 0.1038,
+   "cars": 105
+  },
+  "Make B|Model B1|2024|52": {
+   "rate": 1.2932,
+   "spread": 1.3631,
+   "se": 0.2512,
+   "cars": 44
+  },
+  "Make B|Model B1|2025|52": {
+   "rate": 1.223,
+   "spread": 1.3616,
+   "se": 1.0428,
+   "cars": 4
+  },
+  "Make B|Model B2|2018|64": {
+   "rate": 0.5436,
+   "spread": 0.8203,
+   "se": 0.1901,
+   "cars": 20
+  },
+  "Make B|Model B2|2019|64": {
+   "rate": 0.5837,
+   "spread": 0.4048,
+   "se": 0.0573,
+   "cars": 66
+  },
+  "Make B|Model B2|2020|64": {
+   "rate": 0.6199,
+   "spread": 0.6263,
+   "se": 0.0449,
+   "cars": 230
+  },
+  "Make B|Model B2|2021|64": {
+   "rate": 0.5709,
+   "spread": 0.5061,
+   "se": 0.0311,
+   "cars": 355
+  },
+  "Make B|Model B2|2022|64": {
+   "rate": 0.5978,
+   "spread": 0.8107,
+   "se": 0.0555,
+   "cars": 270
+  },
+  "Make B|Model B2|2023|64": {
+   "rate": 0.9874,
+   "spread": 1.7826,
+   "se": 0.1572,
+   "cars": 144
+  },
+  "Make B|Model B2|2024|64": {
+   "rate": 0.8873,
+   "spread": 0.9026,
+   "se": 0.1644,
+   "cars": 48
+  },
+  "Make B|Model B2|2025|64": {
+   "rate": 0.8794,
+   "spread": 0.5153,
+   "se": 0.3179,
+   "cars": 16
+  },
+  "Make B|Model B3|2018|82": {
+   "rate": 0.6145,
+   "spread": 0.4241,
+   "se": 0.1689,
+   "cars": 8
+  },
+  "Make B|Model B3|2019|82": {
+   "rate": 0.7174,
+   "spread": 0.4345,
+   "se": 0.0989,
+   "cars": 24
+  },
+  "Make B|Model B3|2020|82": {
+   "rate": 0.8031,
+   "spread": 0.6228,
+   "se": 0.0678,
+   "cars": 103
+  },
+  "Make B|Model B3|2021|82": {
+   "rate": 0.9005,
+   "spread": 1.0046,
+   "se": 0.0952,
+   "cars": 126
+  },
+  "Make B|Model B3|2022|82": {
+   "rate": 0.9418,
+   "spread": 0.6185,
+   "se": 0.0683,
+   "cars": 119
+  },
+  "Make B|Model B3|2023|82": {
+   "rate": 0.9561,
+   "spread": 0.652,
+   "se": 0.1015,
+   "cars": 68
+  },
+  "Make B|Model B3|2024|82": {
+   "rate": 1.3618,
+   "spread": 1.0571,
+   "se": 0.2722,
+   "cars": 25
+  },
+  "Make B|Model B3|2025|82": {
+   "rate": 0.8592,
+   "spread": 0.05,
+   "se": 0.4707,
+   "cars": 2
+  },
+  "Make C|Model C1|2018|58": {
+   "rate": 0.4015,
+   "spread": 0.2102,
+   "se": 0.0616,
+   "cars": 17
+  },
+  "Make C|Model C1|2019|58": {
+   "rate": 0.6958,
+   "spread": 0.393,
+   "se": 0.0613,
+   "cars": 56
+  },
+  "Make C|Model C1|2020|58": {
+   "rate": 0.6262,
+   "spread": 0.7358,
+   "se": 0.06,
+   "cars": 171
+  },
+  "Make C|Model C1|2021|58": {
+   "rate": 0.6806,
+   "spread": 0.6226,
+   "se": 0.046,
+   "cars": 234
+  },
+  "Make C|Model C1|2022|58": {
+   "rate": 0.6973,
+   "spread": 0.7322,
+   "se": 0.055,
+   "cars": 228
+  },
+  "Make C|Model C1|2023|58": {
+   "rate": 0.631,
+   "spread": 0.5079,
+   "se": 0.0625,
+   "cars": 113
+  },
+  "Make C|Model C1|2024|58": {
+   "rate": 1.1138,
+   "spread": 0.6077,
+   "se": 0.1621,
+   "cars": 31
+  },
+  "Make C|Model C1|2025|58": {
+   "rate": 1.3249,
+   "spread": 1.1593,
+   "se": 0.5738,
+   "cars": 8
+  },
+  "Make C|Model C2|2018|75": {
+   "rate": 0.4576,
+   "spread": 0.3614,
+   "se": 0.0921,
+   "cars": 19
+  },
+  "Make C|Model C2|2019|75": {
+   "rate": 0.7636,
+   "spread": 1.1655,
+   "se": 0.143,
+   "cars": 70
+  },
+  "Make C|Model C2|2020|75": {
+   "rate": 0.9261,
+   "spread": 0.7461,
+   "se": 0.061,
+   "cars": 172
+  },
+  "Make C|Model C2|2021|75": {
+   "rate": 0.8528,
+   "spread": 0.8622,
+   "se": 0.0548,
+   "cars": 286
+  },
+  "Make C|Model C2|2022|75": {
+   "rate": 0.7847,
+   "spread": 0.6647,
+   "se": 0.0523,
+   "cars": 224
+  },
+  "Make C|Model C2|2023|75": {
+   "rate": 1.2517,
+   "spread": 0.8548,
+   "se": 0.0849,
+   "cars": 141
+  },
+  "Make C|Model C2|2024|75": {
+   "rate": 1.3383,
+   "spread": 1.009,
+   "se": 0.1794,
+   "cars": 46
+  },
+  "Make C|Model C2|2025|75": {
+   "rate": 1.9054,
+   "spread": 0.4695,
+   "se": 0.2768,
+   "cars": 13
+  },
+  "Make C|Model C3|2018|95": {
+   "rate": 1.7041,
+   "spread": 1.3871,
+   "se": 0.6222,
+   "cars": 5
+  },
+  "Make C|Model C3|2019|95": {
+   "rate": 1.1598,
+   "spread": 1.2787,
+   "se": 0.3749,
+   "cars": 12
+  },
+  "Make C|Model C3|2020|95": {
+   "rate": 1.0448,
+   "spread": 0.5174,
+   "se": 0.0814,
+   "cars": 52
+  },
+  "Make C|Model C3|2021|95": {
+   "rate": 0.948,
+   "spread": 0.8501,
+   "se": 0.0994,
+   "cars": 84
+  },
+  "Make C|Model C3|2022|95": {
+   "rate": 1.2166,
+   "spread": 0.6482,
+   "se": 0.0901,
+   "cars": 70
+  },
+  "Make C|Model C3|2023|95": {
+   "rate": 1.3593,
+   "spread": 0.5038,
+   "se": 0.122,
+   "cars": 36
+  },
+  "Make C|Model C3|2024|95": {
+   "rate": 1.6396,
+   "spread": 0.7652,
+   "se": 0.2472,
+   "cars": 21
+  },
+  "Make C|Model C3|2025|95": {
+   "rate": -0.5264,
+   "spread": 0.3457,
+   "se": 0.4495,
+   "cars": 2
+  },
+  "Make D|Model D1|2018|36": {
+   "rate": 0.9857,
+   "spread": 0.518,
+   "se": 0.1488,
+   "cars": 14
+  },
+  "Make D|Model D1|2019|36": {
+   "rate": 1.0212,
+   "spread": 0.718,
+   "se": 0.1518,
+   "cars": 25
+  },
+  "Make D|Model D1|2020|36": {
+   "rate": 0.901,
+   "spread": 0.8275,
+   "se": 0.0767,
+   "cars": 130
+  },
+  "Make D|Model D1|2021|36": {
+   "rate": 0.9458,
+   "spread": 0.6025,
+   "se": 0.053,
+   "cars": 167
+  },
+  "Make D|Model D1|2022|36": {
+   "rate": 1.1051,
+   "spread": 0.8573,
+   "se": 0.0834,
+   "cars": 132
+  },
+  "Make D|Model D1|2023|36": {
+   "rate": 0.9704,
+   "spread": 0.6497,
+   "se": 0.0889,
+   "cars": 84
+  },
+  "Make D|Model D1|2024|36": {
+   "rate": 1.1391,
+   "spread": 0.7075,
+   "se": 0.1713,
+   "cars": 25
+  },
+  "Make D|Model D1|2025|36": {
+   "rate": 0.5941,
+   "spread": 0.7721,
+   "se": 0.5028,
+   "cars": 6
+  },
+  "Make D|Model D2|2018|50": {
+   "rate": 0.8951,
+   "spread": 0.8585,
+   "se": 0.3095,
+   "cars": 8
+  },
+  "Make D|Model D2|2019|50": {
+   "rate": 0.6375,
+   "spread": 0.4569,
+   "se": 0.0912,
+   "cars": 29
+  },
+  "Make D|Model D2|2020|50": {
+   "rate": 0.718,
+   "spread": 0.8576,
+   "se": 0.0942,
+   "cars": 92
+  },
+  "Make D|Model D2|2021|50": {
+   "rate": 0.6682,
+   "spread": 0.5811,
+   "se": 0.0561,
+   "cars": 139
+  },
+  "Make D|Model D2|2022|50": {
+   "rate": 0.6977,
+   "spread": 0.7449,
+   "se": 0.0733,
+   "cars": 131
+  },
+  "Make D|Model D2|2023|50": {
+   "rate": 0.6228,
+   "spread": 0.6637,
+   "se": 0.1022,
+   "cars": 60
+  },
+  "Make D|Model D2|2024|50": {
+   "rate": 0.9599,
+   "spread": 0.5084,
+   "se": 0.1553,
+   "cars": 21
+  },
+  "Make D|Model D2|2025|50": {
+   "rate": 0.0741,
+   "spread": 1.2508,
+   "se": 0.8172,
+   "cars": 5
+  },
+  "Make D|Model D3|2018|88": {
+   "rate": 0.5359,
+   "spread": 0.0848,
+   "se": 0.1006,
+   "cars": 2
+  },
+  "Make D|Model D3|2019|88": {
+   "rate": 0.6013,
+   "spread": 0.2698,
+   "se": 0.1292,
+   "cars": 8
+  },
+  "Make D|Model D3|2020|88": {
+   "rate": 0.7571,
+   "spread": 0.5814,
+   "se": 0.0974,
+   "cars": 44
+  },
+  "Make D|Model D3|2021|88": {
+   "rate": 0.6451,
+   "spread": 0.5789,
+   "se": 0.0839,
+   "cars": 62
+  },
+  "Make D|Model D3|2022|88": {
+   "rate": 0.9504,
+   "spread": 0.6614,
+   "se": 0.116,
+   "cars": 44
+  },
+  "Make D|Model D3|2023|88": {
+   "rate": 0.8819,
+   "spread": 0.6909,
+   "se": 0.1689,
+   "cars": 25
+  },
+  "Make D|Model D3|2024|88": {
+   "rate": 1.3198,
+   "spread": 0.7874,
+   "se": 0.3725,
+   "cars": 7
+  },
+  "Make D|Model D3|2025|88": {
+   "rate": 1.7683,
+   "spread": 1.2836,
+   "se": 1.092,
+   "cars": 2
+  },
+  "Make E|Model E1|2018|45": {
+   "rate": 0.6054,
+   "spread": 0.2648,
+   "se": 0.1141,
+   "cars": 8
+  },
+  "Make E|Model E1|2019|45": {
+   "rate": 0.6849,
+   "spread": 0.3913,
+   "se": 0.091,
+   "cars": 25
+  },
+  "Make E|Model E1|2020|45": {
+   "rate": 0.911,
+   "spread": 0.624,
+   "se": 0.0866,
+   "cars": 63
+  },
+  "Make E|Model E1|2021|45": {
+   "rate": 1.0988,
+   "spread": 1.3745,
+   "se": 0.1293,
+   "cars": 120
+  },
+  "Make E|Model E1|2022|45": {
+   "rate": 0.9673,
+   "spread": 0.7985,
+   "se": 0.0886,
+   "cars": 102
+  },
+  "Make E|Model E1|2023|45": {
+   "rate": 1.0384,
+   "spread": 0.9898,
+   "se": 0.1573,
+   "cars": 53
+  },
+  "Make E|Model E1|2024|45": {
+   "rate": 1.0552,
+   "spread": 0.8317,
+   "se": 0.3122,
+   "cars": 13
+  },
+  "Make E|Model E1|2025|45": {
+   "rate": 3.5884,
+   "spread": 3.082,
+   "se": 2.0041,
+   "cars": 4
+  },
+  "Make E|Model E2|2018|70": {
+   "rate": 0.3525,
+   "spread": 0.7523,
+   "se": 0.4422,
+   "cars": 3
+  },
+  "Make E|Model E2|2019|70": {
+   "rate": 0.3885,
+   "spread": 0.3232,
+   "se": 0.1575,
+   "cars": 9
+  },
+  "Make E|Model E2|2020|70": {
+   "rate": 0.4575,
+   "spread": 0.634,
+   "se": 0.1001,
+   "cars": 50
+  },
+  "Make E|Model E2|2021|70": {
+   "rate": 0.3358,
+   "spread": 0.4671,
+   "se": 0.0731,
+   "cars": 58
+  },
+  "Make E|Model E2|2022|70": {
+   "rate": 0.6094,
+   "spread": 0.8658,
+   "se": 0.1336,
+   "cars": 54
+  },
+  "Make E|Model E2|2023|70": {
+   "rate": 0.6021,
+   "spread": 0.5148,
+   "se": 0.146,
+   "cars": 25
+  },
+  "Make E|Model E2|2024|70": {
+   "rate": 0.4091,
+   "spread": 0.4288,
+   "se": 0.2001,
+   "cars": 17
+  },
+  "Make E|Model E2|2025|70": {
+   "rate": 2.8381,
+   "spread": 2.4885,
+   "se": 2.419,
+   "cars": 2
+  },
+  "Make E|Model E3|2018|100": {
+   "rate": 0.8584,
+   "spread": 0.05,
+   "se": 0.3522,
+   "cars": 1
+  },
+  "Make E|Model E3|2019|100": {
+   "rate": 0.4358,
+   "spread": 0.8233,
+   "se": 0.3533,
+   "cars": 6
+  },
+  "Make E|Model E3|2020|100": {
+   "rate": 0.7798,
+   "spread": 1.0772,
+   "se": 0.2572,
+   "cars": 19
+  },
+  "Make E|Model E3|2021|100": {
+   "rate": 1.2037,
+   "spread": 0.8487,
+   "se": 0.1993,
+   "cars": 21
+  },
+  "Make E|Model E3|2022|100": {
+   "rate": 0.8753,
+   "spread": 0.3105,
+   "se": 0.1197,
+   "cars": 14
+  },
+  "Make E|Model E3|2023|100": {
+   "rate": 0.546,
+   "spread": 0.05,
+   "se": 0.9879,
+   "cars": 2
+  },
+  "Make E|Model E3|2024|100": {
+   "rate": 1.0546,
+   "spread": 0.5706,
+   "se": 0.512,
+   "cars": 2
+  }
+ },
+ "makes": {
+  "Make A": {
+   "rate": 0.9368,
+   "spread": 0.7133,
+   "se": 0.0149,
+   "cars": 2959
+  },
+  "Make B": {
+   "rate": 0.8153,
+   "spread": 0.7316,
+   "se": 0.0162,
+   "cars": 2596
+  },
+  "Make C": {
+   "rate": 0.8433,
+   "spread": 0.7701,
+   "se": 0.0187,
+   "cars": 2111
+  },
+  "Make D": {
+   "rate": 0.8377,
+   "spread": 0.7022,
+   "se": 0.0222,
+   "cars": 1262
+  },
+  "Make E": {
+   "rate": 0.8235,
+   "spread": 0.911,
+   "se": 0.0386,
+   "cars": 671
+  }
+ },
+ "cars": 9599,
+ "readings": 16260,
+ "factor": 1.089,
+ "calibration_cars": 277
+}
