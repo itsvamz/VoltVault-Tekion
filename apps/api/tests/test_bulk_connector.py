@@ -241,3 +241,15 @@ def test_the_bucket_is_required_on_vercel(monkeypatch):
         storage.store()
     assert staff().post("/api/ingest/start", json={"filename": "x.csv", "size": 5}).status_code == 503
 
+
+
+def test_one_wrong_odometer_does_not_get_the_next_visits_held(tmp_path):
+    """The visit that disagrees with the most others is held, not the good ones after it."""
+    rows = car(1, 5)
+    rows[1] = dict(rows[1], odometer=90000)
+    r = load(rows, tmp_path)
+    assert r["quarantined"] == {"odometer_drop": 1} and stored("quarantine_row", "demo")[0]["row_number"] == 2
+    rows = car(2, 5)
+    rows[3] = dict(rows[3], odometer=12)  # the same for one that is far too low
+    r = load(rows, tmp_path, "low.csv")
+    assert r["quarantined"] == {"odometer_drop": 1} and stored("quarantine_row", "demo")[-1]["detail"].endswith("to 12.0 miles")

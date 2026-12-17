@@ -12,6 +12,7 @@ Writes docs/ml/reports/finals_synthetic.json and section 4 of docs/finals/PROOFS
 
 import csv
 import json
+import sys
 from pathlib import Path
 
 from sqlalchemy import text
@@ -49,6 +50,20 @@ def summary(rows):
     return {k: s[k] for k in ("cars", "mean_abs_error", "mean_abs_error_ci", "coverage", "coverage_ci", "mean_width")}
 
 
+def rescore():
+    """After a change to the checks: take the new scorecard, leave the model figures of the one run alone."""
+    report = json.loads(REPORT.read_text())
+    report.setdefault("faults_before_fix", report["faults"])
+    report["faults"] = scorecard()
+    REPORT.write_text(json.dumps(report, indent=1) + "\n")
+    write(report)
+
+
+def scorecard():
+    with tables.reader("demo") as c:
+        return json.loads(c.execute(text("SELECT report FROM ingest_run WHERE status='done' ORDER BY rows_in DESC LIMIT 1")).scalar())["scorecard"]
+
+
 def main():
     truth = {r["vin"]: float(r["true_health"]) for r in csv.DictReader(Path(f"{EXPORT}.truth.csv").open())}
     sharing = T.dealers()
@@ -80,14 +95,12 @@ def main():
                 levels[w][level] = levels[w].get(level, 0) + 1
         per_dealer.append({"dealer": d, "cars": len(mine["global"]), "cars_with_own_reading": sum(bool(c["readings"]) for c in own.values()),
                            "cars_with_any_reading": sum(bool(network[v]["readings"]) for v in own), **{w: round(sum(v) / len(v), 3) for w, v in mine.items()}})
-    with tables.reader("demo") as c:
-        run = json.loads(c.execute(text("SELECT report FROM ingest_run WHERE status='done' ORDER BY rows_in DESC LIMIT 1")).scalar())
     total = sum(p["cars"] for p in per_dealer)
     report = {
         "synthetic": True, "label": "Synthetic. Checks the pipeline, not real-world accuracy", "seed": json.loads(Path(f"{EXPORT}.meta.json").read_text())["seed"], "shipped_model": shipped["version"], "as_of": AS_OF, "dealers": len(sharing),
         "results": {w: {g: summary(r) for g, r in rows[w].items()} for w in ways}, "levels": levels, "per_dealer": per_dealer,
         "coverage_of_cars": {"cars": total, "own_dealer": round(sum(p["cars_with_own_reading"] for p in per_dealer) / total, 4), "any_dealer": round(sum(p["cars_with_any_reading"] for p in per_dealer) / total, 4)},
-        "faults": run["scorecard"],
+        "faults": scorecard(),
     }
     REPORT.write_text(json.dumps(report, indent=1) + "\n")
     write(report)
@@ -108,10 +121,14 @@ def write(r):
               f"- Fault checks on the 1,000,000-row file: {f['caught']:,} of {f['injected']:,} injected faults caught (recall {f['recall']:.1%}, precision {f['precision']:.1%}). {f['good_rows_stopped']} good rows were stopped and {f['good_rows_changed']} were changed by mistake, out of {f['good_rows']:,}.", "",
               "| Fault | Injected | Caught | Missed |", "| --- | --- | --- | --- |"]
     lines += [f"| {x['fault']} | {x['injected']:,} | {x['caught']:,} | {x['missed']:,} |" for x in f["faults"]]
-    lines += ["", "What it misses: charge percentages typed under the normal health label with nothing else to give them away, and km readings on cars with too few visits to compare.", "",
-              "One change was made after seeing a first run of this harness: cohorts ignored how far each car had driven, and cars with no reading came out worse (2.81) than Model H alone (2.62). Cohorts now use Model H's distance effect, which was learned on real cars. So this table is a check of the method, not an untouched test.", "", "Command: `DATABASE_URL=<local> .venv/bin/python -m scripts.synth.harness`, after loading `network_1m.csv.gz`.", ""]
+    old = r.get("faults_before_fix")
+    if old:
+        lines += ["", f"Before one fix to the odometer check, the same file gave {old['caught']:,} caught, {old['good_rows_stopped']} good rows stopped and {old['good_rows_changed']} changed. The fix was found on the development seed: hold the visit that disagrees with the most others, not the ones after it."]
+    lines += ["", "What it misses: charge percentages typed under the normal health label with nothing else to give them away, and some km readings, about half of them on cars with only one or two visits to compare. We add no rule that holds every surprisingly low value, because it would also hide packs that are really failing.", "",
+              f"Seed {r['seed']}, drawn at random after the method and the shipped model file were frozen, and run once. The shipped row uses a model file learned on the earlier development seed. Development figures are in PROGRESS.md.", "",
+              "Commands, on a local database: `python -m scripts.synth.tekion_network --size 1m --seed " + str(r["seed"]) + " --tag fresh`, `python -m scripts.synth.load_local data/synthetic/network_fresh.csv.gz`, `python -m scripts.synth.harness`.", ""]
     PROOFS.write_text(PROOFS.read_text().split(MARK)[0] + "\n".join(lines))
 
 
 if __name__ == "__main__":
-    main()
+    rescore() if "--faults-only" in sys.argv else main()

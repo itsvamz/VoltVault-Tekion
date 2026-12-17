@@ -129,9 +129,10 @@ def run_contract(db, path, uploader, as_of):
     db.execute("CREATE OR REPLACE VIEW src AS SELECT * FROM numbered")
     for statement in CONTRACT.read_text().split("\n--;\n"):
         if statement.strip():
-            db.execute(statement)
-            if "'odometer_drop'" in statement or "'health_jump'" in statement:
-                db.execute(statement)  # removing one bad row can uncover the one beside it
+            # Holding one bad row can uncover another on the same car.
+            for _ in range(20 if "'odometer_drop'" in statement else 2 if "'health_jump'" in statement else 1):
+                if not (db.execute(statement).fetchone() or [0])[0]:
+                    break
     return plan
 
 

@@ -284,6 +284,107 @@
    {
     "fault": "km_as_miles",
     "injected": 1100,
+    "caught": 1077,
+    "missed": 23
+   },
+   {
+    "fault": "missing_vin",
+    "injected": 1100,
+    "caught": 1100,
+    "missed": 0
+   },
+   {
+    "fault": "out_of_order",
+    "injected": 1100,
+    "caught": 1100,
+    "missed": 0
+   }
+  ],
+  "injected": 6600,
+  "caught": 6417,
+  "missed": 183,
+  "recall": 0.9723,
+  "precision": 0.9961,
+  "good_rows": 103400,
+  "good_rows_stopped": 20,
+  "good_rows_changed": 5,
+  "missed_detail": [
+   {
+    "fault": "charge_as_health",
+    "detail": "unlabelled",
+    "rows": 160
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=102840",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=13651",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=147973",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=1492",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=16449",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=19290",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=36842",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=46563",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=47957",
+    "rows": 1
+   }
+  ]
+ },
+ "faults_before_fix": {
+  "synthetic": true,
+  "faults": [
+   {
+    "fault": "charge_as_health",
+    "injected": 1100,
+    "caught": 940,
+    "missed": 160
+   },
+   {
+    "fault": "duplicate",
+    "injected": 1100,
+    "caught": 1100,
+    "missed": 0
+   },
+   {
+    "fault": "junk_dealer",
+    "injected": 1100,
+    "caught": 1100,
+    "missed": 0
+   },
+   {
+    "fault": "km_as_miles",
+    "injected": 1100,
     "caught": 1065,
     "missed": 35
    },
