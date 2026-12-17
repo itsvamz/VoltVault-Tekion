@@ -2166,8 +2166,8 @@ _seed_reports()
 from . import predict  # noqa: E402,F401  (adds POST /api/predict)
 
 # Tekion Battery Network (docs/finals/BATTERY_NETWORK.md). Off by default: every route below
-# answers 404 until its flag is on. The bulk load itself needs DuckDB and runs in its own Vercel
-# function (api/ingest/); it is served here only where DuckDB is installed, as on a laptop.
+# answers 404 until its flag is on. The bulk load itself needs DuckDB and runs in its own
+# service (deploy/ingest/); it is served here only where DuckDB is installed, as on a laptop.
 from .network import api as network_api  # noqa: E402
 from .network import demo as network_demo  # noqa: E402
 

@@ -120,3 +120,13 @@ def test_the_phone_menu_scrolls_before_any_network_page_has_loaded():
     src = Path(__file__).resolve().parents[2] / "web/src"
     assert ".ws-mobile-nav.many" in (src / "style.css").read_text()
     assert ".ws-mobile-nav.many" not in (src / "network/network.css").read_text()
+
+
+def test_data_drop_stays_hidden_where_files_cannot_be_loaded(monkeypatch):
+    import importlib.util
+
+    c = staff()
+    assert c.get("/api/battery-network/features").json()["bulk_connector"] is True
+    real = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: None if name == "duckdb" else real(name, *a))
+    assert c.get("/api/battery-network/features").json() == {"bulk_connector": False, "battery_ledger": True, "cohort_model": False}

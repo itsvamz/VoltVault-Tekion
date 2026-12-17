@@ -1,6 +1,6 @@
 """Load one bulk Tekion export: bucket -> checks in DuckDB -> clean Parquet, car state, scores.
 
-Runs in its own Vercel function (api/ingest/), because DuckDB and boto3 must not grow the main API.
+Runs as its own service (deploy/ingest/) or on a laptop, because DuckDB and boto3 must not grow the main API.
 DuckDB reads the file as a stream and keeps only electric cars, so memory follows the number of
 EVs, not the size of the file. The same file twice is a no-op (by SHA-256), and every stored row
 has a fixed key, so a file that repeats older rows adds nothing."""

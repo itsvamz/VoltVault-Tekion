@@ -49,7 +49,8 @@ The branch was built before PRs #3 and #4 reached `main`. It now sits on `0bf7a4
 - **A leaving dealer takes everything.** Both deletion jobs now cover runs, scores, held rows, consent, shared readings and export files (`network/forget.py`). They stop before deleting anything if `LEDGER_SALT` is missing while the dealer is sharing.
 - **Uploads are limited** by address, by day and by size in demo mode.
 - **The phone menu scrolls** from the first page. Its style used to load only with the new pages.
+- **The ingest function left the website's Vercel project** (`deploy/ingest/`). With it there the deployment failed, so the site could not have been updated. Data Drop runs on a laptop until the service has a home of its own.
 - **The proofs read the training database**, like every other training script, and give the same results.
 - `fleet_digest.json` was made again from `0bf7a43`. With the flags off, all 120 answers match it.
 
-**Checks:** pytest 579 passed, 93 skipped (SQLite); the five proofs that need the training database passed against it; Playwright 28 passed; ruff, typecheck, build and format pass.
+**Checks:** pytest 580 passed, 93 skipped (SQLite); the five proofs that need the training database passed against it; Playwright 28 passed; ruff, typecheck, build and format pass.

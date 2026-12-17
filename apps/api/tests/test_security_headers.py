@@ -57,4 +57,4 @@ def test_vercel_sends_the_same_headers_on_every_route():
     assert all(set(h) == {"key", "value"} for h in rule["headers"])
     assert {h["key"]: h["value"] for h in rule["headers"]} == HEADERS and len(rule["headers"]) == len(HEADERS)
     assert set(VERCEL) == {"buildCommand", "outputDirectory", "functions", "rewrites", "headers"}
-    assert [r["source"] for r in VERCEL["rewrites"]] == ["/api/ingest/(.*)", "/api/(.*)", "/(.*)"]
+    assert [r["source"] for r in VERCEL["rewrites"]] == ["/api/(.*)", "/(.*)"]
