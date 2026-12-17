@@ -1,10 +1,10 @@
 # Deck facts (17 Dec 2026)
 
-Branch `release/final`: `semifinal` plus PR #3, plus one text fix. "This run" means the release check on that branch today. New settings were off.
+`semifinal` plus PR #3, which now includes the Sources text fix and the security headers. "This run" means the release check on that code today. New settings were off.
 
 ## Say these
 
-- **494 backend tests and 19 browser tests pass** (this run). On PostgreSQL, 567 backend tests pass.
+- **503 backend tests and 19 browser tests pass** (this run). On PostgreSQL, 576 backend tests pass.
 - **1.69 points** average error with the car's own reading, and **2.22** from age and mileage alone, on **549 held-out cars**. A fleet average gets 3.75.
 - **50 events a second for 10 minutes** on one laptop: 30,000 of 30,000 processed, longest wait 5.39 seconds.
 - A backup restored into an empty database, then passed **13 of 13** checks.
@@ -13,8 +13,8 @@ Branch `release/final`: `semifinal` plus PR #3, plus one text fix. "This run" me
 
 | Check | Result | Source |
 | --- | --- | --- |
-| pytest, SQLite | 494 passed, 0 failed, 84 skipped | This run |
-| pytest, PostgreSQL 17.5 with MinIO | 567 passed, 0 failed, 11 skipped | This run |
+| pytest, SQLite | 503 passed, 0 failed, 84 skipped | This run |
+| pytest, PostgreSQL 17.5 with MinIO | 576 passed, 0 failed, 11 skipped | This run |
 | Playwright, Chromium | 19 passed, 0 failed, 1 skipped | This run |
 | Smoke, PostgreSQL, production-like settings | 13 of 13 | This run |
 | ruff, typecheck, build, format check | Pass | This run |
@@ -89,6 +89,16 @@ Built and tested locally. Off, or run by hand, on the live site. Source: `docs/s
 | Names in technician notes | Removed. All 500 labelled synthetic notes kept their readings and part numbers |
 | Database users | App, worker, training and migrations are each refused what they should not do |
 | Retention | Raw events archived after 90 days, access logs deleted after 1 year |
+
+## Security scan
+
+| OWASP ZAP baseline, local production build | Before the headers | After |
+| --- | --- | --- |
+| High | 0 | 0 |
+| Medium | 2 | 1 |
+| Low | 6 | 4 |
+
+The medium one left is the content policy, which only reports for now. Source: this run, `docs/security/README.md`.
 
 ## Demo figures
 

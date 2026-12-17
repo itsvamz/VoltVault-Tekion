@@ -253,3 +253,25 @@ A hosted database adds network time to every call, so measure on a Neon test bra
 - `BACKUP_KEY` made once and kept in the password manager.
 - Dealers' agreement before `RETENTION` is turned on.
 - Both: say yes before `roles`, a deletion or a restore touches the live database.
+
+## Release check and security headers (17 Dec 2026)
+
+- **Sources page:** it said "explicit DATA_MODE=live required" while live lookups were on. It now says they are on (`test_sources_page.py`).
+- **Security headers** on every API reply, page and file: `security.py`, `vercel.json`, `test_security_headers.py`. Camera and microphone stay allowed. The content policy only reports and blocks nothing.
+- **ZAP baseline:** 2 medium and 6 low before, 1 medium and 4 low after. Details in `docs/security/README.md`.
+- **Demo and deck figures:** `FINAL_FIGURES.md` and `DECK_FACTS.md`.
+
+| Check, at defaults | Passed | Failed | Skipped |
+| --- | --- | --- | --- |
+| pytest, SQLite | 503 | 0 | 84 |
+| pytest, PostgreSQL 17.5 with MinIO | 576 | 0 | 11 |
+| Playwright | 19 | 0 | 1 |
+| Smoke, PostgreSQL | 13 | 0 | 0 |
+
+### Decisions
+- The headers have no off switch, because they change no data. To go back, remove the `SecurityHeaders` line in `main.py` and the `headers` block in `vercel.json`.
+- The content policy was checked on a local production build, not on Vercel.
+
+### Needs the team
+- After the deploy, open the site once and check the camera VIN scan on a phone.
+- Later: enforce the content policy once the browser reports nothing on the live site.

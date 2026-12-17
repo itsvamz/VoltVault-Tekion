@@ -29,7 +29,7 @@ from .store import seed_warranty_examples, seed_semifinal_examples, seed_metadat
 from .store import serialize_write, consume_public_request
 from .store import delete as delete_record, delete_all as delete_records
 from sqlalchemy.exc import OperationalError
-from .security import staff_summary
+from .security import SecurityHeaders, staff_summary
 from .adapters.local_dms import LocalDMSAdapter
 from .adapters import tekion
 from . import calibration, core_schema, predictions, realworld, registry, switches
@@ -966,6 +966,9 @@ async def public_headers(request, call_next):
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+app.add_middleware(SecurityHeaders)  # last, so it is outermost and covers CORS replies too
 
 
 def public_report(token, request, s):
