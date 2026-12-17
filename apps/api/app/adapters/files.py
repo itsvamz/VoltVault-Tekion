@@ -53,9 +53,13 @@ def normalize(image):
     return out.getvalue()
 
 
+def object_prefix(dealer):
+    """Where a dealer's photos are. The dealer is a hash, so a listing of the bucket names nobody."""
+    return f"photos/{hashlib.sha256(dealer.encode()).hexdigest()[:16]}/"
+
+
 def object_key(dealer, id):
-    """The dealer is a hash, so a listing of the bucket names nobody."""
-    return f"photos/{hashlib.sha256(dealer.encode()).hexdigest()[:16]}/{id}.jpg"
+    return f"{object_prefix(dealer)}{id}.jpg"
 
 
 def bytes_stored(s):

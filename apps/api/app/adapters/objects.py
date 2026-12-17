@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import os
 import re
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from urllib.parse import quote, urlsplit
 
@@ -63,9 +64,11 @@ def _client():
     return httpx.Client(timeout=TIMEOUT)
 
 
-def _send(method, key, body=b"", extra=None):
+def _send(method, key, body=b"", extra=None, query=None):
     endpoint, bucket, key_id, secret = (os.getenv(n, "").strip() for n in NEEDED)
     url = f"{endpoint.rstrip('/')}/{bucket}" + (f"/{quote(key, safe='/-_.~')}" if key else "")
+    if query:  # the signature needs the names in order
+        url += "?" + "&".join(f"{quote(k, safe='-_.~')}={quote(str(v), safe='-_.~')}" for k, v in sorted(query.items()))
     parts = urlsplit(url)
     if parts.scheme != "https" and parts.hostname not in ("localhost", "127.0.0.1"):
         raise Unavailable("B2_ENDPOINT must start with https://")
@@ -90,3 +93,33 @@ def get(key):
     if r.status_code != 200:
         raise Unavailable(f"the bucket refused the download ({r.status_code})")
     return r.content
+
+
+def versions(prefix):
+    """Every stored version under a prefix: [(key, version id, bytes)]. B2 keeps the old versions
+    of an object that was replaced or deleted, so these are what a deletion must remove."""
+    out, marker = [], {}
+    while True:
+        r = _send("GET", "", query={"versions": "", "prefix": prefix, "max-keys": 1000, **marker})
+        if r.status_code != 200:
+            raise Unavailable(f"the bucket refused the listing ({r.status_code})")
+        page = ET.fromstring(r.content)  # noqa: S314 - our own bucket's answer over HTTPS
+        for x in page:
+            kind = x.tag.rpartition("}")[2]
+            if kind in ("Version", "DeleteMarker"):
+                f = {c.tag.rpartition("}")[2]: c.text for c in x}
+                out.append((f["Key"], f.get("VersionId") or "null", int(f.get("Size") or 0)))
+        f = {x.tag.rpartition("}")[2]: x.text for x in page}
+        if f.get("IsTruncated") != "true":
+            return out
+        marker = {"key-marker": f["NextKeyMarker"], "version-id-marker": f.get("NextVersionIdMarker") or ""}
+
+
+def delete(prefix):
+    """Remove every version under a prefix for good. Returns how many objects there were."""
+    found = versions(prefix)
+    for key, version, _ in found:
+        r = _send("DELETE", key, query={"versionId": version})
+        if r.status_code not in (200, 204, 404):
+            raise Unavailable(f"the bucket refused a deletion ({r.status_code})")
+    return len({key for key, _, _ in found})

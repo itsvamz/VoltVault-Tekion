@@ -3,3 +3,5 @@ ruff==0.11.13
 pypdf==5.4.0
 # Schema migrations (alembic.ini). Not in api/requirements.txt: the Vercel function never runs them.
 alembic==1.16.1
+# Encrypted backups (requirements-platform.txt), so their tests run.
+cryptography==51.0.1

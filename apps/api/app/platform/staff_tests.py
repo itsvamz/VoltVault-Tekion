@@ -18,20 +18,30 @@ from .apc import KM_PER_MILE
 from .schema import scoped
 
 SOURCE = "voltvault_app"
+TABLES = ("battery_readings", "vehicles", "odometer_events")
 
 
 def rows(table, dealer, clean):
     """Rows for one clean table, with all of its columns. `clean` is what the table already has."""
-    if table not in ("battery_readings", "vehicles", "odometer_events"):
+    if table not in TABLES:
         return []
-    from ..ml.drift import is_real
     from .worker import _columns
 
     with scoped(dealer, write=False) as c:
-        blank = dict.fromkeys(_columns(c, table))
+        columns = _columns(c, table)
     with Session(engine) as s:
-        cars = {v["id"]: v for v in all_records(s, "vehicle", dealer)}
-        tests = [r for r in all_records(s, "reading", dealer) if r.get("state") == "confirmed" and r.get("measurement") == "health" and is_label(app_method(r))]
+        return build(table, dealer, clean, columns, all_records(s, "vehicle", dealer), all_records(s, "reading", dealer))
+
+
+def build(table, dealer, clean, columns, vehicles, readings):
+    """The same, from records already read (also used with the training views, platform/roles.py)."""
+    if table not in TABLES:
+        return []
+    from ..ml.drift import is_real
+
+    blank = dict.fromkeys(columns)
+    cars = {v["id"]: v for v in vehicles}
+    tests = [r for r in readings if r.get("state") == "confirmed" and r.get("measurement") == "health" and is_label(app_method(r))]
     have = {r["vin"] for r in clean} if table == "vehicles" else set()
     out = []
     for r in tests:

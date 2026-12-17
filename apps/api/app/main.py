@@ -40,8 +40,11 @@ from sqlalchemy import text
 from fastapi import BackgroundTasks
 from .platform import schema as platform_schema
 
-migrate()
-platform_schema.migrate()
+if switches.startup_migrations():
+    migrate()
+    platform_schema.migrate()
+else:
+    platform_schema.check()
 seed()
 seed_warranty_examples()
 seed_semifinal_examples()

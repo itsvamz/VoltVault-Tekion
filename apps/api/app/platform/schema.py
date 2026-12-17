@@ -127,6 +127,12 @@ def migrate():
 def _setup_role():
     """Create the non-owner role the policies bind. Needs CREATEROLE; without it, the
     policies still exist but bind only connections that are not the table owner."""
+    from . import roles
+
+    with engine.connect() as c:
+        if roles.in_place(c):
+            _rls["available"] = _may_act_as_role(c)
+            return
     try:
         with engine.begin() as c:
             c.execute(
@@ -143,6 +149,26 @@ def _setup_role():
     except Exception as e:  # noqa: BLE001 - any failure leaves RLS to non-owner connections
         log.warning("Row-level security role %s not available: %s", ROLE, type(e).__name__)
         _rls["available"] = False
+
+def _may_act_as_role(c):
+    return bool(c.execute(text("SELECT pg_has_role(current_user, oid, 'MEMBER') FROM pg_roles WHERE rolname=:r"), {"r": ROLE}).scalar())
+
+
+def check():
+    """Start without changing anything (STARTUP_MIGRATIONS=off): the tables must be there, and this
+    user must be able to act as ROLE."""
+    from ..agent import checkpoint
+    from . import roles
+
+    with engine.connect() as c:
+        missing = roles.missing_startup_tables(c)
+        if missing:
+            raise RuntimeError(f"STARTUP_MIGRATIONS=off, but these tables are missing: {', '.join(missing)}")
+        if c.dialect.name == "postgresql":
+            _rls["available"] = _may_act_as_role(c)
+            # Its tables are there too (the roles step checks), and this user may not make them.
+            checkpoint._ready.add(checkpoint.postgres_conninfo(engine.url))
+
 
 def rls_enforced():
     return engine.dialect.name == "postgresql" and _rls["available"]

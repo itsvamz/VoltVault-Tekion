@@ -172,7 +172,6 @@ A hosted database adds network time to every call, so measure on a Neon test bra
 ### Needs the team
 - A Neon test branch, and a private B2 bucket with its own key and encryption on.
 - Both: say yes before any script above runs on the live database.
-- Do not turn on `B2_PHOTOS` for a real dealer until step 12 also deletes photos from the bucket.
 - Vamika: confirm that previews have their own database.
 
 ## Step 11: scale proof (17 Dec 2026)
@@ -189,3 +188,68 @@ A hosted database adds network time to every call, so measure on a Neon test bra
 - **Airflow:** the new DAG `voltvault_chain` ran 14 of 14 tasks in 85 seconds on light data. Three tasks are empty slots for Vamika's training jobs. `backup` and `retention` were at their default, off, so they did nothing in that run.
 - **New setting:** `WEBHOOK_DRAIN` (default `on`, as today). `off` leaves every event to the workers.
 - **Fixed:** the Kafka client could hold a webhook for 60 seconds. Each wait is now capped at 5. The Airflow image lacked the packages it needs.
+
+## Step 12: data care (17 Dec 2026)
+
+**Done on local databases only**, with MinIO in place of Backblaze. Every part is off, or run by hand.
+
+### New settings
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `STRIP_NOTE_NAMES` | off | Removes names from technician notes before they are stored |
+| `RETENTION`, `RAW_EVENT_DAYS`, `ACCESS_LOG_DAYS` | off, 90, 365 | Archives then deletes raw events, deletes old access logs |
+| `BACKUPS`, `BACKUP_KEY`, `BACKUP_KEEP_DAYS` | off, empty, 30 | Nightly encrypted backup to the private bucket |
+| `STARTUP_MIGRATIONS` | on | `off` for database users that may not change tables |
+| `TRAINING_VIEWS` | off | Training reads only the consented views |
+
+**No setting:** the Tekion appraisal payload now includes `uncapped` and `replacement` when the price has them.
+
+### Run by hand only
+- `scripts.platform.delete_dealer` (counts only, unless `--yes --by`)
+- `scripts.platform.backup restore` (into an empty database only)
+- `scripts.platform.manual_migrations`: `roles`, `roles-undo`
+
+### Done when
+| Check | Result |
+| --- | --- |
+| One job removes a dealer everywhere | Records, `core`, agent runs and checkpoints, report links, Tekion tables, photos, archive and Iceberg all count 0 afterwards. Another dealer keeps everything. Marks and a receipt with counts are written |
+| Photos and archive in a bucket | Every version is deleted. Passed on MinIO |
+| Storage is down | The database is not touched. Run it again |
+| Iceberg | 66 rows and their old files deleted on MinIO; the other dealer kept 66 |
+| Names in notes | Removed. All 500 labelled synthetic notes keep their part numbers and readings |
+| Backup and restore | Into a fresh local database: the same row count in all 38 tables, then smoke 13/13 |
+| Database users | Real logins for app, worker, training and migrations are each refused what they should not do. The app and worker run normally as their own user |
+
+### Test counts (steps 11 and 12 together)
+| Run | Passed | Failed | Skipped |
+| --- | --- | --- | --- |
+| pytest, SQLite, settings off | 492 | 0 | 84 |
+| pytest, PostgreSQL 17.5 and MinIO, settings off | 565 | 0 | 11 |
+| pytest, PostgreSQL 17.5 and MinIO, settings on | 556 | 9 | 11 |
+| Playwright, Chromium, settings off (SQLite) | 19 | 0 | 1 |
+| Playwright, Chromium, settings on (PostgreSQL) | 19 | 0 | 1 |
+| Smoke, settings off (SQLite) | 13 | 0 | 0 |
+
+"On" means `CORE_WRITES`, `CORE_READS=all`, `LEARNING_LOOP`, `STRIP_NOTE_NAMES` and `RETENTION`, plus `BACKUPS` in pytest. `STARTUP_MIGRATIONS=off` and `TRAINING_VIEWS=on` need their own database users, so `test_roles.py` covers them. The 9 failures are the same test data as in step 9. After the pytest run, 1,069 records were compared between `records` and `core`: 0 differences. The Iceberg test is skipped in these runs because it needs `.venv-scale`; it passed there. ruff, typecheck, build, format check and function size pass.
+
+### Limits
+- **Backups cannot be edited.** A deleted dealer stays in old backups until they expire. The receipt gives the date. After a restore, repeat the deletions made since that backup.
+- **The API's own deletion request is unchanged.** It removes the Tekion data only.
+- **Name removal uses rules.** A name that looks like an ordinary word can stay.
+- The bucket limit for photos counts only photos, so watch the total once backups run.
+
+### Decisions
+- Deletion clears storage first, then the database in one transaction, so a storage failure can always be run again.
+- Deleting from Iceberg also ends its look back in time, for every dealer.
+- Retention leaves a day alone while any of its events is waiting.
+
+### For Vamika
+- Fill `ml_rows`, `ml_datasets` and `ml_training` in `SLOTS` in `scripts/jobs.py`.
+- `forecast.chances`, `forecast.needs_measured_test`, `recommendation.uncapped` and `recommendation.pricing.replacement` are kept when stored, in both copies.
+- The training user reads through views: set `TRAINING_VIEWS=on` with its own `DATABASE_URL`. `governance.training_rows` returns the same rows.
+- `agent/checkpoint.py` creates its tables at first use. Run one appraisal before the `roles` step.
+
+### Needs the team
+- `BACKUP_KEY` made once and kept in the password manager.
+- Dealers' agreement before `RETENTION` is turned on.
+- Both: say yes before `roles`, a deletion or a restore touches the live database.

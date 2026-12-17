@@ -205,9 +205,11 @@ change, and changes it only with `--yes`. Back up first. Both of us must agree b
 | `reading-methods` | Marks old tool reports as BMS values | Back up |
 | `raw-events` | Stores webhook payloads as JSONB and their times as TIMESTAMPTZ | Stop the worker. Drop the dbt views it names, then run `dbt build` after |
 | `raw-events-undo` | Back to text | The same |
+| `roles` | Separate database users, and the consented views for training | Run one agent appraisal first. See "Separate database users" |
+| `roles-undo` | Gives the tables back to this user | |
 
-Two more scripts are run only by hand: `scripts.platform.core_backfill` and
-`scripts.platform.move_photos`.
+Also run only by hand: `scripts.platform.core_backfill`, `scripts.platform.move_photos`,
+`scripts.platform.delete_dealer` and `scripts.platform.backup restore`.
 
 ## Reading from `core` (plan step 9, off by default)
 
@@ -241,8 +243,8 @@ TEST_DATABASE_URL=postgresql://.../voltvault_test .venv/bin/python -m scripts.e2
 **Switch back:** remove `B2_PHOTOS` but **keep the other `B2_` settings**. Photos taken while it was
 on exist only in the bucket, and are read from there.
 
-A dealer deletion or demo reset does not remove photos from the bucket yet (plan step 12). Do not
-switch this on for a real dealer before that.
+`scripts.platform.delete_dealer` removes a leaving dealer's photos from the bucket. A demo reset
+and the API's own deletion request do not.
 
 To test against a local S3 server, set `B2_TEST_ENDPOINT`, `B2_TEST_BUCKET`, `B2_TEST_KEY_ID` and
 `B2_TEST_APPLICATION_KEY`, then run `pytest apps/api/tests/test_photos.py`.
@@ -251,6 +253,44 @@ To test against a local S3 server, set `B2_TEST_ENDPOINT`, `B2_TEST_BUCKET`, `B2
 
 `WEBHOOK_DRAIN` is `on` by default: the webhook processes events right after it stores them. Set it
 to `off` only when worker processes run all the time (`docs/scale.md`).
+
+## Data care (plan step 12, off by default)
+
+| Setting | Default | Where |
+| --- | --- | --- |
+| `STRIP_NOTE_NAMES` | off | App and worker. Applies to notes that arrive after it is on |
+| `RETENTION`, `RAW_EVENT_DAYS`, `ACCESS_LOG_DAYS` | off, 90, 365 | Worker. Needs `OBJECT_STORE_URL`. Dealers must agree first |
+| `BACKUPS`, `BACKUP_KEY`, `BACKUP_KEEP_DAYS` | off, empty, 30 | Worker, never Vercel. Needs the `B2_` settings, `pg_dump` and `pip install -r apps/api/requirements-platform.txt` |
+| `STARTUP_MIGRATIONS` | on | `off` for the app and worker users below |
+| `TRAINING_VIEWS` | off | `on` for the training user only |
+
+`scripts.jobs` runs `backup` at 08:40 UTC and `retention` at 08:50 UTC. Both do nothing while off.
+`B2_MAX_BYTES` stops a backup when the whole bucket would pass it. Photos count only themselves, so
+photos and backups together can pass it: keep an eye on the bucket. Steps for a restore, a deletion
+and each failure are in `docs/runbook.md`.
+
+## Separate database users (plan step 12, by hand)
+
+| Group | For | May not |
+| --- | --- | --- |
+| `voltvault_app` | The website | Change tables, read the training views, alter a deletion receipt |
+| `voltvault_worker` | The worker and its jobs | Change tables, read report links, agent runs or receipts |
+| `voltvault_training` | Training | Read anything but the views of consented dealers, write anything |
+| `voltvault_migrations` | Migrations, backfill, manual scripts | Create users or databases |
+
+Deletion, the backfill and the manual scripts run as the migrations user. Backups need the database
+owner, because they read every dealer's rows.
+
+1. Open the app once and run one agent appraisal, so every table exists. Back up.
+2. With the owner's `DATABASE_URL`: `python -m scripts.platform.manual_migrations roles` shows what it finds, `--yes` does it.
+3. Make the logins, each with its own password from the password manager:
+   `CREATE ROLE vv_app LOGIN PASSWORD '...' IN ROLE voltvault_app;` and the same for the others.
+   For training, also `ALTER ROLE vv_training SET default_transaction_read_only = on;`
+4. Give the app and the worker their own `DATABASE_URL` and `STARTUP_MIGRATIONS=off`. Redeploy.
+5. Give the training machine its own `DATABASE_URL` and `TRAINING_VIEWS=on`.
+
+**Switch back:** the old `DATABASE_URL` still works. Remove `STARTUP_MIGRATIONS`, then run
+`roles-undo --yes`.
 
 ## Training machine
 

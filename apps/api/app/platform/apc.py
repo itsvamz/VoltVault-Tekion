@@ -13,7 +13,9 @@ fields, so customer names, phones, emails and addresses never reach the clean la
 import re
 from datetime import date, datetime, timezone
 
+from .. import switches
 from ..measurement import TOOL_REPORT_METHOD, is_pack_replacement
+from . import notes
 
 # --- transport -----------------------------------------------------------------------
 
@@ -75,11 +77,18 @@ def is_pii_key(name):
 
 def strip_pii(value):
     """Drop customer contact fields anywhere in a payload. Used before the raw event is
-    stored, so the raw table and its nightly copy hold no contact data either."""
+    stored, so the raw table and its nightly copy hold no contact data either. With
+    STRIP_NOTE_NAMES=on the names typed inside notes go too (platform/notes.py)."""
+    return _strip(value, notes.names_in(value, is_pii_key) if switches.on("STRIP_NOTE_NAMES") else None)
+
+
+def _strip(value, names, key=""):
     if isinstance(value, dict):
-        return {k: strip_pii(v) for k, v in value.items() if not is_pii_key(k)}
+        return {k: _strip(v, names, _key(k)) for k, v in value.items() if not is_pii_key(k)}
     if isinstance(value, list):
-        return [strip_pii(v) for v in value]
+        return [_strip(v, names, key) for v in value]
+    if names is not None and isinstance(value, str) and notes.is_note(key):
+        return notes.clean(value, names)
     return value
 
 

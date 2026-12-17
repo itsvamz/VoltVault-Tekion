@@ -19,7 +19,7 @@ from sqlalchemy import text
 
 from ..store import delete, engine, now, serialize_write
 from .. import core_schema, switches
-from . import staff_tests
+from . import roles, staff_tests
 from .schema import CLEAN, TABLES, scoped
 
 SCOPES = ("own_use", "pooled_training")
@@ -75,6 +75,8 @@ def training_rows(table, scope="pooled_training", dealer=None):
         raise ValueError("Unknown consent scope")
     if scope == "own_use" and not dealer:
         raise ValueError("Own-use reads name their dealer")
+    if switches.on("TRAINING_VIEWS"):  # the training user: it can read the consented views only
+        return _from_views(table, scope, dealer)
     out = []
     for d in [dealer] if dealer else _dealer_ids():
         if scope not in scopes(d):
@@ -82,6 +84,22 @@ def training_rows(table, scope="pooled_training", dealer=None):
         rows = dealer_rows(table, d)
         out += rows + (staff_tests.rows(table, d, rows) if switches.learning() else [])
     return out
+
+
+def _from_views(table, scope, dealer):
+    if scope != "pooled_training":
+        raise ValueError("The training views hold pooled-training rows only")
+    with engine.connect() as c:
+        rows = roles.training_rows(c, table, dealer)
+        if not switches.learning():
+            return rows
+        columns = c.execute(text(f'SELECT * FROM "{roles.training_schema(c)}".{table} LIMIT 0')).keys()
+        staff = {}
+        for r in roles.training_rows(c, "staff_records", dealer):
+            staff.setdefault(r["dealer_id"], {"vehicle": [], "reading": []})[r["kind"]].append(r["payload"])
+    for d, records in sorted(staff.items()):
+        rows += staff_tests.build(table, d, [r for r in rows if r["dealer_id"] == d], columns, records["vehicle"], records["reading"])
+    return rows
 
 
 def dealer_rows(table, dealer):

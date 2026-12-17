@@ -10,6 +10,9 @@ Steps:
   raw-events       store webhook payloads as JSONB and their times as TIMESTAMPTZ. PostgreSQL
                    only. It locks the table while it rewrites it, so stop the worker first
   raw-events-undo  back to text
+  roles            separate database users for the app, worker, training and migrations
+                   (apps/api/app/platform/roles.py). Run it again after a migration
+  roles-undo       give the tables back to this user and remove the training views
 
 Back up first. On the live database each step needs a yes from both of us.
 """
@@ -20,6 +23,7 @@ import json
 from sqlalchemy import inspect, text
 
 from apps.api.app import store
+from apps.api.app.platform import roles
 from apps.api.app.store import engine, serialize_write
 
 
@@ -97,7 +101,7 @@ def raw_events_undo(c, apply):
     return f"{c.execute(text('SELECT COUNT(*) FROM raw_events')).scalar()} events"
 
 
-STEPS = {"record-keys": record_keys, "reading-methods": reading_methods, "raw-events": raw_events, "raw-events-undo": raw_events_undo}
+STEPS = {"record-keys": record_keys, "reading-methods": reading_methods, "raw-events": raw_events, "raw-events-undo": raw_events_undo, "roles": roles.apply, "roles-undo": roles.undo}
 
 
 def run(step, apply=False, eng=engine):
