@@ -72,7 +72,7 @@ Details and intervals are in [PROOFS.md](PROOFS.md).
 - A hashed VIN is not anonymous to someone who has both the salt and the VIN. The salt stays in the server settings.
 - The export's column names are our reading of a typical repair order export. The real ones need Tekion partner access.
 - The ingest service is not hosted. It cannot share the website's Vercel project (`DEPLOY_CHECKLIST.md`), so Data Drop runs on a laptop.
-- In demo mode a file may be 25 MB, a dealer may send 60 files a day, and one address may start 10 loads a minute. Anyone can pick a role in the demo, and the bucket's free space is fixed.
+- In demo mode an uploaded file may be 25 MB (our own samples may be larger), a dealer may send 60 files a day, and one address may start 10 loads a minute. Anyone can pick a role in the demo, and the bucket's free space is fixed.
 - A bulk reading never becomes a tool report in the app, so it cannot move an offer.
 
 ## Turn it on locally
