@@ -276,7 +276,8 @@ def seed():
                 "model": model,
                 "year": 2024 if i % 4 == 1 else 2023,  # only the Mach-E: GM sold no 2024 Bolt EUV
                 "miles": miles,
-                "in_service": None if i % 8 == 5 else "2023-04-18",
+                # A 2024 Mach-E cannot be on the road before its order book opened in November 2023.
+                "in_service": None if i % 8 == 5 else "2024-01-15" if i % 4 == 1 else "2023-04-18",
                 "pack": "replacement" if i % 8 == 3 else "original",
                 "scenario": scenario,
                 "base": 23800 + i * 325,

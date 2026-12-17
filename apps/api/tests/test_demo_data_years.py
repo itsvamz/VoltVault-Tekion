@@ -47,6 +47,9 @@ def test_demo_fleet():
     fleet = [v for v in cars if v["stock"].startswith(("EV-24", "EV-25"))]
     assert len(fleet) >= 26 + len(SEMIFINAL_EXAMPLES)
     assert [(v["stock"], v["year"], v["model"]) for v in fleet if not sold(v["model"], v["year"])] == []
+    # A model year goes on sale the year before, at the earliest; Ford opened its 2024 Mach-E order book in November 2023.
+    assert [v["stock"] for v in fleet if v.get("in_service") and int(v["in_service"][:4]) < v["year"] - 1] == []
+    assert [v["stock"] for v in fleet if v["model"] == "Mustang Mach-E" and v["year"] == 2024 and (v.get("in_service") or "2024") < "2023-11"] == []
     # Stale evidence: no reading implies more miles than the car's own yearly pace allows.
     for v in (v for v in fleet if v.get("scenario") == "Stale evidence"):
         start = date.fromisoformat(v["in_service"])

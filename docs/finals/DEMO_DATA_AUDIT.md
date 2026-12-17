@@ -23,7 +23,6 @@ A sandbox car with an impossible year was drawn again, so its miles, dates and v
 
 | What | Why it stays |
 | --- | --- |
-| EV-2402, EV-2410, EV-2418: 2024 Mach-E in service on 18 April 2023 | The order book for 2024 opened in November 2023, so the date is too early. **Either fix moves the quoted 1.16 MWh**: a 2023 car gives 1.06, a 2024 date gives 1.19 |
 | EV-2422: 2024 Mach-E, 56,317 miles, no in-service date | High, but possible. The missing date is the point of the car |
 | EV-2425: 99,500 miles at 3.7 years | Labelled "Warranty near mileage limit" |
 | EV-2403, EV-2411, EV-2419: 99% after 91% | Labelled "Conflicting reading" |
@@ -36,7 +35,23 @@ Checked with no problem: EV-2501 to EV-2512 (Leaf 40 and 62 kWh, Bolt EV 60 and 
 
 ## Quoted figures
 
-Compared on a fresh database before and after: every circularity figure (134 to 262 t, 2 to 2.25 MWh, 1.16 MWh), every offer of the 38 cars, and the forecast check (85%, 1.9 points) are identical. EV-2505 is $10,748 to $11,169 before the demo reading, then 81 to 87% and $10,727 to $11,006. No model, rule or network file was touched.
+### 18 Dec: the three 2024 Mach-Es
+
+EV-2402, EV-2410 and EV-2418 were in service on 18 April 2023, before Ford opened the 2024 order book in November 2023. They now start on 15 January 2024. Moving the year to 2023 instead gives 1.06 MWh, a bigger change.
+
+| Figure, fresh demo | Before | After |
+| --- | --- | --- |
+| Second-life supply by 2036 | 1.16 MWh (0.99 to 1.34), 17.8 packs | **1.18 MWh (1.00 to 1.37), 18.1 packs** |
+| The same, after the EV-2505 demo reading | 1.18 MWh (1.00 to 1.35), 18.1 packs | **1.20 MWh (1.02 to 1.38), 18.4 packs** |
+| Battery capacity kept in use | 2 to 2.25 MWh | **2 to 2.26 MWh** (2,254.8 to 2,256.5 kWh) |
+| Second-life supply by 2035 | 0.91 MWh (0.74 to 1.08) | 0.92 MWh (0.75 to 1.10) |
+| Forecast health, EV-2402 / 2410 / 2418 | 95.0 / 94.3 / 93.6% | 95.6 / 94.9 / 94.2% |
+
+Every date we tried, December 2023 to September 2024, turns 2.25 into 2.26, because the old value sat just under the rounding edge. Not changed: every offer, every route, 134 to 262 t, the other 35 cars and EV-2505.
+
+### First pass, 17 Dec
+
+Compared on a fresh database before and after: every circularity figure (134 to 262 t, 2 to 2.25 MWh, 1.16 MWh), every offer of the 38 cars, and the forecast check (85%, 1.9 points) are identical. This was before the three Mach-Es above. EV-2505 is $10,748 to $11,169 before the demo reading, then 81 to 87% and $10,727 to $11,006. No model, rule or network file was touched.
 
 ## Sources
 

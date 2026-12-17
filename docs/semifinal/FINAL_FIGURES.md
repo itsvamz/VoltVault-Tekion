@@ -4,7 +4,7 @@ Read from the running app on branch `release/final` after a demo reset, with `DE
 
 **Result: every figure on the EV-2505 path still holds.** Four things to change in what you say:
 
-1. **2036 supply:** say **about 1.18 MWh (1.00 to 1.35)**. The script's 1.16 (0.99 to 1.34) is the value before the new reading. You open Circularity after it.
+1. **2036 supply:** say **about 1.20 MWh (1.02 to 1.38)**. 1.18 (1.00 to 1.37) is the value before the new reading. You open Circularity after it.
 2. **Battery adjustment, How?:** the explanation now has two parts. Use the new wording below.
 3. **EV-2501, optional step:** its price is now one figure, **$8,300**, not a range. Do not say "a range, not a fake-precise number" on this car.
 4. **Test count:** the landing page says **446 tests passing**. That count is from before PR #3. Today's is in `DECK_FACTS.md`.
@@ -37,9 +37,9 @@ Read from the running app on branch `release/final` after a demo reset, with `DE
 | 1:20 Optional, EV-2501 price | Not in the script | -$1,500 exactly, offer $8,300 (was -$989 to -$765, $8,811 – $9,035) | **Changed** |
 | 2:50 Buyer report | Masked VIN, no price, PDF | VIN shows only 000005, no price, PDF downloads | Same |
 | 3:30 Second-life packs | 3: EV-2501, EV-2502, EV-2512 | 3: EV-2501, EV-2502, EV-2512 | Same |
-| 3:30 Battery capacity in use | 2–2.25 MWh | 2–2.25 MWh | Same |
+| 3:30 Battery capacity in use | 2–2.26 MWh | 2–2.26 MWh | Same |
 | 3:30 Manufacturing CO₂e in use | 134–262 t | 134.4–261.5 t (dashboard: 134–262 t) | Same |
-| 3:30 Second-life supply by 2036 | 1.16 MWh (0.99–1.34) | **1.18 MWh (1.00–1.35)**, about 18.1 of 38 packs | **Changed after the reading** |
+| 3:30 Second-life supply by 2036 | 1.18 MWh (1.00–1.37) | **1.20 MWh (1.02–1.38)**, about 18.4 of 38 packs | **Changed after the reading** |
 
 The route table of "Other stock numbers" also still holds for all 14 cars.
 
