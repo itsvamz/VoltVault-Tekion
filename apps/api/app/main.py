@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from PIL import Image
 import qrcode
-from .store import engine, migrate, seed, put, get, all_records, now, today
+from .store import engine, migrate, seed, put, get, all_records, for_vehicle, now, today
 from .store import DATABASE, PERSISTENT
 from .domain import assess, appraisal, remaining_life, POLICY
 from .pricing import battery_pricing
@@ -27,11 +27,12 @@ from .forecast import fit, forecast, life_inputs
 from .warranty import coverage, RULES, US_STATES
 from .store import seed_warranty_examples, seed_semifinal_examples, seed_metadata
 from .store import serialize_write, consume_public_request
+from .store import delete as delete_record, delete_all as delete_records
 from sqlalchemy.exc import OperationalError
-from .security import staff_summary
+from .security import SecurityHeaders, staff_summary
 from .adapters.local_dms import LocalDMSAdapter
 from .adapters import tekion
-from . import calibration, realworld, registry
+from . import calibration, core_schema, predictions, realworld, registry, switches
 from .ml import model_p
 from .adapters.files import images, normalize as normalize_image
 from .contracts import PublicReport, SourceRecord
@@ -39,8 +40,11 @@ from sqlalchemy import text
 from fastapi import BackgroundTasks
 from .platform import schema as platform_schema
 
-migrate()
-platform_schema.migrate()
+if switches.startup_migrations():
+    migrate()
+    platform_schema.migrate()
+else:
+    platform_schema.check()
 seed()
 seed_warranty_examples()
 seed_semifinal_examples()
@@ -100,7 +104,10 @@ def db(request: Request):
             # Platform routes write in their own short, dealer-scoped transactions.
             and not path.startswith("/api/integrations/apc/")
         ):
-            serialize_write(s)
+            # Writes wait only for the same dealer's writes. No session: the route refuses
+            # or touches nothing of a dealer's, and the wider lock is the safe default.
+            who = _verify_session(request.cookies.get("bt_session", "")) or {}
+            serialize_write(s, dealer=who.get("dealer"))
         yield s
         # Reached only when the route returned normally (a failure raises through yield).
         if s.info.get("access"):
@@ -192,7 +199,7 @@ def vehicle(s, id, a):
 
 
 def readings(s, id, a):
-    return [r for r in all_records(s, "reading", a["dealer"]) if r["vehicle"] == id]
+    return for_vehicle(s, "reading", id, a["dealer"])
 
 
 def evidence_state(s, v, a):
@@ -340,6 +347,7 @@ def vehicles(a=Depends(actor), s=Depends(db), offset: int = 0, limit: int = 50):
     if offset < 0 or not 1 <= limit <= 100:
         fail("pagination", "Invalid page range")
     vs = sorted(all_records(s, "vehicle", a["dealer"]), key=lambda v: v["stock"])
+    all_records(s, "reading", a["dealer"])  # once for the list, not once per car
     return {
         "items": [staff_summary(detail(s, v, a), a["role"]) for v in vs[offset : offset + limit]],
         "total": len(vs),
@@ -360,6 +368,7 @@ def forecast_backtest(a=Depends(actor), s=Depends(db)):
     from .forecast import backtest
 
     events = all_records(s, "event", a["dealer"])
+    all_records(s, "reading", a["dealer"])
     cases = [
         (v, readings(s, v["id"], a), [e for e in events if e["vehicle"] == v["id"]])
         for v in sorted(all_records(s, "vehicle", a["dealer"]), key=lambda v: v["stock"])
@@ -377,12 +386,13 @@ def _fleet_plan(a, s):
     from . import circularity
 
     events = all_records(s, "event", a["dealer"])
+    all_records(s, "reading", a["dealer"])  # once for the fleet, not once per car
     items = []
     for v in sorted(all_records(s, "vehicle", a["dealer"]), key=lambda v: v["stock"]):
         base = detail(s, v, a)
         mine = [e for e in events if e["vehicle"] == v["id"]]
         items.append(circularity.plan(v, base["readings"], base["assessment"], mine, today()))
-    summary = circularity.fleet(items, today())
+    summary = circularity.fleet(items, today(), by_decision=switches.learning())
     return dict(summary, items=items)
 
 
@@ -391,19 +401,19 @@ def one(id: str, a=Depends(actor), s=Depends(db)):
     v = vehicle(s, id, a)
     base = detail(s, v, a)
     events = [e for e in all_records(s, "event", a["dealer"]) if e["vehicle"] == id]
+    predictions.save_shown(s, v, a["dealer"])
     result = dict(
         base,
-        packs=[p for p in all_records(s, "pack", a["dealer"]) if p["vehicle"] == id],
+        packs=for_vehicle(s, "pack", id, a["dealer"]),
         readings=readings(s, id, a),
         events=events,
         forecast=forecast(v, base["readings"], base["assessment"], events, today()),
         circularity=_circularity_one(v, base, events),
         decisions=[
             dict(d, newer_evidence=d["revision"] != v["revision"])
-            for d in all_records(s, "decision", a["dealer"])
-            if d["vehicle"] == id
+            for d in for_vehicle(s, "decision", id, a["dealer"])
         ],
-        activity=[e for e in all_records(s, "audit", a["dealer"]) if e["entity"] == id],
+        activity=for_vehicle(s, "audit", id, a["dealer"]),
     )
     return staff_summary(result, a["role"])
 
@@ -583,6 +593,8 @@ def confirm(id: str, a=Depends(actor), s=Depends(db)):
         }
     v["revision"] += 1
     put(s, "vehicle", v["id"], v, a["dealer"])
+    predictions.match(s, a["dealer"], v["id"])
+    predictions.save_shown(s, v, a["dealer"])
     h = assessment(s, v, a)
     put(s, "assessment", uid(), h, a["dealer"])
     audit(
@@ -613,10 +625,10 @@ async def upload(file: UploadFile = File(...), a=Depends(actor), s=Depends(db)):
         fail("image", "Upload a readable PNG, JPEG or WebP image")
     # The id hashes the original bytes, so re-uploading the same photo is still detected.
     id = hashlib.sha256(content).hexdigest()
-    images.save(s, id, jpeg, a["dealer"])
+    stored = images.save(s, id, jpeg, a["dealer"])
     from .adapters.extraction import configured
 
-    put(s, "attachment", id, {"id": id, "created_at": now()}, a["dealer"])
+    put(s, "attachment", id, {"id": id, "created_at": now(), **stored}, a["dealer"])
     return {
         "id": id,
         "url": f"/api/attachments/{id}",
@@ -743,6 +755,7 @@ def decide(id: str, b: Decision, a=Depends(actor), s=Depends(db)):
         "actor": a["role"],
         "at": now(),
     }
+    predictions.save_shown(s, v, a["dealer"])
     v["decision_revision"] = v.get("decision_revision", 0) + 1
     put(s, "vehicle", id, v, a["dealer"])
     put(s, "decision", d["id"], d, a["dealer"])
@@ -852,7 +865,7 @@ def _create_report(s, v, a, valid_days, rid=None, token=None, generated_at=None)
         "limitations": limitations,
     }
     rid = rid or uid()
-    version = 1 + sum(r["vehicle"] == id for r in all_records(s, "report", a["dealer"]))
+    version = 1 + len(for_vehicle(s, "report", id, a["dealer"]))
     payload["version"] = version
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     r = {
@@ -953,6 +966,9 @@ async def public_headers(request, call_next):
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+app.add_middleware(SecurityHeaders)  # last, so it is outermost and covers CORS replies too
 
 
 def public_report(token, request, s):
@@ -1191,7 +1207,9 @@ def sources(a=Depends(actor), s=Depends(db)):
             {
                 "title": "NHTSA vPIC",
                 "url": "https://vpic.nhtsa.dot.gov/api/",
-                "status": "Server adapter available; explicit DATA_MODE=live required",
+                "status": "Live lookups on, with saved answers as a fallback"
+                if os.getenv("DATA_MODE", "fixture") == "live"
+                else "Server adapter available; explicit DATA_MODE=live required",
             },
             {
                 "title": "Manufacturer warranty documents",
@@ -1573,6 +1591,9 @@ def resolve_identity(id: str, b: IdentityInput, a=Depends(actor), s=Depends(db))
     v = vehicle(s, id, a)
     if b.revision != v["revision"]:
         fail("stale", "Vehicle changed. Reload before resolving identity.", 409)
+    # Schema `core` allows one car per VIN at a dealer. Without it, nothing changes here.
+    if core_schema.writing(s) and any(o["vin"] == b.vin and o["id"] != id for o in all_records(s, "vehicle", a["dealer"])):
+        fail("duplicate_vin", "Another vehicle in your inventory already has this VIN", 409)
     before = {k: v.get(k) for k in ["vin", "make", "model", "year", "trim"]}
     v.update(b.model_dump(exclude={"revision", "reason"}))
     v.update(
@@ -1700,8 +1721,7 @@ def _save_calibration(s, a, rows, filename):
 @app.post("/api/pricing/calibration/clear")
 def clear_calibration(a=Depends(actor), s=Depends(db)):
     permit(a, ["manager"])
-    s.execute(text("DELETE FROM records WHERE kind='calibration' AND id='current' AND dealer=:d"), {"d": a["dealer"]})
-    s.info.pop(("records", "calibration", a["dealer"]), None)
+    delete_record(s, "calibration", "current", a["dealer"])
     audit(s, a, "calibration", "Market calibration cleared; policy rate restored")
     return _calibration_state(s, a)
 
@@ -1800,7 +1820,7 @@ def tekion_push(id: str, a=Depends(actor), s=Depends(db)):
     r = outbox.deliver(a["dealer"], rid)
     if r.get("state") == "sent":
         with Session(engine) as s2:
-            serialize_write(s2)
+            serialize_write(s2, dealer=a["dealer"])
             audit(s2, a, id, "Battery appraisal sent to Tekion")
             s2.commit()
     return {k: r.get(k) for k in ("id", "delivered", "channel", "reason", "state", "attempts", "next_attempt_at", "payload")}
@@ -1896,7 +1916,8 @@ async def apc_webhook(dealer: str, request: Request, background: BackgroundTasks
 
     body = await request.body()
     status, result = receiver.receive(dealer, request.headers, body)
-    if status == 200 and result.get("status") == "stored":
+    # WEBHOOK_DRAIN=off leaves the work to separate workers (docs/scale.md).
+    if status == 200 and result.get("status") == "stored" and os.getenv("WEBHOOK_DRAIN", "on").strip().lower() != "off":
         background.add_task(worker.drain, dealer, 25, 5)
     if status != 200:
         return JSONResponse(status_code=status, content={"detail": result})
@@ -2065,7 +2086,7 @@ def reseed_demo():
     platform_schema.purge("demo")
     with engine.begin() as c:
         serialize_write(c, "60s")
-        c.execute(text("DELETE FROM records WHERE dealer='demo'"))
+        delete_records(c, "demo")
         c.execute(text("DELETE FROM public_tokens WHERE dealer='demo'"))
         c.execute(text("DELETE FROM agent_steps WHERE dealer='demo'"))
         c.execute(text("DELETE FROM agent_runs WHERE dealer='demo'"))

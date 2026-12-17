@@ -20,7 +20,7 @@ from sqlalchemy import text
 from .. import registry
 from ..store import now
 from . import dealers, outbox
-from .schema import scoped
+from .schema import as_iso, scoped
 
 log = logging.getLogger("voltvault.platform.alerts")
 
@@ -38,6 +38,7 @@ WRITE_BACK = {
 
 
 def _age(iso, at):
+    iso = as_iso(iso)
     if not iso:
         return None
     return max(0, round((at - datetime.fromisoformat(iso)).total_seconds()))

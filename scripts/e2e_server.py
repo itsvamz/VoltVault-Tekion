@@ -11,7 +11,8 @@ from pathlib import Path
 with tempfile.TemporaryDirectory(prefix="battery-e2e-") as directory:
     env = dict(
         os.environ,
-        DATABASE_URL="sqlite:///" + str(Path(directory) / "e2e.db"),
+        # scripts/e2e_core.py names a throwaway PostgreSQL schema here.
+        DATABASE_URL=os.getenv("E2E_DATABASE_URL") or "sqlite:///" + str(Path(directory) / "e2e.db"),
         DEMO_MODE="true",
         DATA_MODE="fixture",
         ASSESSMENT_DATE="2026-11-16",

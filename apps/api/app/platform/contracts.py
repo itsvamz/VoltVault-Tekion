@@ -51,7 +51,7 @@ class BatteryReading(Row):
     date: date
     value: Percent
     unit: Literal["%"]
-    kind: Literal["diagnostic_test", "ro_note"]
+    kind: Literal["diagnostic_test", "ro_note", "staff_test"]
     measurement: Literal["health"]
     state: Literal["confirmed", "candidate", "matched_tool_report"]
     method: Literal["independent_test", "measured_capacity", "bms_estimate", "unknown"]

@@ -60,7 +60,7 @@ def ingest(c, dealer, source, event_id, event_type, occurred_at, payload, status
             "VALUES (:id, :d, :s, :e, :t, :o, :r, :p, :st, 0) "
             "ON CONFLICT (dealer_id, source, event_id) DO NOTHING RETURNING id"
         ),
-        {"id": rid, "d": dealer, "s": source, "e": event_id, "t": event_type, "o": occurred_at, "r": now(), "p": json.dumps(payload), "st": status},
+        {"id": rid, "d": dealer, "s": source, "e": event_id, "t": event_type, "o": occurred_at if apc._timestamp(occurred_at) else None, "r": now(), "p": json.dumps(payload), "st": status},
     ).first()
     return row[0] if row else None
 

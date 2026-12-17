@@ -27,7 +27,8 @@ from sqlalchemy.orm import Session
 from ..store import now
 from ..measurement import TOOL_REPORT_METHOD, first_swaps, pack_on
 from . import apc, contracts, dealers, projection, ro_extract
-from .schema import CLEAN, KEYS, scoped
+from .. import core_schema
+from .schema import CLEAN, KEYS, as_iso, as_json, scoped
 
 log = logging.getLogger("voltvault.platform.worker")
 CLAIM_TIMEOUT = timedelta(minutes=10)
@@ -42,6 +43,9 @@ def _columns(c, table):
             COLUMNS[table] = {r[0] for r in rows}
         else:
             COLUMNS[table] = {r[1] for r in c.execute(text(f"PRAGMA table_info({table})"))}
+        if not COLUMNS[table]:  # PostgreSQL hides a table's columns from a role with no rights on it
+            del COLUMNS[table]
+            raise RuntimeError(f"{table} is missing, or this database role may not use it")
     return COLUMNS[table]
 
 
@@ -61,9 +65,11 @@ def upsert(c, table, dealer, row, meta):
             return False
         sets = ", ".join(f"{k}=:{k}" for k in values if k not in keys and k != "dealer_id")
         c.execute(text(f"UPDATE {table} SET {sets} WHERE {where}"), values)
+        core_schema.mirror(c, table, values[keys[0]], dealer)
         return True
     names = list(values)
     c.execute(text(f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join(':' + n for n in names)})"), values)
+    core_schema.mirror(c, table, values[keys[0]], dealer)
     return True
 
 
@@ -105,6 +111,7 @@ def _csv_deal(payload, deal_id):
     kind = apc.DEAL_TYPES.get(str(f.get("deal_type") or "RETAIL").upper().replace("-", "_").replace(" ", "_"), "retail")
     trade_odo = apc._number(f.get("trade_odometer"))
     row = {
+        "trade_fuel_type": f["trade_fuel_type"].upper() if f.get("trade_fuel_type") else None,
         "deal_id": deal_id, "vin": vin.upper() if vin else None, "date": d["sale_date"], "deal_type": kind,
         "trade_vin": f["trade_vin"].upper() if f.get("trade_vin") else None,
         "trade_acv": apc._number(f.get("trade_acv")), "trade_allowance": apc._number(f.get("trade_allowance")),
@@ -125,7 +132,7 @@ def process(s, dealer, ev):
     """Process one claimed raw event inside the caller's transaction (Session `s`, already
     scoped to the dealer). Returns the outcome dict stored on the raw event."""
     c = s.connection()
-    payload = json.loads(ev["payload"])
+    payload = as_json(ev["payload"])
     synthetic = bool(payload.get("synthetic"))
     if ev["type"] == "csv.inventory_row":
         kind = "csv_inventory"
@@ -293,7 +300,7 @@ def claim(dealer, worker_id, limit=10):
             text(f"SELECT {', '.join(FIELDS)} FROM raw_events WHERE dealer_id=:d AND claimed_by=:w AND status='processing' ORDER BY received_at, id"),
             {"d": dealer, "w": worker_id},
         )
-        return [dict(zip(FIELDS, r)) for r in rows]
+        return [dict(zip(FIELDS, (as_iso(x) for x in r))) for r in rows]
 
 
 def finish(c, dealer, ev, outcome):

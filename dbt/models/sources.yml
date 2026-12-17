@@ -4,4 +4,4 @@ sources:
     schema: "{{ env_var('DBT_SOURCE_SCHEMA', 'public') }}"
     tables:
       - name: raw_events
-        description: One row per stored webhook or backfill event; payload is JSON text with customer data already removed.
+        description: One row per stored webhook or backfill event; payload is JSON (text, or JSONB after the manual change) with customer data already removed.

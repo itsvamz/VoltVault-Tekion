@@ -30,16 +30,15 @@ if [ "${FUZZ:-0}" = "1" ]; then
     --report junit --report-dir "$TMP/report" | tail -40 > "$OUT/schemathesis.txt" || true
 fi
 if [ "${ZAP:-0}" = "1" ]; then
-  # Baseline (passive) scan of the production build. Needs Docker and the app's API on :8000.
-  # Vite only answers Host localhost, so ZAP rewrites the Host header of every request.
+  # Baseline (passive) scan of the production build, served with the headers in vercel.json.
+  # Needs Docker and the app's API on :8000.
   npm run build
-  node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort > /dev/null 2>&1 &
+  .venv/bin/python scripts/security/serve_dist.py 4173 http://127.0.0.1:8000 &
   PREVIEW=$!
   sleep 3
   ZTMP=$(mktemp -d) && chmod 777 "$ZTMP"
-  R='-config replacer.full_list(0).description=vite-host -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Host -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=localhost:4173'
   docker run --rm -v "$ZTMP:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
-    -t http://host.docker.internal:4173/ -j -m 2 -J zap-baseline.json -z "$R" -I || true
+    -t http://host.docker.internal:4173/ -j -m 2 -J zap-baseline.json -I || true
   cp "$ZTMP/zap-baseline.json" "$OUT/zap-baseline.json"
   kill $PREVIEW
   docker image rm ghcr.io/zaproxy/zaproxy:stable

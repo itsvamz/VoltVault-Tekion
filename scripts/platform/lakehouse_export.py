@@ -21,6 +21,8 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import text
 
+from apps.api.app.platform.schema import as_iso, as_json
+
 NAMESPACE, TABLE = "voltvault", "raw_events"
 COLUMNS = ("id", "dealer_id", "source", "event_id", "type", "occurred_at", "received_at", "received_date",
            "payload", "status", "attempts", "processed_at", "synthetic")
@@ -31,14 +33,15 @@ def to_row(r):
     received = datetime.fromisoformat(str(r["received_at"]).replace("Z", "+00:00"))
     if received.tzinfo is None:
         received = received.replace(tzinfo=timezone.utc)
+    r = {k: as_iso(v) for k, v in r.items()}
     try:
-        synthetic = bool(json.loads(r["payload"]).get("synthetic"))
+        synthetic = bool(as_json(r["payload"]).get("synthetic"))
     except (TypeError, ValueError, AttributeError):
         synthetic = False
     return {
         "id": r["id"], "dealer_id": r["dealer_id"], "source": r["source"], "event_id": r["event_id"], "type": r["type"],
         "occurred_at": r.get("occurred_at"), "received_at": received, "received_date": received.date(),
-        "payload": r["payload"], "status": r["status"], "attempts": int(r.get("attempts") or 0),
+        "payload": r["payload"] if isinstance(r["payload"], str) else json.dumps(r["payload"]), "status": r["status"], "attempts": int(r.get("attempts") or 0),
         "processed_at": r.get("processed_at"), "synthetic": synthetic,
     }
 
@@ -55,7 +58,7 @@ def read_rows(since=None):
             args = {"d": d["dealer_id"]}
             if since:
                 q += " AND received_at >= :s"
-                args["s"] = since.isoformat()
+                args["s"] = since.isoformat() + "T00:00:00+00:00"
             out.extend(to_row(dict(m._mapping)) for m in c.execute(text(q), args))
     return out
 
@@ -119,6 +122,58 @@ def export(rows, cat=None):
         t.overwrite(data, overwrite_filter=And(EqualTo("dealer_id", dealer), EqualTo("received_date", day.isoformat())))
         counts[f"{dealer}/{day}"] = len(part)
     return counts
+
+
+def count_dealer(dealer, cat=None):
+    """Rows of one dealer in the table as it is now."""
+    from pyiceberg.expressions import EqualTo
+
+    return table(cat or catalog()).scan(row_filter=EqualTo("dealer_id", dealer), selected_fields=("id",)).to_arrow().num_rows
+
+
+def _files(t, snapshots):
+    """Every file those snapshots need: lists, manifests and data, with the data files' partition."""
+    other, data = set(), {}
+    for s in snapshots:
+        other.add(s.manifest_list)
+        for m in s.manifests(t.io):
+            other.add(m.manifest_path)
+            for e in m.fetch_manifest_entry(t.io, discard_deleted=False):
+                data[e.data_file.file_path] = e.data_file.partition[0]
+    return other, data
+
+
+def delete_dealer(dealer, cat=None):
+    """Remove a dealer from the table for good. Iceberg keeps old snapshots, and their files still
+    hold the rows, so the old snapshots are expired and their files deleted too. Looking back in
+    time ends at this point, for every dealer. Returns {"rows", "files"}."""
+    from pyiceberg.expressions import EqualTo
+
+    cat = cat or catalog()
+    t = table(cat)
+    rows = count_dealer(dealer, cat)
+    if rows:
+        t.delete(EqualTo("dealer_id", dealer))
+        t = cat.load_table(f"{NAMESPACE}.{TABLE}")
+    current = t.current_snapshot()
+    if current is None:
+        return {"rows": 0, "files": 0}
+    old = [s for s in t.snapshots() if s.snapshot_id != current.snapshot_id]
+    other, data = _files(t, old)
+    keep_other, keep_data = _files(t, [current])
+    if old:
+        t.maintenance.expire_snapshots().by_ids([s.snapshot_id for s in old]).commit()
+    # Entries that the current manifests only mention as deleted are not in use any more.
+    live = {f.file.file_path for f in t.scan().plan_files()}
+    gone = ((set(data) | set(keep_data)) - live) | (other - keep_other)
+    files = 0
+    for path in gone:
+        try:
+            t.io.delete(path)
+            files += 1
+        except FileNotFoundError:  # an earlier run removed it
+            pass
+    return {"rows": rows, "files": files}
 
 
 def main():

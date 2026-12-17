@@ -2,10 +2,11 @@ import os
 import re
 import json
 from datetime import date, timedelta, datetime, timezone
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 from pathlib import Path
+from . import core_schema
 
 ON_VERCEL = os.getenv("VERCEL") == "1"
 
@@ -51,11 +52,16 @@ PERSISTENT = not (ON_VERCEL and DATABASE == "sqlite")
 SEED_WAIT = "60s"
 
 
-def serialize_write(connection, wait="5s"):
+_EVERY_DEALER, _ONE_DEALER = 724619302, 724619303
+
+
+def serialize_write(connection, wait="5s", dealer=None):
     """Serialize aggregate mutations across workers; released on commit/rollback.
 
-    A single application lock deliberately mirrors SQLite's write serialization.
-    This keeps cross-record checks atomic, including new record/idempotency keys.
+    With a dealer, writes wait only for other writes of that dealer, so two dealers can
+    write at once. Without one (start-up, demo reset) the lock waits for every dealer and
+    holds them all. Either way cross-record checks stay atomic, including new
+    record/idempotency keys. SQLite has one write lock for the whole file.
     PostgreSQL reads and public rate-limit upserts remain independent.
     Startup seeding waits longer, because a cold start may queue behind another
     instance seeding a fresh database over the network.
@@ -69,7 +75,14 @@ def serialize_write(connection, wait="5s"):
         if not re.fullmatch(r"\d{1,4}(ms|s)", str(wait)):  # interpolated below: constants only
             raise ValueError("lock wait must look like 5s or 500ms")
         connection.execute(text(f"SET LOCAL lock_timeout = '{wait}'"))
-        connection.execute(text("SELECT pg_advisory_xact_lock(724619302)"))
+        if dealer is None:
+            connection.execute(text(f"SELECT pg_advisory_xact_lock({_EVERY_DEALER})"))
+        else:
+            # The big number is one lock for everyone; the pair is a lock per dealer.
+            connection.execute(
+                text(f"SELECT pg_advisory_xact_lock_shared({_EVERY_DEALER}), pg_advisory_xact_lock({_ONE_DEALER}, hashtext(:d))"),
+                {"d": dealer},
+            )
 
 
 def now():
@@ -84,14 +97,16 @@ def today():
     )
 
 
+RECORDS = "(kind VARCHAR(40) NOT NULL, id VARCHAR(100) NOT NULL, dealer VARCHAR(40) NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(kind,id,dealer))"
+
+
 def migrate():
+    """Start-up only adds: tables and indexes. Anything that changes or moves what is already
+    there is run by hand (scripts/platform/manual_migrations.py)."""
     with engine.begin() as c:
         serialize_write(c, SEED_WAIT)
-        c.execute(
-            text(
-                "CREATE TABLE IF NOT EXISTS records (kind VARCHAR(40) NOT NULL, id VARCHAR(100) NOT NULL, dealer VARCHAR(40) NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(kind,id))"
-            )
-        )
+        fresh = not inspect(c).has_table("records")
+        c.execute(text("CREATE TABLE IF NOT EXISTS records " + RECORDS))
         c.execute(
             text("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)")
         )
@@ -100,16 +115,10 @@ def migrate():
                 "INSERT INTO schema_migrations(version) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version=1)"
             )
         )
-        if not c.execute(text("SELECT version FROM schema_migrations WHERE version=2")).scalar():
-            c.execute(
-                text(
-                    "CREATE TABLE records_v2 (kind VARCHAR(40) NOT NULL, id VARCHAR(100) NOT NULL, dealer VARCHAR(40) NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(kind,id,dealer))"
-                )
-            )
-            c.execute(text("INSERT INTO records_v2 SELECT kind,id,dealer,payload FROM records"))
-            c.execute(text("DROP TABLE records"))
-            c.execute(text("ALTER TABLE records_v2 RENAME TO records"))
-            c.execute(text("INSERT INTO schema_migrations(version) VALUES (2)"))
+        if fresh:
+            c.execute(text("INSERT INTO schema_migrations(version) SELECT 2 WHERE NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version=2)"))
+        elif inspect(c).get_pk_constraint("records")["constrained_columns"] != ["kind", "id", "dealer"]:
+            raise RuntimeError("This database is from before dealers were kept apart. Run `python -m scripts.platform.manual_migrations record-keys --yes` first")
         c.execute(
             text(
                 "CREATE TABLE IF NOT EXISTS public_tokens (token VARCHAR(100) PRIMARY KEY, dealer VARCHAR(40) NOT NULL, report_id VARCHAR(100) NOT NULL)"
@@ -120,14 +129,6 @@ def migrate():
                 'CREATE TABLE IF NOT EXISTS rate_limits (client VARCHAR(100) NOT NULL, "window" BIGINT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(client,"window"))'
             )
         )
-        for row in c.execute(
-            text("SELECT id,dealer,payload FROM records WHERE kind='report'")
-        ).all():
-            payload = json.loads(row[2])
-            c.execute(
-                text("INSERT INTO public_tokens VALUES (:t,:d,:r) ON CONFLICT(token) DO NOTHING"),
-                {"t": payload["token"], "d": row[1], "r": row[0]},
-            )
         c.execute(
             text(
                 "INSERT INTO schema_migrations(version) SELECT 3 WHERE NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version=3)"
@@ -149,6 +150,12 @@ def migrate():
         c.execute(text("CREATE INDEX IF NOT EXISTS agent_runs_dealer ON agent_runs (dealer, status)"))
 
 
+def _forget(s, kind, dealer):
+    """Drop cached rows of a kind (None: every kind) after a write."""
+    for k in [k for k in s.info if isinstance(k, tuple) and k[0] == "records" and k[2] == dealer and kind in (None, k[1])]:
+        del s.info[k]
+
+
 def put(s, kind, id, data, dealer="demo"):
     s.execute(
         text(
@@ -156,10 +163,35 @@ def put(s, kind, id, data, dealer="demo"):
         ),
         {"k": kind, "i": id, "d": dealer, "p": json.dumps(data)},
     )
-    s.info.pop(("records", kind, dealer), None)
+    _forget(s, kind, dealer)
+    if core_schema.writing(s):
+        core_schema.put(s, kind, id, data, dealer)
+
+
+def delete(s, kind, id, dealer="demo"):
+    """Remove one record, and its `core` row when double writing."""
+    s.execute(text("DELETE FROM records WHERE kind=:k AND id=:i AND dealer=:d"), {"k": kind, "i": id, "d": dealer})
+    _forget(s, kind, dealer)
+    if core_schema.writing(s):
+        core_schema.delete(s, kind, id, dealer)
+
+
+def delete_all(s, dealer="demo"):
+    """Remove every record of a dealer, and its `core` rows when double writing."""
+    s.execute(text("DELETE FROM records WHERE dealer=:d"), {"d": dealer})
+    _forget(s, None, dealer)
+    if core_schema.writing(s):
+        core_schema.delete_all(s, dealer)
+
+
+def dealers(s):
+    """Every dealer with records."""
+    return list(s.execute(text("SELECT DISTINCT dealer FROM records ORDER BY dealer")).scalars())
 
 
 def get(s, kind, id, dealer="demo"):
+    if core_schema.reading(s, kind):
+        return core_schema.get(s, kind, id, dealer)
     r = s.execute(
         text("SELECT payload FROM records WHERE kind=:k AND id=:i AND dealer=:d"),
         {"k": kind, "i": id, "d": dealer},
@@ -173,6 +205,8 @@ def all_records(s, kind, dealer="demo"):
     clears the cached kind, and every call parses fresh copies callers may mutate."""
     key = ("records", kind, dealer)
     rows = s.info.get(key)
+    if rows is None and core_schema.reading(s, kind):
+        rows = s.info[key] = [json.dumps(r) for r in core_schema.all_records(s, kind, dealer)]
     if rows is None:
         rows = s.info[key] = list(
             s.execute(
@@ -181,6 +215,19 @@ def all_records(s, kind, dealer="demo"):
             ).scalars()
         )
     return [json.loads(r) for r in rows]
+
+
+def for_vehicle(s, kind, vehicle, dealer="demo"):
+    """One car's records of a kind (for `audit`, the entries about it). From `core` this is an
+    indexed lookup. From `records` it filters the dealer's rows, as before. A page that lists
+    many cars calls all_records first, and then this uses those rows."""
+    if core_schema.reading(s, kind) and ("records", kind, dealer) not in s.info:
+        key = ("records", kind, dealer, vehicle)
+        if key not in s.info:
+            s.info[key] = [json.dumps(r) for r in core_schema.for_vehicle(s, kind, vehicle, dealer)]
+        return [json.loads(r) for r in s.info[key]]
+    field = "entity" if kind == "audit" else "vehicle"
+    return [r for r in all_records(s, kind, dealer) if r[field] == vehicle]
 
 
 def consume_public_request(client_key, window):
