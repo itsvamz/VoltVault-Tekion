@@ -123,14 +123,16 @@ def router(actor, db, permit, vehicle, detail):
         for r in own:
             if r["source"] in KIND:
                 seen[(r["date"], KIND[r["source"]])] = r["value"]
-        shared = 0
+        shared, made_up = 0, False
         if on("battery_ledger") and ledger.salt() and tables.ready():
             for r in ledger.timeline(a["dealer"], v["vin"]):
                 if (r["date"], r["source"]) not in seen:
                     seen[(r["date"], r["source"])] = r["health"]
                     shared += 1
+                    made_up = made_up or r["synthetic"]
         readings = sorted((_years(date.fromisoformat(d), anchor), h, k) for (d, k), h in seen.items())
-        return cohort.network_estimate(v, readings, _years(today(), anchor)) | {"shared_readings": shared}
+        e = cohort.network_estimate(v, readings, _years(today(), anchor))
+        return e | {"shared_readings": shared, "synthetic": e.get("synthetic", False) or made_up}
 
     @api.get("/overview")
     def overview(a=Depends(actor)):

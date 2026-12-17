@@ -1,0 +1,19 @@
+row_number,fault,detail
+117,charge_as_health,label
+336,duplicate,copy_of_row=293
+416,km_as_miles,true_miles=71027
+823,out_of_order,after_row=822
+1213,missing_vin,vin=SYNVG1W8BAACH2FXU
+1425,junk_dealer,date
+1574,junk_dealer,vin odometer health
+1638,out_of_order,after_row=1637
+1788,missing_vin,vin=SYN3K9XGLF989ME04
+1946,charge_as_health,unlabelled
+1968,junk_dealer,in_range
+1996,km_as_miles,true_miles=10337
+2181,charge_as_health,label
+2268,missing_vin,vin=SYN3NGW7SU12RB4MV
+2354,duplicate,copy_of_row=2326
+2599,km_as_miles,true_miles=57912
+2629,duplicate,copy_of_row=2577
+2993,out_of_order,after_row=2992

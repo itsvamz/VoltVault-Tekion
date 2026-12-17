@@ -217,7 +217,8 @@ def network_estimate(vehicle, readings, age, params=None):
         rate, weight, sd = pool(own, precision, prior_rate, prior_sd)
         health = prior["start"] - rate * age
         shrink = sd / max(prior_sd, MIN_SPREAD)
-        half = prior["estimate_now"]["half_width"] * shrink
+        # As for a cohort, the spread of health when new stays in however many readings there are.
+        half = math.hypot(prior["estimate_now"]["half_width"] * shrink, 1.2816 * health_model.START_SD)
         low, high = health - half, health + half
         m = health_model.model()
         source = {"level": "global", "cars": m["split"]["train"], "synthetic": False}
