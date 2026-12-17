@@ -40,4 +40,16 @@ The demo walk was run with every flag on. EV-2505 still shows 81 to 87% and $10,
 
 - Agree on the database change, then follow `DEPLOY_CHECKLIST.md`.
 - Create the Backblaze bucket and key.
-- Decide on PRs #3 and #4: they are on `semifinal`, not on `main`. `main.py` and `staff.tsx` may conflict when they meet this branch.
+
+## 17 Dec 2026, evening: brought onto the live `main`
+
+The branch was built before PRs #3 and #4 reached `main`. It now sits on `0bf7a43`, with these fixes:
+
+- **Bulk readings stay out of the appraisal.** A car created later in the app took a dealer's exported dashboard values as "OEM diagnostic tool" readings, which could move an offer.
+- **A leaving dealer takes everything.** Both deletion jobs now cover runs, scores, held rows, consent, shared readings and export files (`network/forget.py`). They stop before deleting anything if `LEDGER_SALT` is missing while the dealer is sharing.
+- **Uploads are limited** by address, by day and by size in demo mode.
+- **The phone menu scrolls** from the first page. Its style used to load only with the new pages.
+- **The proofs read the training database**, like every other training script, and give the same results.
+- `fleet_digest.json` was made again from `0bf7a43`. With the flags off, all 120 answers match it.
+
+**Checks:** pytest 579 passed, 93 skipped (SQLite); the five proofs that need the training database passed against it; Playwright 28 passed; ruff, typecheck, build and format pass.

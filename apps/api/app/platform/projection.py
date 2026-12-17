@@ -85,7 +85,9 @@ def vehicle(s, dealer, row, source, synthetic=False, ro=None):
 
 def history(s, dealer, vin, synthetic=False):
     """Repair orders often arrive before the car is in inventory. When the app vehicle is
-    created, project the clean history it already has: tool reports and note candidates."""
+    created, project the clean history it already has: tool reports and note candidates.
+    Rows of a bulk export stay out: they include dashboard values, which are not tool reports, and
+    they feed the network estimate only, never the offer."""
     c = s.connection()
     visits = {
         r[0]: dict(r._mapping)
@@ -94,7 +96,7 @@ def history(s, dealer, vin, synthetic=False):
     swap = first_swaps(visits.values()).get(vin)
     pack(s, dealer, vin, swap)
     rows = c.execute(
-        text("SELECT id, vin, date, value, tool, repair_order_id, state, extractor FROM battery_readings WHERE dealer_id=:d AND vin=:v AND state IN ('confirmed', 'candidate') ORDER BY date"),
+        text("SELECT id, vin, date, value, tool, repair_order_id, state, extractor FROM battery_readings WHERE dealer_id=:d AND vin=:v AND state IN ('confirmed', 'candidate') AND source <> 'bulk_export' ORDER BY date"),
         {"d": dealer, "v": vin},
     ).all()
     for r in rows:

@@ -10,11 +10,13 @@ from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.pool import NullPool
 
+from apps.api.app.network import tables as network_tables
 from apps.api.app.platform import schema
 from apps.api.app.store import engine
 from scripts.platform import manual_migrations
 
-IGNORED = {"alembic_version"}
+# The Battery Network tables come from migrations/004_battery_network.sql, applied by hand.
+IGNORED = {"alembic_version", *network_tables.TABLES}
 
 
 @pytest.fixture

@@ -98,7 +98,7 @@ def router(actor, db, permit, vehicle, detail):
         return {"active": c["active"], "version": c["version"], "since": (c["record"] or {}).get("granted_at") if c["active"] else None, "ready": bool(ledger.salt())}
 
     @api.get("/vehicles/{id}/ledger")
-    def car_ledger(id: str, a=Depends(actor), s=Depends(db)):
+    def car_ledger(id: str, a=Depends(actor), s=Depends(db, scope="function")):
         permit(a, ["manager", "technician"])
         need("battery_ledger")
         v = vehicle(s, id, a)
@@ -106,7 +106,7 @@ def router(actor, db, permit, vehicle, detail):
         return {"consent": active, "readings": ledger.timeline(a["dealer"], v["vin"]) if active else []}
 
     @api.get("/vehicles/{id}/estimate")
-    def estimate(id: str, a=Depends(actor), s=Depends(db)):
+    def estimate(id: str, a=Depends(actor), s=Depends(db, scope="function")):
         """Shown beside the estimate in use. It never feeds the offer."""
         permit(a, ["manager", "technician"])
         if not on("cohort_model"):

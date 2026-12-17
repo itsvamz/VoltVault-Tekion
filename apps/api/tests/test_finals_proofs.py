@@ -2,12 +2,15 @@
 
 import json
 import math
+import os
 
 import pytest
 
 from scripts import train_health_model as T
 from scripts.ml import evaluate as E
 from scripts.ml import finals_proofs as F
+
+needs_data = pytest.mark.skipif(not os.getenv("ML_DATABASE_URL"), reason="needs the training database (ML_DATABASE_URL)")
 
 
 def saved(name):
@@ -19,6 +22,7 @@ def curve():
     return F.learning_curve(sizes=(50, 500), draws=3, n_boot=50)
 
 
+@needs_data
 def test_full_training_point_reproduces_the_shipped_model(curve):
     shipped = json.loads(T.OUT.read_text())["test_results"]["no_reading"]["linear"]
     for report in (curve, saved("learning")):
@@ -31,6 +35,7 @@ def test_full_training_point_reproduces_the_shipped_model(curve):
         assert "development" in report["test_note"]
 
 
+@needs_data
 def test_learning_curve_is_deterministic_and_keeps_large_age_groups_only(curve):
     assert F.learning_curve(sizes=(50, 500), draws=3, n_boot=50) == curve
     assert [g["from_years"] for g in curve["by_age_group"]] == [3, 4, 5]
@@ -61,6 +66,7 @@ def test_own_rate_and_cohort_on_known_lines():
     assert c["noise"] == pytest.approx(0, abs=1e-9)
 
 
+@needs_data
 def test_pooling_never_uses_the_hidden_test_or_the_car_itself():
     cars = F.load_fleet()
     before = F.pooling(cars, n_boot=20)
@@ -72,6 +78,7 @@ def test_pooling_never_uses_the_hidden_test_or_the_car_itself():
     assert before["per_car"][0]["error"] != after["per_car"][0]["error"]
 
 
+@needs_data
 def test_saved_pooling_report_matches_a_fresh_run():
     fresh = F.pooling()
     assert json.loads(json.dumps(fresh)) == saved("pooling")
@@ -84,6 +91,7 @@ def test_saved_pooling_report_matches_a_fresh_run():
     assert fresh["sensitivity"]["own_line_free"]["mean_abs_error"] == model_l["mean_abs_error"]
 
 
+@needs_data
 def test_curve_shape_uses_rule_9_on_both_and_leaves_the_harness_as_it_was():
     names = set(E.CANDIDATES)
     quick = F.curve_shape(folds=2, repeats=1, n_boot=20)

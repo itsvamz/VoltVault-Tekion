@@ -17,8 +17,8 @@
 
 ## Data on disk
 
-- Zenodo: 2,742 real cars in `apps/api/app/data/used_ev_soh_cz_sk_pl.csv`.
-- RWTH: 9 cars and 27 capacity tests in `docs/ml/trajectories.csv`, built from `data/raw/field/bev-commercial-fleets/`.
+- Zenodo: 2,742 real cars, the `health-bev` dataset in the training database (`scripts/ml/datasets.py`).
+- RWTH: 9 cars and 27 capacity tests in the `life-rwth` dataset, built from `data/raw/field/bev-commercial-fleets/`.
 
 ## Files
 

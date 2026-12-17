@@ -95,14 +95,3 @@
   font-size: 13px;
   color: var(--ink);
 }
-@media (max-width: 900px) {
-  /* Nine items do not fit a phone: the bar scrolls instead of squeezing its labels. */
-  .ws-mobile-nav.many {
-    overflow-x: auto;
-    justify-content: flex-start;
-  }
-  .ws-mobile-nav.many .ws-mob-item {
-    flex: 0 0 66px;
-    text-align: center;
-  }
-}
