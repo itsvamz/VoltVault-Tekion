@@ -2151,6 +2151,7 @@ def reset_demo(request: Request):
     if not hmac.compare_digest(given.encode(), expected.encode()):
         fail("permission", "Admin token required", 403)
     reseed_demo()
+    network_demo.reset()
     with Session(engine) as s:
         return {
             "status": "reset",
@@ -2168,7 +2169,9 @@ from . import predict  # noqa: E402,F401  (adds POST /api/predict)
 # answers 404 until its flag is on. The bulk load itself needs DuckDB and runs in its own Vercel
 # function (api/ingest/); it is served here only where DuckDB is installed, as on a laptop.
 from .network import api as network_api  # noqa: E402
+from .network import demo as network_demo  # noqa: E402
 
+network_demo.seed()
 app.include_router(network_api.router(actor, db, permit, vehicle, detail))
 if importlib.util.find_spec("duckdb"):
     from .network import ingest_api

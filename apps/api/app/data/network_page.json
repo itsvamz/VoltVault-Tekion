@@ -1,0 +1,131 @@
+{
+ "learning_curve": {
+  "test_cars": 549,
+  "points": [
+   {
+    "cars": 50,
+    "mean_abs_error": 2.369,
+    "draw_interval_95": [
+     2.214,
+     2.786
+    ],
+    "coverage": 0.803
+   },
+   {
+    "cars": 100,
+    "mean_abs_error": 2.297,
+    "draw_interval_95": [
+     2.203,
+     2.467
+    ],
+    "coverage": 0.81
+   },
+   {
+    "cars": 200,
+    "mean_abs_error": 2.277,
+    "draw_interval_95": [
+     2.205,
+     2.42
+    ],
+    "coverage": 0.81
+   },
+   {
+    "cars": 500,
+    "mean_abs_error": 2.234,
+    "draw_interval_95": [
+     2.204,
+     2.284
+    ],
+    "coverage": 0.81
+   },
+   {
+    "cars": 1000,
+    "mean_abs_error": 2.22,
+    "draw_interval_95": [
+     2.202,
+     2.239
+    ],
+    "coverage": 0.81
+   },
+   {
+    "cars": 1645,
+    "mean_abs_error": 2.22,
+    "draw_interval_95": null,
+    "coverage": 0.809
+   }
+  ]
+ },
+ "harness": {
+  "synthetic": true,
+  "pairs": 20345,
+  "results": {
+   "global": {
+    "all": 2.615,
+    "cold": 2.618,
+    "coverage": 0.783
+   },
+   "one_dealer": {
+    "all": 1.902,
+    "cold": 2.648,
+    "coverage": 0.839
+   },
+   "network": {
+    "all": 1.806,
+    "cold": 2.428,
+    "coverage": 0.809
+   }
+  },
+  "reading_coverage": {
+   "cars": 20345,
+   "own_dealer": 0.6103,
+   "any_dealer": 0.6647
+  },
+  "faults": {
+   "faults": [
+    {
+     "fault": "charge_as_health",
+     "injected": 1100,
+     "caught": 932,
+     "missed": 168
+    },
+    {
+     "fault": "duplicate",
+     "injected": 1100,
+     "caught": 1100,
+     "missed": 0
+    },
+    {
+     "fault": "junk_dealer",
+     "injected": 1100,
+     "caught": 1100,
+     "missed": 0
+    },
+    {
+     "fault": "km_as_miles",
+     "injected": 1100,
+     "caught": 1069,
+     "missed": 31
+    },
+    {
+     "fault": "missing_vin",
+     "injected": 1100,
+     "caught": 1100,
+     "missed": 0
+    },
+    {
+     "fault": "out_of_order",
+     "injected": 1100,
+     "caught": 1100,
+     "missed": 0
+    }
+   ],
+   "injected": 6600,
+   "caught": 6401,
+   "recall": 0.9698,
+   "precision": 0.9955,
+   "good_rows": 103400,
+   "good_rows_stopped": 25,
+   "good_rows_changed": 4
+  }
+ }
+}
