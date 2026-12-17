@@ -1204,7 +1204,9 @@ def sources(a=Depends(actor), s=Depends(db)):
             {
                 "title": "NHTSA vPIC",
                 "url": "https://vpic.nhtsa.dot.gov/api/",
-                "status": "Server adapter available; explicit DATA_MODE=live required",
+                "status": "Live lookups on, with saved answers as a fallback"
+                if os.getenv("DATA_MODE", "fixture") == "live"
+                else "Server adapter available; explicit DATA_MODE=live required",
             },
             {
                 "title": "Manufacturer warranty documents",
