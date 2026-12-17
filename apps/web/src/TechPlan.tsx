@@ -473,13 +473,13 @@ const SCALE: [string, string][] = [
   ],
   [
     "Clean tables",
-    "dbt rebuilds them from raw events: identical to the Python worker on all 5 tables, 28 dbt tests passing.",
+    "dbt rebuilds them from raw events: identical to the Python worker on all 5 tables, 32 dbt tests passing.",
   ],
   [
     "Raw events",
     "Copied to an Apache Iceberg table on S3-compatible storage; a rerun never duplicates.",
   ],
-  ["Jobs", "Cron and Airflow run one shared list of 10 jobs."],
+  ["Jobs", "Cron and Airflow run one shared list of 14 jobs."],
   [
     "Model versions",
     "MLflow holds every one; the JSON registry the app serves stays in step.",

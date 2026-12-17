@@ -119,3 +119,23 @@ Run it with `python -m scripts.ml.pipeline listings`, then `check`, `build`, `py
 ### Needs the team
 
 - The licences (MIT and CC0) are the uploaders' word, and both collected the adverts from AutoScout24. Get legal advice before any commercial use (`docs/data-licences.md`).
+
+## 17 Dec 2026: release check before going live
+
+Fixed from the list in `FINAL_FIGURES.md`:
+- Landing page, README and Technology page show the real test counts: 520 backend and 23 browser tests.
+- The Technology page says 14 scheduled jobs. A test now compares it with `scripts/jobs.py`.
+- Table headings line up with their numbers, and dates no longer touch the next badge.
+- The Activity tab and Live services no longer run two texts together.
+- The Ask AI button no longer sits on the last button of a page.
+- "Read this month" is now "Read in 30 days", which is what it counts.
+- Cars of 7 years and older: the note says few cars that old were in the training data. It no longer contradicts a record marked "Independent test".
+- The checklist and the demo script use the figures of this release.
+
+**Checks:** pytest 520 passed, 86 skipped (SQLite); Playwright 23 passed; ruff, typecheck, build and format pass.
+
+**On deploy:** start-up adds four columns (`deals.trade_fuel_type`, `battery_readings.method`, `battery_readings.pack`, `service_visits.pack_replaced`). No new setting is needed, and every new switch is off.
+
+### Decisions
+
+- **No model was switched on.** The new rule 9 waits for the open question about cars aged 5 to 7.

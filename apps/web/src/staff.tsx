@@ -782,7 +782,7 @@ export function Dashboard() {
           </div>
           <div className="dash-kpi">
             <span className="dash-kpi-num">{recentlyRead.length}</span>
-            <span className="dash-kpi-label">Read this month</span>
+            <span className="dash-kpi-label">Read in 30 days</span>
           </div>
           <div className="dash-kpi">
             <span className="dash-kpi-num">{avg}%</span>
@@ -1057,7 +1057,7 @@ export function Dashboard() {
                   <th>Vehicle</th>
                   <th className="num">Health</th>
                   <th>Status</th>
-                  <th>Generated</th>
+                  <th className="num">Generated</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -1758,8 +1758,8 @@ export function Detail() {
               {v.activity.length ? (
                 v.activity.map((e) => (
                   <p key={e.id}>
-                    {e.action}
-                    <small>
+                    {e.action}{" "}
+                    <small className="line-note">
                       {e.actor} · {date(e.at)}
                     </small>
                   </p>
@@ -3317,8 +3317,8 @@ export function Sources() {
             <p key={s.title}>
               <a href={s.url} target="_blank" rel="noreferrer">
                 {s.title} ↗
-              </a>
-              <small>{s.status}</small>
+              </a>{" "}
+              <small className="line-note">{s.status}</small>
             </p>
           ))}
         </section>

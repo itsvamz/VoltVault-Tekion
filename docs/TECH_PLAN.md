@@ -109,7 +109,7 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
 
 11. **Held-out numbers only.** The UI's "How?" panels and the Sources page quote held-out results, never training accuracy. Until the US locked test exists, they quote the European development test and label it as such ("549 held-out cars from Czechia, Slovakia and Poland").
 12. **Failures are reported.** A model that loses the selection rule is still listed in the results, as gradient boosting is today.
-13. **Tests stay green.** All 426 backend tests and 20 browser tests pass (data plan steps 1 to 6 and 10, 17 Dec 2026, SQLite; 11 skipped there: 9 that need a training database or numpy, the PostgreSQL-only row-level security test and the Redpanda round trip). The training-database tests pass on a throwaway Neon database, and GitHub runs the suite on SQLite and on PostgreSQL 16:
+13. **Tests stay green.** All 520 backend tests and 23 browser tests pass (release check, 17 Dec 2026, SQLite; 86 skipped there because they need PostgreSQL, a training database, a storage server or the scale environment). The training-database tests pass on a throwaway Neon database, and GitHub runs the suite on SQLite and on PostgreSQL 16:
 
     ```
     .venv/bin/python -m pytest -q apps/api/tests

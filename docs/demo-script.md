@@ -2,7 +2,7 @@
 
 Production: https://volt-vault-tekion.vercel.app. Reset it first (see `docs/semifinal/DEMO_DAY_CHECKLIST.md`). All inventory is synthetic. The demo clock is 17 Dec 2026 (`ASSESSMENT_DATE` in production, DEPLOY.md). Running locally, set `ASSESSMENT_DATE=2026-12-17` in `.env` (the code default is 16 Nov) and reset.
 
-Every figure below was read from the app on the reset seed with the 17 Dec 2026 clock, on 15 Dec 2026 (Turn 10). If the screen shows something different, the demo was not reset: say what the screen says, not what this page says.
+Every figure below was read from the app on the reset seed with the 17 Dec 2026 clock, on 17 Dec 2026 (`docs/semifinal/FINAL_FIGURES.md`). If the screen shows something different, the demo was not reset: say what the screen says, not what this page says.
 
 Files to have open on the laptop (all in `data/seed/`):
 
@@ -30,10 +30,10 @@ Reading a photo in the browser downloads the Tesseract.js engine the first time,
 1. Sign out, sign in as **Used-car manager**, open **EV-2505** (Vehicles, or `/vehicles/sf-05`).
 2. **Battery health from readings:** **81–87%** of reference capacity, moderate evidence, 2 reading dates over 389 days. "A range, not a fake-precise number."
 3. **Battery forecast:** **85%, likely 82–88%**. "Age and mileage alone predicted 90.6% (86–95%)": that is the health model trained on 2,742 real used EVs. "This car's own readings now carry 77% of the weight; before the new reading it was 47%." **Reaches 80%** in about **2.5 years** (1.1–4.3). The **Projected usable life** card uses the same forecast: above 80% for **1.1 – 4.3 yrs** (9k – 33k mi). Its observed-trend line says the pack's own slope needs readings spanning at least 2 years: "Two readings 13 months apart are noise, not a trend, so the life comes from the forecast, which weighs them against what this car's age and mileage predict."
-4. **Appraisal desk:** starting appraisal $11,200, **battery adjustment -$473 to -$194**, suggested **$10,727 – $11,006**. Click **How?** on the battery adjustment: how far this pack's forecast health sits from a typical car of the same age and mileage, times the value of one health point (pack kWh times replacement cost per kWh), capped by dealer policy. Pricing uses a 90% range because money decisions care about the low tail; the health displays use 80%. Before the new reading the range was -$452 to -$30 and needed a review reason; the new reading narrowed it.
+4. **Appraisal desk:** starting appraisal $11,200, **battery adjustment -$473 to -$194**, suggested **$10,727 – $11,006**. Click **How?** on the battery adjustment: two parts, each against a typical car of the same age and mileage: the capacity it will lose in three years, priced per health point, and the chance it needs a new pack without warranty cover ($0 for this car). The dealer's policy caps the total. Pricing uses a 90% range because money decisions care about the low tail; the health displays use 80%. Before the new reading the range was -$452 to -$31 and needed a review reason; the new reading narrowed it.
 5. **Accept appraisal** (add a short reason if asked). Then **Send to Tekion**. Open **Sources**, scroll to the Tekion DMS card: the appraisal is in the outbox. "Exports work today; live posting to Tekion APC waits for partner credentials."
 
-Optional if time allows: **EV-2501** (2019 Leaf) shows a worn pack routed to **Plan a second-life route** with 69–75% health.
+Optional if time allows: **EV-2501** (2019 Leaf) shows a worn pack routed to **Plan a second-life route** with 69–75% health. Its offer is one figure, **$8,300**, because the adjustment reaches the $1,500 policy cap.
 
 ## 2:50 Buyer (40 s)
 
@@ -46,7 +46,7 @@ Optional if time allows: **EV-2501** (2019 Leaf) shows a worn pack routed to **P
 Open **Circularity**.
 
 - **3 packs** are routed to second life now (EV-2501, EV-2502 and EV-2512, all 2019 Leafs). The fleet keeps **2–2.25 MWh** of battery capacity on the road and **134–262 t CO₂e** of manufacturing footprint in use.
-- The second-life supply forecast reaches **about 1.16 MWh (0.99–1.34)** by 2036: "a dealer group can line up storage and recycling partners before the packs arrive."
+- The second-life supply forecast reaches **about 1.18 MWh (1.00–1.35)** by 2036: "a dealer group can line up storage and recycling partners before the packs arrive."
 - Close: "The model recommends; people decide. Every number has a How? button and a source."
 
 ## Other stock numbers worth knowing
