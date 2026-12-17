@@ -22,6 +22,7 @@ from ..adapters import tekion_bulk
 from ..forecast import Z, _band, fit
 from ..store import now, today
 from . import ledger, on, storage, tables
+from .demo import NOT_SHARING
 from .contracts import APP_SOURCE, ASSUMED_NOISE
 
 CONTRACT = Path(__file__).with_name("contract.sql")
@@ -31,9 +32,7 @@ EXAMPLES = 20
 MAX_ROWS = 5_000_000
 SUFFIXES = (".csv", ".csv.gz", ".parquet")
 SAMPLE_PREFIX = "samples/"
-# Synthetic dealers that agreed to share in the sample network; synth-d6 did not.
 SYNTHETIC_PREFIX = "synth-"
-NOT_SHARING = {"synth-d6", "synth-test"}
 
 
 class Stop(Exception):

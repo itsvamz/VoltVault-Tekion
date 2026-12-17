@@ -2,12 +2,20 @@
 off nothing here exists for a caller. No DuckDB and no bucket here: those belong to api/ingest/."""
 
 import json
+from datetime import date
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import text
 
+from ..forecast import _age_anchor, _years
+from ..ml import cohort
+from ..store import all_records, today
 from . import flags, ledger, on, tables
+
+PAGE = Path(__file__).resolve().parents[1] / "data" / "network_page.json"
+KM_A_YEAR = 17855  # the real cars' mean distance over mean age (docs/finals/SYNTH_CALIBRATION.md)
+KIND = {"OEM dashboard": "dashboard", "OEM diagnostic tool": "scan_tool", "Independent test": "lab_test"}
 
 
 def _off():
@@ -97,8 +105,53 @@ def router(actor, db, permit, vehicle, detail):
         active = bool(ledger.salt()) and ledger.consent(a["dealer"])["active"]
         return {"consent": active, "readings": ledger.timeline(a["dealer"], v["vin"]) if active else []}
 
+    @api.get("/vehicles/{id}/estimate")
+    def estimate(id: str, a=Depends(actor), s=Depends(db)):
+        """Shown beside the estimate in use. It never feeds the offer."""
+        permit(a, ["manager", "technician"])
+        if not on("cohort_model"):
+            _off()
+        v = vehicle(s, id, a)
+        d = detail(s, v, a)
+        eligible = set(d["assessment"].get("input_ids") or [])
+        own = [r for r in d["readings"] if r["id"] in eligible]
+        events = [e for e in all_records(s, "event", a["dealer"]) if e["vehicle"] == v["id"]]
+        anchor, _ = _age_anchor(v, events, min((date.fromisoformat(r["date"]) for r in own), default=None))
+        if anchor is None:
+            return {"status": "unavailable", "reason": "The age of the pack is not known"}
+        seen = {}  # one reading a day and source, whoever took it
+        for r in own:
+            if r["source"] in KIND:
+                seen[(r["date"], KIND[r["source"]])] = r["value"]
+        shared = 0
+        if on("battery_ledger") and ledger.salt() and tables.ready():
+            for r in ledger.timeline(a["dealer"], v["vin"]):
+                if (r["date"], r["source"]) not in seen:
+                    seen[(r["date"], r["source"])] = r["health"]
+                    shared += 1
+        readings = sorted((_years(date.fromisoformat(d), anchor), h, k) for (d, k), h in seen.items())
+        return cohort.network_estimate(v, readings, _years(today(), anchor)) | {"shared_readings": shared}
+
+    @api.get("/overview")
+    def overview(a=Depends(actor)):
+        permit(a, ["manager", "technician"])
+        if not (on("cohort_model") or on("battery_ledger")):
+            _off()
+        params = cohort.load()
+        groups = []
+        for key, g in sorted((params or {"cohorts": {}})["cohorts"].items(), key=lambda x: -x[1]["cars"]):
+            if g["cars"] < cohort.MIN_CARS or len(groups) == 6:
+                break
+            make, model, year, kwh = key.split("|")
+            car = {"make": make, "model": model, "year": int(year), "kwh": float(kwh) if kwh else None, "readings": [], "km_per_year": KM_A_YEAR}
+            groups.append({"name": f"{make} {model} {year}" + (f", {kwh} kWh" if kwh else ""), "cars": g["cars"], "curve": cohort.curve(params, car)})
+        live = None
+        if on("battery_ledger") and ledger.salt() and tables.ready() and ledger.consent(a["dealer"])["active"]:
+            with tables.reader(a["dealer"]) as c:
+                live = tables.rows(c, "SELECT count(*) AS readings, count(DISTINCT vin_hash) AS cars, count(DISTINCT contributing_dealer_hash) AS dealers FROM ledger_entry")[0]
+        return json.loads(PAGE.read_text()) | {
+            "cohorts": groups, "km_per_year": KM_A_YEAR, "min_cars": cohort.MIN_CARS, "ledger": live,
+            "model": {k: params[k] for k in ("version", "synthetic", "cars", "readings", "dealers", "cohorts_of_30_or_more")} | {"cohorts": len(params["cohorts"])} if params else None,
+        }
+
     return api
-
-
-def count(c, sql, **values):
-    return c.execute(text(sql), values).scalar()
