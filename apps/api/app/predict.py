@@ -91,7 +91,7 @@ def _save(s, v, a, records):
 
 
 @main.app.post("/api/predict")
-def predict(body: PredictIn, a=Depends(main.actor), s=Depends(main.db)):
+def predict(body: PredictIn, a=Depends(main.actor), s=Depends(main.db, scope="function")):
     v = main.vehicle(s, body.vehicle_id, a)
     records, reason = predictions(s, v, a)
     saved = _save(s, v, a, records)

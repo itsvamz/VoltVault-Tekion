@@ -302,3 +302,21 @@ The PostgreSQL run first had 1 failure, because `pg_dump` was not on that shell'
 
 ### For Vamika
 - `apps/web/src/main.tsx`: the menu label changed, and it now imports `TekionSync.css`. On phones the label shows "Tekion", because a taller bottom bar covered the button on the reading page.
+
+## Writes are saved before the reply (17 Dec 2026)
+
+- **The fault:** FastAPI ran the commit in `db()` after it had sent the reply, so a quick next request could read old data. This is the likely cause of the phone test stopping at "Publish report" on GitHub; that failure was never reproduced here, so it is not proven.
+- **The fix:** every route uses `Depends(db, scope="function")`, which commits first. A commit that fails is now an error, not a lost write.
+- **Test:** `test_commit_before_reply.py` publishes a report and opens it at once, 20 times, against a real server. Without the fix, 20 commits came after their reply. With it, none did.
+- The phone test passed 10 of 10 separate runs.
+
+| Check, at defaults | Passed | Failed | Skipped |
+| --- | --- | --- | --- |
+| pytest, SQLite | 521 | 0 | 84 |
+| pytest, PostgreSQL 17.5 with MinIO | 594 | 0 | 11 |
+| Playwright | 20 | 0 | 1 |
+| Smoke, SQLite | 13 | 0 | 0 |
+
+### For Vamika
+- `predict.py` has the same one-word change. Without it, that route would open a second session and wait on its own lock.
+- New routes must use `Depends(db, scope="function")`. A test checks this.

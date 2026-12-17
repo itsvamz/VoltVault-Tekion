@@ -91,6 +91,9 @@ def uid():
 
 
 def db(request: Request):
+    """One session and one transaction per request. Always use it as Depends(db, scope="function"):
+    FastAPI then commits before it sends the reply, so the next request sees the write and a
+    commit that fails is an error, not a lost write. The default commits after the reply."""
     with Session(engine) as s:
         path = request.url.path
         if (
@@ -169,7 +172,7 @@ def _verify_session(token: str):
         return None
 
 
-def actor(request: Request, s=Depends(db)):
+def actor(request: Request, s=Depends(db, scope="function")):
     a = _verify_session(request.cookies.get("bt_session", ""))
     if not a or a.get("expires_at", 0) <= __import__("time").time():
         fail("session_required", "Choose a demo role to continue", 401)
@@ -285,7 +288,7 @@ class Login(BaseModel):
 
 
 @app.post("/api/session")
-def login(body: Login, response: Response, s=Depends(db)):
+def login(body: Login, response: Response, s=Depends(db, scope="function")):
     if os.getenv("DEMO_MODE", "true") != "true":
         fail("demo_disabled", "Demo sessions are disabled", 403)
     a = {"role": body.role, "dealer": "demo", "expires_at": __import__("time").time() + 28800}
@@ -343,7 +346,7 @@ def health(request: Request):
 
 
 @app.get("/api/vehicles")
-def vehicles(a=Depends(actor), s=Depends(db), offset: int = 0, limit: int = 50):
+def vehicles(a=Depends(actor), s=Depends(db, scope="function"), offset: int = 0, limit: int = 50):
     if offset < 0 or not 1 <= limit <= 100:
         fail("pagination", "Invalid page range")
     vs = sorted(all_records(s, "vehicle", a["dealer"]), key=lambda v: v["stock"])
@@ -363,7 +366,7 @@ def _circularity_one(v, base, events):
 
 
 @app.get("/api/forecast/backtest")
-def forecast_backtest(a=Depends(actor), s=Depends(db)):
+def forecast_backtest(a=Depends(actor), s=Depends(db, scope="function")):
     """How often the forecast's 80% range contains a reading it was not shown."""
     from .forecast import backtest
 
@@ -377,7 +380,7 @@ def forecast_backtest(a=Depends(actor), s=Depends(db)):
 
 
 @app.get("/api/circularity")
-def circularity_plan(a=Depends(actor), s=Depends(db)):
+def circularity_plan(a=Depends(actor), s=Depends(db, scope="function")):
     """Fleet-wide pack routing, measure-next queue and second-life pipeline."""
     return _fleet_plan(a, s)
 
@@ -397,7 +400,7 @@ def _fleet_plan(a, s):
 
 
 @app.get("/api/vehicles/{id}")
-def one(id: str, a=Depends(actor), s=Depends(db)):
+def one(id: str, a=Depends(actor), s=Depends(db, scope="function")):
     v = vehicle(s, id, a)
     base = detail(s, v, a)
     events = [e for e in all_records(s, "event", a["dealer"]) if e["vehicle"] == id]
@@ -419,7 +422,7 @@ def one(id: str, a=Depends(actor), s=Depends(db)):
 
 
 @app.post("/api/vehicles/{id}/intake-visit")
-def intake_visit(id: str, a=Depends(actor), s=Depends(db)):
+def intake_visit(id: str, a=Depends(actor), s=Depends(db, scope="function")):
     """Open the acquisition baseline for a vehicle that has no service history yet."""
     permit(a, ["manager", "technician"])
     v = vehicle(s, id, a)
@@ -469,7 +472,7 @@ class Reading(BaseModel):
 
 
 @app.post("/api/service-visits/{id}/capture-drafts")
-def draft(id: str, b: Reading, a=Depends(actor), s=Depends(db)):
+def draft(id: str, b: Reading, a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager", "technician"])
     visit = LocalDMSAdapter(s, a["dealer"]).service_visit(id)
     if not visit:
@@ -505,7 +508,7 @@ def draft(id: str, b: Reading, a=Depends(actor), s=Depends(db)):
 
 
 @app.post("/api/capture-drafts/{id}/confirm")
-def confirm(id: str, a=Depends(actor), s=Depends(db)):
+def confirm(id: str, a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager", "technician"])
     d = get(s, "draft", id, a["dealer"])
     if not d:
@@ -609,7 +612,7 @@ def confirm(id: str, a=Depends(actor), s=Depends(db)):
 
 
 @app.post("/api/uploads")
-async def upload(file: UploadFile = File(...), a=Depends(actor), s=Depends(db)):
+async def upload(file: UploadFile = File(...), a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager", "technician"])
     content = await file.read(8 * 1024 * 1024 + 1)
     if len(content) > 8 * 1024 * 1024:
@@ -640,7 +643,7 @@ async def upload(file: UploadFile = File(...), a=Depends(actor), s=Depends(db)):
 
 
 @app.get("/api/attachments/{id}")
-def attachment(id: str, a=Depends(actor), s=Depends(db)):
+def attachment(id: str, a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager", "technician"])
     if not get(s, "attachment", id, a["dealer"]):
         fail("not_found", "Attachment not found", 404)
@@ -704,7 +707,7 @@ def reproduce(d):
 
 
 @app.post("/api/vehicles/{id}/appraisals")
-def decide(id: str, b: Decision, a=Depends(actor), s=Depends(db)):
+def decide(id: str, b: Decision, a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager"])
     v = vehicle(s, id, a)
     prior = get(s, "decision", b.operation_id, a["dealer"])
@@ -764,7 +767,7 @@ def decide(id: str, b: Decision, a=Depends(actor), s=Depends(db)):
 
 
 @app.get("/api/reports")
-def reports(a=Depends(actor), s=Depends(db)):
+def reports(a=Depends(actor), s=Depends(db, scope="function")):
     return [
         dict(
             r,
@@ -783,7 +786,7 @@ class ReportOptions(BaseModel):
 
 
 @app.post("/api/vehicles/{id}/reports")
-def report(id: str, b: ReportOptions | None = None, a=Depends(actor), s=Depends(db)):
+def report(id: str, b: ReportOptions | None = None, a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager"])
     v = vehicle(s, id, a)
     b = b or ReportOptions()
@@ -914,7 +917,7 @@ def _seed_reports():
 
 
 @app.post("/api/reports/{id}/{action}")
-def report_action(id: str, action: Literal["publish", "revoke"], a=Depends(actor), s=Depends(db)):
+def report_action(id: str, action: Literal["publish", "revoke"], a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager"])
     r = get(s, "report", id, a["dealer"])
     if not r:
@@ -996,7 +999,7 @@ def public_report(token, request, s):
 @app.get(
     "/api/public/reports/{token}", response_model=PublicReport, response_model_exclude_none=True
 )
-def public(token: str, request: Request, response: Response, s=Depends(db)):
+def public(token: str, request: Request, response: Response, s=Depends(db, scope="function")):
     r = public_report(token, request, s)
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     response.headers["Cache-Control"] = "no-store"
@@ -1015,7 +1018,7 @@ def public_model_registry(response: Response):
 
 
 @app.get("/api/public/demo-highlights")
-def demo_highlights(request: Request, response: Response, s=Depends(db)):
+def demo_highlights(request: Request, response: Response, s=Depends(db, scope="function")):
     """Live figures for the landing page, from the demo dealer's fleet plan.
 
     Allow-listed: route counts, up to three example packs (year, make, model, route and
@@ -1095,7 +1098,7 @@ def link(token, request: Request):
 
 
 @app.get("/api/public/reports/{token}/qr")
-def qr(token: str, request: Request, s=Depends(db)):
+def qr(token: str, request: Request, s=Depends(db, scope="function")):
     public_report(token, request, s)
     b = io.BytesIO()
     qrcode.make(link(token, request)).save(b, format="PNG")
@@ -1103,7 +1106,7 @@ def qr(token: str, request: Request, s=Depends(db)):
 
 
 @app.get("/api/public/reports/{token}/pdf")
-def pdf(token: str, request: Request, s=Depends(db)):
+def pdf(token: str, request: Request, s=Depends(db, scope="function")):
     from .report_pdf import render
 
     r = public_report(token, request, s)
@@ -1173,7 +1176,7 @@ def model_drift(s, dealer):
 
 
 @app.get("/api/ml/drift")
-def ml_drift(a=Depends(actor), s=Depends(db)):
+def ml_drift(a=Depends(actor), s=Depends(db, scope="function")):
     """Model H's predictions compared with real confirmed battery tests (manager only)."""
     permit(a, ["manager"])
     return dict(model_drift(s, a["dealer"]), us_validation=us_validation())
@@ -1196,7 +1199,7 @@ def us_validation():
 
 
 @app.get("/api/sources")
-def sources(a=Depends(actor), s=Depends(db)):
+def sources(a=Depends(actor), s=Depends(db, scope="function")):
     return {
         "datasets": _datasets(),
         "mode": os.getenv("DATA_MODE", "fixture"),
@@ -1222,7 +1225,7 @@ def sources(a=Depends(actor), s=Depends(db)):
 
 
 @app.get("/api/vehicles/{id}/external/{provider}")
-def external(id: str, provider: Literal["vin", "recalls", "epa"], a=Depends(actor), s=Depends(db)):
+def external(id: str, provider: Literal["vin", "recalls", "epa"], a=Depends(actor), s=Depends(db, scope="function")):
     from .adapters import public_data
 
     v = vehicle(s, id, a)
@@ -1238,7 +1241,7 @@ def external(id: str, provider: Literal["vin", "recalls", "epa"], a=Depends(acto
 
 
 @app.post("/api/attachments/{id}/extract")
-def extract_attachment(id: str, a=Depends(actor), s=Depends(db)):
+def extract_attachment(id: str, a=Depends(actor), s=Depends(db, scope="function")):
     from .adapters.extraction import extract
 
     permit(a, ["manager", "technician"])
@@ -1333,7 +1336,7 @@ CHAT_PER_MINUTE = 20
 
 
 @app.post("/api/chat")
-def chat(body: ChatInput, request: Request, a=Depends(actor), s=Depends(db)):
+def chat(body: ChatInput, request: Request, a=Depends(actor), s=Depends(db, scope="function")):
     import time
 
     from . import assistant
@@ -1383,7 +1386,7 @@ class PolicyInput(BaseModel):
 
 
 @app.post("/api/settings/appraisal-policy")
-def save_policy(b: PolicyInput, a=Depends(actor), s=Depends(db)):
+def save_policy(b: PolicyInput, a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager"])
     for name, cost in b.pack_cost_overrides.items():
         if not 3 <= len(name.strip()) <= 80 or not 0 < cost <= 2000 or cost != cost:
@@ -1420,7 +1423,7 @@ class ValuationInput(BaseModel):
 
 
 @app.post("/api/vehicles/{id}/valuation")
-def save_valuation(id: str, b: ValuationInput, a=Depends(actor), s=Depends(db)):
+def save_valuation(id: str, b: ValuationInput, a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager"])
     v = vehicle(s, id, a)
     if v["revision"] != b.revision:
@@ -1450,7 +1453,7 @@ class WarrantyInput(BaseModel):
 
 
 @app.post("/api/vehicles/{id}/warranty")
-def save_warranty(id: str, b: WarrantyInput, a=Depends(actor), s=Depends(db)):
+def save_warranty(id: str, b: WarrantyInput, a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager"])
     v = vehicle(s, id, a)
     if v["revision"] != b.revision:
@@ -1487,7 +1490,7 @@ class EvidenceReview(BaseModel):
 
 
 @app.post("/api/readings/{id}/exclude")
-def exclude_reading(id: str, b: EvidenceReview, a=Depends(actor), s=Depends(db)):
+def exclude_reading(id: str, b: EvidenceReview, a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager"])
     r = get(s, "reading", id, a["dealer"])
     if not r:
@@ -1528,7 +1531,7 @@ class ReadingCorrection(BaseModel):
 
 
 @app.post("/api/readings/{id}/supersede")
-def supersede(id: str, b: ReadingCorrection, a=Depends(actor), s=Depends(db)):
+def supersede(id: str, b: ReadingCorrection, a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager"])
     r = get(s, "reading", id, a["dealer"])
     if not r:
@@ -1586,7 +1589,7 @@ class IdentityInput(BaseModel):
 
 
 @app.post("/api/vehicles/{id}/identity")
-def resolve_identity(id: str, b: IdentityInput, a=Depends(actor), s=Depends(db)):
+def resolve_identity(id: str, b: IdentityInput, a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager"])
     v = vehicle(s, id, a)
     if b.revision != v["revision"]:
@@ -1628,7 +1631,7 @@ class EPAMatch(BaseModel):
 
 
 @app.post("/api/vehicles/{id}/epa-match")
-def match_epa(id: str, b: EPAMatch, a=Depends(actor), s=Depends(db)):
+def match_epa(id: str, b: EPAMatch, a=Depends(actor), s=Depends(db, scope="function")):
     from .adapters import public_data
 
     permit(a, ["manager"])
@@ -1672,7 +1675,7 @@ def match_epa(id: str, b: EPAMatch, a=Depends(actor), s=Depends(db)):
 
 
 @app.get("/api/service-visits/{id}")
-def service_visit(id: str, a=Depends(actor), s=Depends(db)):
+def service_visit(id: str, a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager", "technician"])
     visit = LocalDMSAdapter(s, a["dealer"]).service_visit(id)
     if not visit:
@@ -1699,12 +1702,12 @@ def _calibration_state(s, a):
 
 
 @app.get("/api/pricing/calibration")
-def pricing_calibration(a=Depends(actor), s=Depends(db)):
+def pricing_calibration(a=Depends(actor), s=Depends(db, scope="function")):
     return _calibration_state(s, a)
 
 
 @app.post("/api/pricing/calibration")
-def save_calibration(b: ExportRows, a=Depends(actor), s=Depends(db)):
+def save_calibration(b: ExportRows, a=Depends(actor), s=Depends(db, scope="function")):
     """Fit the value of a battery-health point from closed EV deals (normalised rows)."""
     permit(a, ["manager"])
     return _save_calibration(s, a, b.rows, b.filename)
@@ -1719,7 +1722,7 @@ def _save_calibration(s, a, rows, filename):
 
 
 @app.post("/api/pricing/calibration/clear")
-def clear_calibration(a=Depends(actor), s=Depends(db)):
+def clear_calibration(a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager"])
     delete_record(s, "calibration", "current", a["dealer"])
     audit(s, a, "calibration", "Market calibration cleared; policy rate restored")
@@ -1740,7 +1743,7 @@ def _model_p_state():
 
 
 @app.get("/api/integrations/tekion")
-def tekion_status(a=Depends(actor), s=Depends(db)):
+def tekion_status(a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager"])
     vs = all_records(s, "vehicle", a["dealer"])
     outbox = sorted(all_records(s, "tekion_outbox", a["dealer"]), key=lambda r: r["created_at"], reverse=True)
@@ -1784,7 +1787,7 @@ def apc_strip(row):
 
 
 @app.post("/api/integrations/tekion/inventory")
-def tekion_inventory(b: ExportRows, a=Depends(actor), s=Depends(db)):
+def tekion_inventory(b: ExportRows, a=Depends(actor), s=Depends(db, scope="function")):
     """Import a DMS inventory export: new VINs become vehicles with an open inspection."""
     permit(a, ["manager"])
     results = _csv_import(s, a, b.rows, "csv.inventory_row", b.filename)
@@ -1798,7 +1801,7 @@ def tekion_inventory(b: ExportRows, a=Depends(actor), s=Depends(db)):
 
 
 @app.post("/api/integrations/tekion/deals")
-def tekion_deals(b: ExportRows, a=Depends(actor), s=Depends(db)):
+def tekion_deals(b: ExportRows, a=Depends(actor), s=Depends(db, scope="function")):
     """Closed EV deals from the DMS feed market calibration of the battery-health price."""
     permit(a, ["manager"])
     results = _csv_import(s, a, b.rows, "csv.deal_row", b.filename)
@@ -1806,7 +1809,7 @@ def tekion_deals(b: ExportRows, a=Depends(actor), s=Depends(db)):
 
 
 @app.post("/api/vehicles/{id}/tekion/push")
-def tekion_push(id: str, a=Depends(actor), s=Depends(db)):
+def tekion_push(id: str, a=Depends(actor), s=Depends(db, scope="function")):
     permit(a, ["manager"])
     v = vehicle(s, id, a)
     d = detail(s, v, a)
@@ -1835,7 +1838,7 @@ class AgentDecision(BaseModel):
 
 
 @app.post("/api/vehicles/{id}/agent-appraisals")
-def start_agent_appraisal(id: str, a=Depends(actor), s=Depends(db)):
+def start_agent_appraisal(id: str, a=Depends(actor), s=Depends(db, scope="function")):
     """Start an AI appraisal run: H, L and P, a drafted explanation, then a pause for approval."""
     from .agent import graph
 
@@ -1869,7 +1872,7 @@ def agent_appraisal(run: str, a=Depends(actor)):
 
 
 @app.post("/api/agent-appraisals/{run}/decision")
-def agent_decision(run: str, b: AgentDecision, a=Depends(actor), s=Depends(db)):
+def agent_decision(run: str, b: AgentDecision, a=Depends(actor), s=Depends(db, scope="function")):
     """Accept, edit or reject a drafted offer. Only an accept writes the decision and the outbox."""
     from .agent import graph
 
