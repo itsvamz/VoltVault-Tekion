@@ -25,6 +25,7 @@ data/ml/
 data/dbt/
 data/model_service/
 data/perf/
+data/synthetic/
 data/object-store/
 .venv-ml/
 .venv-scale/
