@@ -218,7 +218,7 @@ def draft(s, dealer, candidate, ro, note, odometer_km, synthetic=False, swap=Non
 
 
 def ro_candidates(s, dealer):
-    """Open repair-order candidates for the Tekion sync page."""
+    """Open repair-order candidates for the Tekion data integration page."""
     return sorted(
         (d for d in all_records(s, "draft", dealer) if d.get("origin") == "ro_extraction" and d.get("state") == "draft"),
         key=lambda d: d["created_at"],

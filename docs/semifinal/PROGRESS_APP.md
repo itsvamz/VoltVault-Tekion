@@ -275,3 +275,30 @@ A hosted database adds network time to every call, so measure on a Neon test bra
 ### Needs the team
 - After the deploy, open the site once and check the camera VIN scan on a phone.
 - Later: enforce the content policy once the browser reports nothing on the live site.
+
+## Tekion data integration page (17 Dec 2026)
+
+The "Tekion sync" page is now "Tekion data integration" and works on the deployed site with no sandbox server.
+
+- **Sample feed:** `POST /api/integrations/apc/sample-feed` sends 38 synthetic records (41 with the duplicates and the bad record) through the same receiver rules and worker as a real webhook. Code: `platform/sample_feed.py`. Data: `scripts/sandbox/sample_feed.py` builds it from `data/sandbox/apc_sandbox.json`.
+- **Isolation:** everything goes to a synthetic dealer, `tekion-sandbox`. Tests compare every demo row and screen before and after a feed, a CSV, a confirm and a clear.
+- **Also on the page:** CSV upload with a sample file, readings with their method, note candidates to confirm, rejected records with reasons, and "Clear sandbox data".
+- **Rollout and controls:** the old controls, in two columns. The dealer shows as Northline Motors.
+
+| Check, at defaults | Passed | Failed | Skipped |
+| --- | --- | --- | --- |
+| pytest, SQLite | 519 | 0 | 84 |
+| pytest, PostgreSQL 17.5 with MinIO | 592 | 0 | 11 |
+| Playwright | 20 | 0 | 1 |
+| Smoke, SQLite | 13 | 0 | 0 |
+
+The PostgreSQL run first had 1 failure, because `pg_dump` was not on that shell's path. The backup tests passed when run again with it.
+
+### Decisions
+- Sandbox appraisals are prepared and held. They are never posted, even when APC keys are set, and each says nobody approved it.
+- The feed has no off switch: managers only, and it writes only to the sandbox dealer.
+- Each run signs its events with its own one-time key, so the page needs no `APC_WEBHOOK_SECRET`.
+- The scheduled APC pull skips the sandbox dealer.
+
+### For Vamika
+- `apps/web/src/main.tsx`: the menu label changed, and it now imports `TekionSync.css`. On phones the label shows "Tekion", because a taller bottom bar covered the button on the reading page.

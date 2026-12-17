@@ -115,11 +115,11 @@ deployment: check step 1, then redeploy.
 
 ## Tekion data platform (Turn 6, optional)
 
-The webhook receiver, the "Tekion sync" page and the outbox run inside the function. The
+The webhook receiver, the "Tekion data integration" page and the outbox run inside the function. The
 worker loop (`python -m scripts.platform.worker`: scheduled reconcile, outbox retries and the
 nightly raw copy) runs on a machine with the repo, pointed at the same database. There is
 no Vercel Cron job: each webhook drains a bounded batch after its acknowledgement, and
-"Process now" on the Tekion sync page does the rest by hand. See `docs/data-platform.md`.
+"Process now" on the Tekion data integration page does the rest by hand. See `docs/data-platform.md`.
 Function size after Turn 6: run `scripts/check_function_size.py` (figures in PROGRESS.md).
 
 ## Database schema changes

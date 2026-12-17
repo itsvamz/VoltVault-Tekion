@@ -21,7 +21,7 @@ The sandbox is not Tekion software, and nothing here implies Tekion endorsement.
 | Reconcile | `platform/pull.py` | Cursor-based pull, honours `Retry-After`, runs 02:00 to 05:00 in the dealer's time zone, at most once per 20 h. The first pull is the backfill. |
 | Governance | `platform/governance.py` | Consent scopes (`own_use`, `pooled_training`) and `training_rows()`, the only read path for training. Deletion requests with a receipt and retraining marks. |
 | Shadow mode | `platform/shadow.py` | Our offer vs the dealer's appraisal vs the later sale. Page and JSON export. |
-| Status and alerts | `platform/status.py`, "Tekion sync" page | Event delay, unmapped list, outbox backlog, last successful sync, model versions, mode. Alerts in the app, and by email when `ALERT_EMAIL` and `SMTP_HOST` are set. |
+| Status and alerts | `platform/status.py`, "Tekion data integration" page | Event delay, unmapped list, outbox backlog, last successful sync, model versions, mode. Alerts in the app, and by email when `ALERT_EMAIL` and `SMTP_HOST` are set. |
 | Raw copy | `platform/archive.py` | Nightly JSON-lines copy per dealer and day to `OBJECT_STORE_URL` (a folder, or S3-compatible). |
 | RO extraction | `platform/ro_extract.py`, `scripts/platform/ro_eval.py` | LangChain structured output with the configured LLM, rule parser without one. Report: `docs/ml/reports/ro_extraction.json`. |
 
@@ -31,8 +31,8 @@ The sandbox is not Tekion software, and nothing here implies Tekion endorsement.
 - **No customer contact data.** Customer, buyer and owner fields, names, phones, emails and addresses are removed before the raw write. The clean mappers copy allow-listed fields only. `test_customer_data_never_reaches_the_clean_layer` checks every table.
 - **Isolation.** Every query names `dealer_id`. On PostgreSQL the dealer tables have `dealer_isolation` policies on `current_setting('app.dealer')`. `schema.scoped()` sets it with `SET LOCAL` and switches to the non-owner role `voltvault_dealer` (created at migrate when the database user may create roles), so the policies bind even the table owner.
 - **Out of order.** An update applies only when its modified time is newer than the stored one, so duplicates and older events end as `stale`.
-- **Candidates are not labels.** A note's reading is a draft until a person confirms it on the Tekion sync page, or until it matches a tool report on the same repair order. Charge level is always rejected as health.
-- **Kill switch.** Turning a dealer off, on the Tekion sync page or in APC (an `app.disabled` webhook, or a 403 `dealer_disabled` on a pull or post), stops reads and writes at once. The receiver refuses events, the worker and puller skip the dealer, and the outbox holds its appraisals.
+- **Candidates are not labels.** A note's reading is a draft until a person confirms it on the Tekion data integration page, or until it matches a tool report on the same repair order. Charge level is always rejected as health.
+- **Kill switch.** Turning a dealer off, on the Tekion data integration page or in APC (an `app.disabled` webhook, or a 403 `dealer_disabled` on a pull or post), stops reads and writes at once. The receiver refuses events, the worker and puller skip the dealer, and the outbox holds its appraisals.
 - **Rollout modes.** `sandbox` (post to the sandbox), `shadow` (compute and compare, post nothing), `write_back` (a manager approves every post), `pilot` (the same, for 5 to 20 dealers).
 - **CSV imports** now go through the same path: one raw event per row (source `csv_export`), the same mapping into clean tables, the same app result as before.
 
@@ -40,7 +40,7 @@ The sandbox is not Tekion software, and nothing here implies Tekion endorsement.
 
 ```sh
 ./scripts/platform/run_local.sh            # sandbox :8100, API :8000, worker, web :5173
-# Sign in as the manager, open Tekion sync, Connect to the sandbox, then:
+# Sign in as the manager, open Tekion data integration, Connect to the sandbox, then:
 curl -X POST http://127.0.0.1:8100/sandbox/dealers/demo/deliver
 .venv/bin/python -m scripts.platform.worker reconcile --dealer demo   # backfill now
 ```

@@ -1755,7 +1755,7 @@ def tekion_status(a=Depends(actor), s=Depends(db)):
     )
 
 
-def _csv_import(s, a, rows, event_type, filename):
+def _csv_import(s, a, rows, event_type, filename, synthetic=False):
     """CSV exports take the platform path: one raw event per row, then the worker's
     mapping into clean tables and the app, inside this request's transaction."""
     from .platform import receiver, worker
@@ -1765,6 +1765,8 @@ def _csv_import(s, a, rows, event_type, filename):
     results = []
     for i, row in enumerate(rows, start=2):
         payload = {"data": apc_strip(row), "row": i, "at": at, "filename": filename}
+        if synthetic:
+            payload["synthetic"] = True
         event_id = f"{filename or 'upload'}:{batch}:{i}"
         rid = receiver.ingest(s.connection(), a["dealer"], "csv_export", event_id, event_type, at, payload, status="processing")
         ev = {"id": rid, "source": "csv_export", "event_id": event_id, "type": event_type, "received_at": at, "payload": json.dumps(payload), "attempts": 1}
@@ -1951,8 +1953,12 @@ def _platform_view(dealer):
     from .platform import dealers, governance, projection, shadow, status
 
     st = status.dealer_status(dealer)
+    with Session(engine) as s:
+        known = (get(s, "dealer", dealer, dealer) or {}).get("name") or dealer
     if not st:
-        return {"connected": False, "dealer": dealer, "apc": tekion.status()["apc"]}
+        return {"connected": False, "dealer": dealer, "name": known, "apc": tekion.status()["apc"]}
+    if st["name"] == dealer:  # connected without a name: show the dealer's own
+        st["name"] = known
     with Session(engine) as s:
         candidates = projection.ro_candidates(s, dealer)
         outbox_items = sorted(all_records(s, "tekion_outbox", dealer), key=lambda r: r["created_at"], reverse=True)
@@ -2073,6 +2079,66 @@ def apc_delete(b: APCDeletion, a=Depends(actor)):
     if b.confirm != a["dealer"]:
         fail("confirm", "Type the dealer ID to confirm deletion")
     return governance.delete_dealer(a["dealer"], a["role"])
+
+
+class SampleFeed(BaseModel):
+    extras: bool = False  # also send two duplicates and one record the checks must reject
+
+
+@app.get("/api/integrations/apc/sandbox")
+def apc_sandbox_view(a=Depends(actor)):
+    """The synthetic sandbox dealer: last run, clean cars, readings, notes and rejections."""
+    from .platform import sample_feed
+
+    permit(a, ["manager"])
+    return sample_feed.view()
+
+
+@app.post("/api/integrations/apc/sample-feed")
+def apc_sample_feed(b: SampleFeed, a=Depends(actor)):
+    """Send the synthetic sample feed through the real pipeline, into the sandbox dealer only."""
+    from .platform import sample_feed
+
+    permit(a, ["manager"])
+    run = sample_feed.send(a["role"], b.extras)
+    return dict(sample_feed.view(), run=run)
+
+
+@app.get("/api/integrations/apc/sandbox/sample.csv")
+def apc_sandbox_csv():
+    from .platform import sample_feed
+
+    return Response(sample_feed.sample_csv(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="tekion_export_sample.csv"'})
+
+
+@app.post("/api/integrations/apc/sandbox/csv")
+def apc_sandbox_upload(b: ExportRows, a=Depends(actor)):
+    """A DMS inventory export, imported for the sandbox dealer only."""
+    from .platform import sample_feed
+
+    permit(a, ["manager"])
+    if not 1 <= len(b.rows) <= sample_feed.MAX_CSV_ROWS:
+        fail("rows", f"Upload a CSV with 1 to {sample_feed.MAX_CSV_ROWS} rows")
+    run = sample_feed.upload(a["role"], b.rows, b.filename)
+    return dict(sample_feed.view(), run=run)
+
+
+@app.post("/api/integrations/apc/sandbox/notes/{id}/confirm")
+def apc_sandbox_confirm(id: str, a=Depends(actor)):
+    from .platform import sample_feed
+
+    permit(a, ["manager"])
+    sample_feed.confirm(a["role"], id)
+    return sample_feed.view()
+
+
+@app.post("/api/integrations/apc/sandbox/clear")
+def apc_sandbox_clear(a=Depends(actor)):
+    from .platform import sample_feed
+
+    permit(a, ["manager"])
+    sample_feed.clear()
+    return sample_feed.view()
 
 
 def reseed_demo():
