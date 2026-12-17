@@ -1,10 +1,10 @@
+import importlib.util
 import os
 import re
 import uuid
 import secrets
 import hashlib
 import hmac
-import base64
 import json
 import io
 import logging
@@ -31,7 +31,7 @@ from sqlalchemy.exc import OperationalError
 from .security import staff_summary
 from .adapters.local_dms import LocalDMSAdapter
 from .adapters import tekion
-from . import calibration, realworld, registry
+from . import calibration, realworld, registry, signing
 from .ml import model_p
 from .adapters.files import images, normalize as normalize_image
 from .contracts import PublicReport, SourceRecord
@@ -49,15 +49,9 @@ app = FastAPI(title="VoltVault", version="0.1.0")
 obs.configure_logging()
 _REQ_LOG = logging.getLogger("voltvault.http")
 
-PRODUCTION_URL = "https://volt-vault-tekion.vercel.app"
-_allowed_origins = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    PRODUCTION_URL,
-]
-if os.getenv("PUBLIC_BASE_URL"):
-    _allowed_origins.append(os.getenv("PUBLIC_BASE_URL"))
-_PREVIEW_ORIGIN = r"https://.*-vamika-mendirattas-projects\.vercel\.app"
+PRODUCTION_URL = signing.PRODUCTION_URL
+_allowed_origins = signing.allowed_origins()
+_PREVIEW_ORIGIN = signing.PREVIEW_ORIGIN
 
 app.add_middleware(
     CORSMiddleware,
@@ -99,6 +93,8 @@ def db(request: Request):
             and "/agent-appraisals" not in path
             # Platform routes write in their own short, dealer-scoped transactions.
             and not path.startswith("/api/integrations/apc/")
+            # Battery Network routes use their own dealer-bound transactions.
+            and not path.startswith("/api/battery-network/")
         ):
             serialize_write(s)
         yield s
@@ -127,39 +123,16 @@ def fail(code, msg, status=422):
     raise HTTPException(status, detail={"code": code, "message": msg})
 
 
-# Sessions are signed rather than stored: serverless instances do not share a
-# filesystem, so a database-backed token would not survive the next request.
-# The built-in key is public (it is in this repository), so it is only acceptable while
-# anyone may pick a demo role anyway. Outside demo mode, no secret means no sessions.
-_SESSION_SECRET = os.getenv("SESSION_SECRET", "").encode() or (
-    b"voltvault-demo-session-key" if os.getenv("DEMO_MODE", "true") == "true" else b""
-)
-
-
-def _b64(raw: bytes) -> bytes:
-    return base64.urlsafe_b64encode(raw).rstrip(b"=")
+# How sessions are signed, and why: signing.py (shared with the bulk ingest function).
+_SESSION_SECRET = signing.SESSION_SECRET
 
 
 def _sign_session(payload: dict) -> str:
-    body = _b64(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode())
-    sig = _b64(hmac.new(_SESSION_SECRET, body, hashlib.sha256).digest())
-    return (body + b"." + sig).decode()
+    return signing.sign(payload, _SESSION_SECRET)
 
 
 def _verify_session(token: str):
-    if not _SESSION_SECRET:
-        return None
-    try:
-        body, sig = token.encode().split(b".", 1)
-    except ValueError:
-        return None
-    expected = _b64(hmac.new(_SESSION_SECRET, body, hashlib.sha256).digest())
-    if not hmac.compare_digest(sig, expected):
-        return None
-    try:
-        return json.loads(base64.urlsafe_b64decode(body + b"=" * (-len(body) % 4)))
-    except Exception:
-        return None
+    return signing.verify(token, _SESSION_SECRET)
 
 
 def actor(request: Request, s=Depends(db)):
@@ -2097,3 +2070,14 @@ def reset_demo(request: Request):
 
 
 _seed_reports()
+
+# Tekion Battery Network (docs/finals/BATTERY_NETWORK.md). Off by default: every route below
+# answers 404 until its flag is on. The bulk load itself needs DuckDB and runs in its own Vercel
+# function (api/ingest/); it is served here only where DuckDB is installed, as on a laptop.
+from .network import api as network_api  # noqa: E402
+
+app.include_router(network_api.router(actor, db, permit, vehicle, detail))
+if importlib.util.find_spec("duckdb"):
+    from .network import ingest_api
+
+    app.include_router(ingest_api.router)
