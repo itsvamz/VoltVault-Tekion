@@ -83,8 +83,31 @@ type Run = {
   clean_rows: Record<string, number>;
 };
 
+type Score = { error: number; coverage: number; width: number };
+
+type Learned = {
+  matched: number;
+  learned_from: number;
+  calibrated_on: number;
+  held_out: number;
+  real_cars: number;
+  current: Score;
+  challenger: Score;
+  decision: string;
+  checks: { text: string; ok: boolean }[];
+};
+
+type Step = {
+  name: string;
+  count: number | string;
+  note: string;
+  rejected?: number;
+  action?: React.ReactNode;
+};
+
 type Sandbox = {
   name: string;
+  learn?: { matched: number; result: Learned | null } | null; // null: the step is off
   last_run: Run | null;
   totals: {
     raw_events: number;
@@ -182,6 +205,74 @@ const signed = (n: number | null | undefined) =>
   n == null ? "Not yet evaluated" : (n >= 0 ? "+" : "−") + money(Math.abs(n));
 
 /** The sandbox feed: send it, watch it go through each step, see what came out. */
+const percent = (x: number) => `${Math.round(x * 100)}%`;
+
+/** Step 7: the current model against a challenger that also learned from the sandbox's outcomes. */
+function LearnCard({ r }: { r: Learned }) {
+  const lines: [string, (s: Score) => string][] = [
+    ["Average error", (s) => `${s.error.toFixed(2)} points`],
+    ["True health inside the 80% range", (s) => percent(s.coverage)],
+    ["Width of the range", (s) => `${s.width.toFixed(1)} points`],
+  ];
+  return (
+    <section
+      className="card tdi-learn"
+      data-testid="learn-card"
+      aria-labelledby="tdi-learn-title"
+    >
+      <div className="tdi-head">
+        <h2 id="tdi-learn-title">What the Tekion data taught</h2>
+        <Badge tone="amber">Synthetic</Badge>
+      </div>
+      <p className="muted">
+        {r.matched} past trade-ins had an independent battery test later. We
+        matched each test to our earlier prediction. A challenger learned from{" "}
+        {r.learned_from} of these cars plus{" "}
+        {r.real_cars.toLocaleString("en-US")} real ones, and {r.calibrated_on}{" "}
+        more set its range. Both models were then scored on the {r.held_out}{" "}
+        cars left out.
+      </p>
+      <table className="tbl tdi-table">
+        <thead>
+          <tr>
+            <th>On {r.held_out} held-out synthetic cars</th>
+            <th className="num">Current model</th>
+            <th className="num">Challenger</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map(([name, show]) => (
+            <tr key={name}>
+              <td data-label="Measure">{name}</td>
+              <td data-label="Current model" className="num">
+                {show(r.current)}
+              </td>
+              <td data-label="Challenger" className="num">
+                {show(r.challenger)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h3>
+        Our rule says: <span data-testid="learn-decision">{r.decision}</span>
+      </h3>
+      <ul className="tdi-checks">
+        {r.checks.map((c) => (
+          <li key={c.text}>
+            <strong>{c.ok ? "Pass" : "Fail"}</strong> {c.text}
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">
+        Every check must pass to promote. Made-up cars test the steps, not how
+        accurate we are on real cars. Nothing here changes the live model or any
+        offer.
+      </p>
+    </section>
+  );
+}
+
 function SandboxFeed({ api }: { api: Api }) {
   const qc = useQueryClient();
   const q = useQuery({
@@ -201,7 +292,9 @@ function SandboxFeed({ api }: { api: Api }) {
           ? runLine(r.run)
           : v.path.endsWith("/clear")
             ? "Sandbox data cleared."
-            : "Reading confirmed. It now counts for this car.",
+            : v.path.endsWith("/learn")
+              ? "Comparison finished. The live model has not changed."
+              : "Reading confirmed. It now counts for this car.",
       );
     },
     onError: (e) => setMessage(String((e as Error).message || e)),
@@ -226,7 +319,8 @@ function SandboxFeed({ api }: { api: Api }) {
   const last = d?.last_run;
   const clean = Object.values(t?.clean_rows ?? {}).reduce((a, b) => a + b, 0);
   const busy = act.isPending;
-  const steps = [
+  const learn = d?.learn;
+  const steps: Step[] = [
     {
       name: "Tekion DMS",
       count: last?.received ?? 0,
@@ -258,6 +352,23 @@ function SandboxFeed({ api }: { api: Api }) {
       note: "prepared, not posted",
     },
   ];
+  if (learn)
+    steps.push({
+      name: "Learn",
+      count: learn.result?.learned_from ?? 0,
+      note: learn.matched
+        ? `cars learned from; ${learn.matched} have a later test`
+        : "cars learned from",
+      action: (
+        <button
+          className="btn primary"
+          disabled={busy || !learn.matched}
+          onClick={() => run("learn", "sandbox/learn")}
+        >
+          {working === "learn" ? "Training…" : "Train on this Tekion data"}
+        </button>
+      ),
+    });
 
   return (
     <div data-testid="tekion-sandbox">
@@ -327,7 +438,10 @@ function SandboxFeed({ api }: { api: Api }) {
         {q.isError && <p role="alert">{String((q.error as Error).message)}</p>}
       </section>
 
-      <ol className="tdi-steps" aria-label="Steps from Tekion to VoltVault">
+      <ol
+        className={"tdi-steps" + (learn ? " has-learn" : "")}
+        aria-label="Steps from Tekion to VoltVault"
+      >
         {steps.map((s, i) => (
           <li key={s.name} className={s.rejected ? "has-rejected" : ""}>
             <span className="tdi-step-no">{i + 1}</span>
@@ -339,9 +453,12 @@ function SandboxFeed({ api }: { api: Api }) {
                 {s.rejected} rejected
               </small>
             )}
+            {s.action}
           </li>
         ))}
       </ol>
+
+      {learn?.result && <LearnCard r={learn.result} />}
 
       {!!t && (
         <div className="tdi-results">

@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 os.environ.update(DATABASE_URL="sqlite:///" + tempfile.mkdtemp() + "/d.db", DEMO_MODE="true", ASSESSMENT_DATE="2026-12-17", DATA_MODE="fixture")
-for name in ("FEATURE_BULK_CONNECTOR", "FEATURE_BATTERY_LEDGER", "FEATURE_COHORT_MODEL"):
+for name in ("FEATURE_BULK_CONNECTOR", "FEATURE_BATTERY_LEDGER", "FEATURE_COHORT_MODEL", "FEATURE_TEKION_LEARN"):
     os.environ.pop(name, None)
 
 from fastapi.testclient import TestClient  # noqa: E402

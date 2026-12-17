@@ -18,7 +18,7 @@ if [ "${DEMO_AI:-off}" != on ]; then
   unset AI_BASE_URL AI_API_KEY AI_VISION_MODEL AI_CHAT_MODEL ANTHROPIC_API_KEY LANGSMITH_TRACING || true
 fi
 export DEMO_MODE=true DATA_MODE="${DEMO_DATA_MODE:-live}" ASSESSMENT_DATE=2026-12-17 COOKIE_SECURE=false
-export FEATURE_BULK_CONNECTOR=on FEATURE_BATTERY_LEDGER=on FEATURE_COHORT_MODEL=on
+export FEATURE_BULK_CONNECTOR=on FEATURE_BATTERY_LEDGER=on FEATURE_COHORT_MODEL=on FEATURE_TEKION_LEARN=on
 export NETWORK_STORE_DIR="$PWD/data/network-store"
 # Local-only values, the same at every start so sign-ins and the ledger survive a restart.
 export SESSION_SECRET=local-demo-only-session-secret LEDGER_SALT=local-demo-only-ledger-salt ADMIN_TOKEN=local-demo-only
@@ -61,6 +61,11 @@ start)
   ;;
 reset)
   curl -sf -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$API/api/admin/reset-demo" || { echo "Reset failed. Are the servers running?" >&2; exit 1; }
+  # The Tekion sandbox dealer is kept apart from the demo, so it is cleared on its own.
+  JAR="$(mktemp)"
+  curl -sf -o /dev/null -c "$JAR" -H 'Content-Type: application/json' -d '{"role":"manager"}' "$API/api/session" &&
+    curl -sf -o /dev/null -b "$JAR" -X POST "$API/api/integrations/apc/sandbox/clear" || { rm -f "$JAR"; echo "The Tekion sandbox data was not cleared." >&2; exit 1; }
+  rm -f "$JAR"
   echo
   ;;
 check)

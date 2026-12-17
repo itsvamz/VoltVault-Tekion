@@ -167,7 +167,7 @@ each part: `docs/scale.md`.
 
 ## Battery Network (finals, optional)
 
-Off by default. Settings: `FEATURE_BULK_CONNECTOR`, `FEATURE_BATTERY_LEDGER`, `FEATURE_COHORT_MODEL`, `LEDGER_SALT`, `B2_ENDPOINT`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, and optionally `B2_REGION`, `NETWORK_STORE_DIR`, `INGEST_MEMORY`, `INGEST_THREADS`. The steps are in `docs/finals/DEPLOY_CHECKLIST.md`. The bucket can be the one for photos: exports go under `battery-network/`.
+Off by default. Settings: `FEATURE_BULK_CONNECTOR`, `FEATURE_BATTERY_LEDGER`, `FEATURE_COHORT_MODEL`, `FEATURE_TEKION_LEARN` (synthetic sandbox only), `LEDGER_SALT`, `B2_ENDPOINT`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, and optionally `B2_REGION`, `NETWORK_STORE_DIR`, `INGEST_MEMORY`, `INGEST_THREADS`. The steps are in `docs/finals/DEPLOY_CHECKLIST.md`. The bucket can be the one for photos: exports go under `battery-network/`.
 
 ## Schema `core` (plan step 7, off by default)
 

@@ -2109,6 +2109,19 @@ def apc_sandbox_confirm(id: str, a=Depends(actor)):
     return sample_feed.view()
 
 
+@app.post("/api/integrations/apc/sandbox/learn")
+def apc_sandbox_learn(a=Depends(actor)):
+    """Refit a small challenger on the synthetic outcomes and compare it. Nothing goes live."""
+    from .platform import learn, sample_feed
+
+    permit(a, ["manager"])
+    if not learn.enabled():
+        fail("off", "This step is not switched on", 404)
+    if learn.train() is None:
+        fail("no_outcomes", "Send a sample Tekion feed first")
+    return sample_feed.view()
+
+
 @app.post("/api/integrations/apc/sandbox/clear")
 def apc_sandbox_clear(a=Depends(actor)):
     from .platform import sample_feed
