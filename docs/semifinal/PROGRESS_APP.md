@@ -174,3 +174,18 @@ A hosted database adds network time to every call, so measure on a Neon test bra
 - Both: say yes before any script above runs on the live database.
 - Do not turn on `B2_PHOTOS` for a real dealer until step 12 also deletes photos from the bucket.
 - Vamika: confirm that previews have their own database.
+
+## Step 11: scale proof (17 Dec 2026)
+
+**Postgres stays.** At 50 synthetic events a second for the full 10 minutes, the longest wait was 5.39 seconds. The plan moves to Redpanda only above 5 minutes. All numbers and the machine are in `docs/scale.md`.
+
+| 30,000 events, 24 synthetic dealers, 4 workers | Postgres | Redpanda |
+| --- | --- | --- |
+| Processed a second | 49.9 | 48.7 |
+| Waiting: p50, p95, max | 1.24 s, 2.44 s, 5.39 s | 1.08 s, 2.69 s, 11.03 s |
+| From due to processed: p50, p95, max | 1.25 s, 2.46 s, 5.95 s | 1.34 s, 24.01 s, 102.7 s |
+
+- **Redpanda stalled some webhooks** and one request was lost. The cause is not known.
+- **Airflow:** the new DAG `voltvault_chain` ran 14 of 14 tasks in 85 seconds on light data. Three tasks are empty slots for Vamika's training jobs. `backup` and `retention` were at their default, off, so they did nothing in that run.
+- **New setting:** `WEBHOOK_DRAIN` (default `on`, as today). `off` leaves every event to the workers.
+- **Fixed:** the Kafka client could hold a webhook for 60 seconds. Each wait is now capped at 5. The Airflow image lacked the packages it needs.

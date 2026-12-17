@@ -247,6 +247,11 @@ switch this on for a real dealer before that.
 To test against a local S3 server, set `B2_TEST_ENDPOINT`, `B2_TEST_BUCKET`, `B2_TEST_KEY_ID` and
 `B2_TEST_APPLICATION_KEY`, then run `pytest apps/api/tests/test_photos.py`.
 
+## Separate workers (plan step 11)
+
+`WEBHOOK_DRAIN` is `on` by default: the webhook processes events right after it stores them. Set it
+to `off` only when worker processes run all the time (`docs/scale.md`).
+
 ## Training machine
 
 `ML_DATABASE_URL`, `ML_STORE_URL`, `ML_S3_ENDPOINT`, `ML_S3_KEY_ID` and `ML_S3_SECRET` belong to

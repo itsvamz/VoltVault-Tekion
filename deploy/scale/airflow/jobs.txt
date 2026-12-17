@@ -1,0 +1,8 @@
+# What the jobs in scripts/jobs.py import, with the versions of requirements-scale.txt.
+pyiceberg[sql-postgres,pyarrow]==0.12.0
+dbt-core==1.12.8
+dbt-postgres==1.11.0
+mlflow-skinny==3.18.1
+evidently==0.7.23
+pandas==2.3.3
+alembic==1.16.1

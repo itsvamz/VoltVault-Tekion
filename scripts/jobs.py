@@ -9,6 +9,7 @@ schedule are defined once. Each job is an ordinary command that also runs by han
 """
 
 import argparse
+import os
 import shlex
 import subprocess
 import sys
@@ -16,6 +17,8 @@ import sys
 PY = ".venv/bin/python"
 ML = ".venv-ml/bin/python"
 SCALE = ".venv-scale/bin/python"
+# Another interpreter for each, for a container that has its own (deploy/scale/airflow).
+INTERPRETERS = {PY: "VOLTVAULT_PY", ML: "VOLTVAULT_ML_PY", SCALE: "VOLTVAULT_SCALE_PY"}
 
 # name: schedule (cron, UTC), command, what it does, what must succeed before it (Airflow)
 JOBS = {
@@ -44,8 +47,26 @@ JOBS = {
 }
 
 
+# SLOTS FOR VAMIKA: the training jobs, with their place in the chain. Each holds a step that does
+# nothing until its command is filled in: name: (command or None, what goes here, after).
+SLOTS = {
+    "ml_rows": (None, "Read the consented rows from the app database (scripts.ml.pipeline tekion)", ["learning_loop"]),
+    "ml_datasets": (None, "Check and build the dataset versions (scripts.ml.pipeline check, build)", ["ml_rows"]),
+    "ml_training": (None, "Train the challengers and score them on held-out real data", ["ml_datasets", "drift"]),
+}
+
+
 def command(name, **params):
-    return [part.format(**params) for part in JOBS[name][1]]
+    if name in SLOTS:
+        return SLOTS[name][0] or [sys.executable, "-c", f"print('Slot for a training job, not filled yet: {name}')"]
+    first, *rest = JOBS[name][1]
+    return [os.getenv(INTERPRETERS[first], "").strip() or first, *(part.format(**params) for part in rest)]
+
+
+def chain():
+    """The daily jobs and the slots as one graph: {name: what must succeed before it}."""
+    daily = {name: after for name, (schedule, _, _, after) in JOBS.items() if schedule and name != "worker_pass"}
+    return {**daily, **{name: after for name, (_, _, after) in SLOTS.items()}}
 
 
 def crontab(root="/srv/voltvault"):
@@ -65,11 +86,13 @@ def main(argv=None):
     if args.action == "list":
         for name, (schedule, cmd, what, after) in JOBS.items():
             print(f"{name:20} {schedule or 'manual':14} {what}")
+        for name, (cmd, what, after) in SLOTS.items():
+            print(f"{name:20} {'in the chain' if cmd else 'empty slot':14} {what}")
         return 0
     if args.action == "crontab":
         print(crontab(), end="")
         return 0
-    if args.job not in JOBS:
+    if args.job not in JOBS and args.job not in SLOTS:
         ap.error(f"unknown job {args.job}")
     cmd = command(args.job, dealer=args.dealer or "")
     print("+", shlex.join(cmd), flush=True)

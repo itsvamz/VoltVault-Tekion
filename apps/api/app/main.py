@@ -1908,7 +1908,8 @@ async def apc_webhook(dealer: str, request: Request, background: BackgroundTasks
 
     body = await request.body()
     status, result = receiver.receive(dealer, request.headers, body)
-    if status == 200 and result.get("status") == "stored":
+    # WEBHOOK_DRAIN=off leaves the work to separate workers (docs/scale.md).
+    if status == 200 and result.get("status") == "stored" and os.getenv("WEBHOOK_DRAIN", "on").strip().lower() != "off":
         background.add_task(worker.drain, dealer, 25, 5)
     if status != 200:
         return JSONResponse(status_code=status, content={"detail": result})
