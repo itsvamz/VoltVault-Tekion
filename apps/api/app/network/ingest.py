@@ -19,11 +19,11 @@ from pathlib import Path
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from .. import health_model
+from .. import circularity, health_model
 from ..adapters import tekion_bulk
 from ..forecast import Z, _band, fit
 from ..store import now, today
-from . import ledger, on, storage, tables
+from . import findings, ledger, on, storage, tables
 from .demo import NOT_SHARING
 from .contracts import APP_SOURCE, ASSUMED_NOISE
 
@@ -258,7 +258,7 @@ def score(car, readings, as_of):
         return None
     mid, sd = _band(f["mean"], f["cov"], f["now"], f["noise"])
     clamp = lambda x: round(max(0.0, min(100.0, x)), 1)  # noqa: E731
-    return {"health": clamp(mid), "low": clamp(mid - Z * sd), "high": clamp(mid + Z * sd), "method": f["prior"]["kind"], "readings": len(f["obs"])}
+    return {"health": clamp(mid), "low": clamp(mid - Z * sd), "high": clamp(mid + Z * sd), "method": f["prior"]["kind"], "readings": len(f["obs"]), "worth": circularity.reading_worth(f, as_of)}
 
 
 def load_dealer(db, dealer, run, sha, synthetic, as_of):
@@ -286,13 +286,14 @@ def load_dealer(db, dealer, run, sha, synthetic, as_of):
         for r in tables.rows(c, "SELECT vin, date, value, kind FROM battery_readings WHERE dealer_id=:d AND source='bulk_export' AND state='confirmed'", d=dealer):
             if r["vin"] in cars:
                 history.setdefault(r["vin"], []).append(r)
-        scores = []
+        scores, found = [], []
         for vin in sorted(cars):
             s = score(cars[vin], history.get(vin, []), as_of)
             if s:
+                found.append(findings.car(cars[vin], s, s.pop("worth")))
                 scores.append(dict(s, dealer=dealer, vin=vin, as_of=str(as_of), run=run))
         _many(c, SCORE, scores)
-    return {"cars": len(cars), "readings_added": added, "shared": shared, "scored": len(scores)}
+    return {"cars": len(cars), "readings_added": added, "shared": shared, "scored": len(scores), "found": found}
 
 
 def _examples(db, dealer, run):
@@ -382,7 +383,7 @@ def process(dealer, run, bucket=None, as_of=None):
             _examples(db, dealer, run)
             took("clean_files")
             step("cars")
-            totals = {"cars": 0, "readings_added": 0, "shared": 0, "scored": 0}
+            totals = {"cars": 0, "readings_added": 0, "shared": 0, "scored": 0, "found": []}
             for d in dealers:
                 sample = d.startswith(SYNTHETIC_PREFIX)
                 if sample and on("battery_ledger") and ledger.salt() and d not in NOT_SHARING and not ledger.consent(d)["record"]:
@@ -398,7 +399,7 @@ def process(dealer, run, bucket=None, as_of=None):
                 card = scorecard(db, Path(folder) / "manifest.csv")
                 took("scorecard")
             seconds = round(time.perf_counter() - started, 2)
-            report = dict(found, **totals, columns=plan, scorecard=card, timings=timings, seconds=seconds, rows_per_second=round(rows_in / seconds), as_of=str(as_of),
+            report = dict(found, **dict(totals, found=findings.summary(totals["found"])), columns=plan, scorecard=card, timings=timings, seconds=seconds, rows_per_second=round(rows_in / seconds), as_of=str(as_of),
                           disk_mb=round(disk / 1e6, 3), memory_mb=_memory_mb(), processors=os.cpu_count())
             try:
                 _save(dealer, run, status="done", stage="done", synthetic=synthetic, cars_scored=totals["scored"], finished_at=now(), report=report)

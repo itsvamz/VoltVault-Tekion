@@ -85,7 +85,6 @@ import {
   WarrantyPanel,
   ExcludeReading,
 } from "./Governance";
-const VehicleNetwork = React.lazy(() => import("./network/VehicleNetwork"));
 
 export function lifeRange(t: LifeThreshold) {
   if (!t.months_range) return "Not projectable";
@@ -1622,11 +1621,6 @@ export function Detail() {
           </section>
           {v.life && <LifeBlock life={v.life} />}
           {v.forecast && <ForecastCard f={v.forecast} />}
-          {role !== "sales" && (
-            <React.Suspense fallback={null}>
-              <VehicleNetwork id={v.id} role={role} />
-            </React.Suspense>
-          )}
           <CircularityCard plan={v.circularity} />
           <div className="tabs">
             {(role === "sales"

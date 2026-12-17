@@ -149,3 +149,14 @@ Decision: the learn step got its own flag, so merging changes nothing on the liv
 Needs the team: Vamika to approve the dealer-group wording; any slide that says 1.16 or 1.18 MWh, or 2.25 MWh, needs the new figure.
 
 Tests: pytest 609 passed, 93 skipped (SQLite); 685 passed, 17 skipped (PostgreSQL); Playwright 29 passed, 1 skipped; smoke 13 of 13 with the flags off and on. Build, format, ruff and function size pass. The landing page still says 580 and 28.
+
+## 18 Dec 2026, night: after Vamika's review
+
+- **Dealer sharing is out of the product.** No Network page, menu item or appraisal desk cards, even with the flags on. Both flags stay off by default. Code, tables and backend tests are kept.
+- **One Tekion page.** Data Drop moved into "Tekion data integration", which now reads top to bottom: Live events, History import, What the model found, Learn, Back to Tekion. `/data-drop` leads there.
+- **What the model found** is new: health spread, the five cars most worth a test (the dashboard's own ranking) and how many cars have no reading. It is worked out during the import and kept in the run report, with VINs cut to six characters. Code: `network/findings.py`.
+- **On Vercel** part 2 says "History import runs as a separate service; shown from the local demo", and part 3 is hidden. The learn step shows only with its flag.
+- **Back to Tekion** lists the five sample appraisals with "Needs a check" in place of a price: the sample feed does not say whether the starting value already counts the battery, so the pricing rule holds back.
+- **Learning curve** (549 real held-out cars) moved to the Technology page, health tab.
+
+Tests: pytest 612 passed, 93 skipped (SQLite); 688 passed, 17 skipped (PostgreSQL); Playwright 30 passed, 1 skipped; smoke 13 of 13 with the flags off and on. Build, format, ruff and function size pass. Local demo rehearsed on PostgreSQL, then reset. No quoted figure moved.

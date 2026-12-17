@@ -1,5 +1,5 @@
 #!/bin/sh
-# The stage demo on this laptop, Battery Network on. Guide: docs/finals/LOCAL_DEMO.md
+# The stage demo on this laptop, history import and the learn step on. Guide: docs/finals/LOCAL_DEMO.md
 #   ./scripts/demo_local.sh setup    fresh local database, migration 004, seed, sample files
 #   ./scripts/demo_local.sh start    both servers, Ctrl+C stops them
 #   ./scripts/demo_local.sh reset    back to the starting data, while the servers run
@@ -18,7 +18,9 @@ if [ "${DEMO_AI:-off}" != on ]; then
   unset AI_BASE_URL AI_API_KEY AI_VISION_MODEL AI_CHAT_MODEL ANTHROPIC_API_KEY LANGSMITH_TRACING || true
 fi
 export DEMO_MODE=true DATA_MODE="${DEMO_DATA_MODE:-live}" ASSESSMENT_DATE=2026-12-17 COOKIE_SECURE=false
-export FEATURE_BULK_CONNECTOR=on FEATURE_BATTERY_LEDGER=on FEATURE_COHORT_MODEL=on FEATURE_TEKION_LEARN=on
+# Dealer sharing is not part of the product, whatever .env says (docs/finals/BATTERY_NETWORK.md).
+export FEATURE_BATTERY_LEDGER=off FEATURE_COHORT_MODEL=off
+export FEATURE_BULK_CONNECTOR=on FEATURE_TEKION_LEARN=on
 export NETWORK_STORE_DIR="$PWD/data/network-store"
 # Local-only values, the same at every start so sign-ins and the ledger survive a restart.
 export SESSION_SECRET=local-demo-only-session-secret LEDGER_SALT=local-demo-only-ledger-salt ADMIN_TOKEN=local-demo-only

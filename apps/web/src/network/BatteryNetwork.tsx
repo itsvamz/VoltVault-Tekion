@@ -13,19 +13,12 @@ import { PageBanner } from "../PageBanner";
 import { api, Badge, date, ErrorBox, friendlyError, Loading } from "../core";
 import { FaultTable, Stat } from "./DataDrop";
 import { useFeatures } from "./features";
+import { GREEN, GRID, LearningCurve, Tip, type Curve } from "./LearningCurve";
 import "./network.css";
 
 type Way = "global" | "one_dealer" | "network";
 type Overview = {
-  learning_curve: {
-    test_cars: number;
-    points: {
-      cars: number;
-      mean_abs_error: number;
-      draw_interval_95: number[] | null;
-      coverage: number;
-    }[];
-  };
+  learning_curve: Curve;
   harness: {
     pairs: number;
     results: Record<Way, { all: number; cold: number; coverage: number }>;
@@ -61,8 +54,6 @@ type Overview = {
   } | null;
 };
 
-const GREEN = "#155e47";
-const GRID = "#e0dfd7";
 const n = (x: number) => x.toLocaleString("en-US");
 const pct = (x: number) => (x * 100).toFixed(1) + "%";
 const WAYS: [Way, string][] = [
@@ -71,7 +62,8 @@ const WAYS: [Way, string][] = [
   ["network", "All sharing rooftops"],
 ];
 
-/** Battery Network: what sharing readings changes, on real cars and in the synthetic check. */
+/** Not in the product since 18 Dec 2026: no route or menu item opens this page. Kept so it can come
+ * back (docs/finals/BATTERY_NETWORK.md). What sharing readings changes, in the synthetic check. */
 export function BatteryNetwork() {
   const role = (
     useQueryClient().getQueryData(["session"]) as { role: string } | undefined
@@ -93,7 +85,7 @@ export function BatteryNetwork() {
       {on.battery_ledger && role === "manager" && <Sharing />}
       {d && (
         <>
-          <Learning d={d} />
+          <LearningCurve curve={d.learning_curve} />
           <Harness d={d} />
           {!!d.cohorts.length && <Cohorts d={d} />}
         </>
@@ -154,91 +146,6 @@ function Sharing() {
         {since && `, agreed ${date(since)}`}
       </p>
       {set.isError && <ErrorBox error={friendlyError(set.error)} />}
-    </section>
-  );
-}
-
-function Tip({ active, payload, label, x }: any) {
-  if (!active || !payload?.length) return null;
-  const p = payload[0].payload;
-  return (
-    <div className="net-tip">
-      <strong>{x(label)}</strong>
-      <br />
-      {p.mean}
-      {p.band && ` (${p.band[0]} to ${p.band[1]})`}
-    </div>
-  );
-}
-
-function Learning({ d }: { d: Overview }) {
-  const points = d.learning_curve.points.map((p) => ({
-    ...p,
-    mean: p.mean_abs_error,
-    band: p.draw_interval_95,
-  }));
-  const first = points[0];
-  const last = points[points.length - 1];
-  return (
-    <section className="card" aria-labelledby="curve-title">
-      <h2 id="curve-title">
-        More cars, steadier estimates <Badge tone="green">Real cars</Badge>
-      </h2>
-      <p>
-        Average error on {d.learning_curve.test_cars} real cars kept out of
-        training. It goes from {first.mean.toFixed(2)} points with {first.cars}{" "}
-        cars to {last.mean.toFixed(2)} with {n(last.cars)}, and is nearly flat
-        after 500. The main gain is that a small dealer no longer depends on
-        which cars it happened to see.
-      </p>
-      <div
-        role="img"
-        aria-label={`Average error by number of training cars: ${points.map((p) => `${p.cars} cars ${p.mean.toFixed(2)}`).join(", ")}`}
-      >
-        <div aria-hidden="true">
-          <ResponsiveContainer width="100%" height={220}>
-            <ComposedChart
-              data={points}
-              margin={{ top: 10, right: 24, bottom: 4, left: -16 }}
-            >
-              <CartesianGrid stroke={GRID} vertical={false} />
-              <XAxis
-                dataKey="cars"
-                type="number"
-                scale="log"
-                domain={[50, 1645]}
-                ticks={points.map((p) => p.cars)}
-                tickFormatter={n}
-                fontSize={12}
-              />
-              <YAxis
-                domain={[2, 3]}
-                ticks={[2, 2.25, 2.5, 2.75, 3]}
-                fontSize={12}
-              />
-              <Tooltip content={<Tip x={(v: number) => `${n(v)} cars`} />} />
-              <Area
-                dataKey="band"
-                fill={GREEN}
-                fillOpacity={0.14}
-                stroke="none"
-                isAnimationActive={false}
-              />
-              <Line
-                dataKey="mean"
-                stroke={GREEN}
-                strokeWidth={2}
-                dot={{ r: 4, fill: GREEN }}
-                isAnimationActive={false}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-      <p className="net-note">
-        Health points, by number of training cars. The band holds 95% of 20
-        random draws. The scale starts at 2, not zero.
-      </p>
     </section>
   );
 }

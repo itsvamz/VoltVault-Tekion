@@ -1,5 +1,7 @@
 # The Battery Network
 
+> **Since 18 Dec 2026 dealer sharing is not part of the product.** After Vamika's review the Network page, its menu item and the two cards on the appraisal desk were taken out. `FEATURE_BATTERY_LEDGER` and `FEATURE_COHORT_MODEL` stay off, and turning them on shows nothing in the app. The code, tables and tests are kept. Data Drop is now "History import" on the Tekion data integration page. The real-cars learning curve is on the Technology page. To bring the page back, add a route to `network/BatteryNetwork.tsx` and put `VehicleNetwork` back in `staff.tsx`.
+
 A battery reading taken at one rooftop helps the next rooftop in the dealer group that sees the car.
 
 It has three parts. Each has its own switch, and all three are off by default.
@@ -86,6 +88,6 @@ export LEDGER_SALT=$(openssl rand -hex 32)
 ./scripts/start.sh
 ```
 
-Sign in as the manager. Data Drop and Network are at the end of the menu. Without bucket settings a local folder is used.
+Sign in as the manager. History import is part 2 of the Tekion data integration page. Without bucket settings a local folder is used.
 
 For production, see [DEPLOY_CHECKLIST.md](DEPLOY_CHECKLIST.md).

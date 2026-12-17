@@ -156,6 +156,15 @@ def _value_of_reading(f, horizon, current):
     return max(0.0, gain / n - current[route]), flips / n
 
 
+def reading_worth(f, today):
+    """(gain in confidence, chance the route changes) from one more reading today, for a forecast
+    fit: the ranking behind "Test these next"."""
+    if any(d == str(today) for *_, d in f["obs"]):
+        return 0.0, 0.0
+    horizon = f["now"] + HORIZON_YEARS
+    return _value_of_reading(f, horizon, _route_probs(f["mean"], f["cov"], horizon))
+
+
 def plan(v, readings, assessment, events, today):
     cap = capacity(v)
     f = fit(v, readings, assessment, events, today)

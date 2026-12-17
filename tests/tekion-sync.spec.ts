@@ -73,6 +73,20 @@ test("Tekion data integration: send a feed, confirm a note, upload a CSV, clear"
       Number(await box.getByTestId(`step-${i}`).innerText()),
     ).toBeGreaterThan(0);
   await expect(box.getByTestId("step-rejected")).toHaveText("1 rejected");
+  const back = page.getByTestId("back-to-tekion");
+  await expect(
+    back
+      .getByText("Prepared. Posting starts when Tekion partner keys are added.")
+      .first(),
+  ).toBeVisible();
+  await expect(
+    back
+      .getByRole("region", { name: "Sample feed appraisals" })
+      .locator("tbody tr"),
+  ).toHaveCount(5);
+  await box
+    .getByText("See the cars, readings, notes and rejected records")
+    .click();
   const part = (name: string) => box.getByRole("region", { name });
   await expect(
     part("Battery readings").getByText("BMS estimate", { exact: true }).first(),

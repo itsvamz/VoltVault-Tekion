@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { parseCsv } from "./Integrations";
+import { HistoryImport } from "./network/DataDrop";
+import { Findings } from "./network/Findings";
+import { useFeatures } from "./network/features";
 import { PageBanner } from "./PageBanner";
 import { Badge, date, money } from "./core";
 
@@ -102,11 +105,18 @@ type Step = {
   count: number | string;
   note: string;
   rejected?: number;
-  action?: React.ReactNode;
 };
 
 type Sandbox = {
   name: string;
+  appraisals: {
+    stock: string;
+    car: string;
+    health: [number, number] | null;
+    starting_value: number;
+    offer: [number, number] | null;
+    state: string;
+  }[];
   learn?: { matched: number; result: Learned | null } | null; // null: the step is off
   last_run: Run | null;
   totals: {
@@ -204,10 +214,9 @@ const ago = (seconds: number | null | undefined) =>
 const signed = (n: number | null | undefined) =>
   n == null ? "Not yet evaluated" : (n >= 0 ? "+" : "−") + money(Math.abs(n));
 
-/** The sandbox feed: send it, watch it go through each step, see what came out. */
 const percent = (x: number) => `${Math.round(x * 100)}%`;
 
-/** Step 7: the current model against a challenger that also learned from the sandbox's outcomes. */
+/** The current model against a challenger that also learned from the sandbox's outcomes. */
 function LearnCard({ r }: { r: Learned }) {
   const lines: [string, (s: Score) => string][] = [
     ["Average error", (s) => `${s.error.toFixed(2)} points`],
@@ -273,15 +282,16 @@ function LearnCard({ r }: { r: Learned }) {
   );
 }
 
-function SandboxFeed({ api }: { api: Api }) {
+/** The sandbox dealer, and the one place its actions run from. */
+function useSandbox(api: Api) {
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: ["tekion-sandbox"],
     queryFn: () => api<Sandbox>("/integrations/apc/sandbox"),
   });
-  const [extras, setExtras] = useState(false);
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState("");
+  const [pressed, setPressed] = useState(""); // the message belongs beside the button that was pressed
   const act = useMutation({
     mutationFn: ({ path, body }: { path: string; body: unknown }) =>
       api<Sandbox>("/integrations/apc/" + path, body),
@@ -302,9 +312,28 @@ function SandboxFeed({ api }: { api: Api }) {
   });
   const run = (what: string, path: string, body: unknown = {}) => {
     setWorking(what);
+    setPressed(what);
     setMessage("");
     act.mutate({ path, body });
   };
+  return {
+    d: q.data,
+    error: q.error as Error | null,
+    busy: act.isPending,
+    message,
+    setMessage,
+    pressed,
+    working,
+    run,
+  };
+}
+
+type SandboxState = ReturnType<typeof useSandbox>;
+
+/** Story 1. Live events: send the feed, watch it go through each step, see what came out. */
+function LiveEvents({ s: box }: { s: SandboxState }) {
+  const { d, busy, message, setMessage, pressed, working, run } = box;
+  const [extras, setExtras] = useState(false);
   const upload = async (f: File) => {
     const rows = parseCsv(await f.text());
     if (rows.length)
@@ -314,12 +343,9 @@ function SandboxFeed({ api }: { api: Api }) {
       });
     else setMessage("That file has no rows to import.");
   };
-  const d = q.data;
   const t = d?.totals;
   const last = d?.last_run;
   const clean = Object.values(t?.clean_rows ?? {}).reduce((a, b) => a + b, 0);
-  const busy = act.isPending;
-  const learn = d?.learn;
   const steps: Step[] = [
     {
       name: "Tekion DMS",
@@ -352,23 +378,6 @@ function SandboxFeed({ api }: { api: Api }) {
       note: "prepared, not posted",
     },
   ];
-  if (learn)
-    steps.push({
-      name: "Learn",
-      count: learn.result?.learned_from ?? 0,
-      note: learn.matched
-        ? `cars learned from; ${learn.matched} have a later test`
-        : "cars learned from",
-      action: (
-        <button
-          className="btn primary"
-          disabled={busy || !learn.matched}
-          onClick={() => run("learn", "sandbox/learn")}
-        >
-          {working === "learn" ? "Training…" : "Train on this Tekion data"}
-        </button>
-      ),
-    });
 
   return (
     <div data-testid="tekion-sandbox">
@@ -433,15 +442,12 @@ function SandboxFeed({ api }: { api: Api }) {
           </div>
         </div>
         <p className="tdi-result" role="status">
-          {message}
+          {pressed !== "learn" && message}
         </p>
-        {q.isError && <p role="alert">{String((q.error as Error).message)}</p>}
+        {box.error && <p role="alert">{box.error.message}</p>}
       </section>
 
-      <ol
-        className={"tdi-steps" + (learn ? " has-learn" : "")}
-        aria-label="Steps from Tekion to VoltVault"
-      >
+      <ol className="tdi-steps" aria-label="Steps from Tekion to VoltVault">
         {steps.map((s, i) => (
           <li key={s.name} className={s.rejected ? "has-rejected" : ""}>
             <span className="tdi-step-no">{i + 1}</span>
@@ -453,188 +459,353 @@ function SandboxFeed({ api }: { api: Api }) {
                 {s.rejected} rejected
               </small>
             )}
-            {s.action}
           </li>
         ))}
       </ol>
 
-      {learn?.result && <LearnCard r={learn.result} />}
-
       {!!t && (
-        <div className="tdi-results">
-          <section className="card" aria-labelledby="tdi-cars-title">
-            <h2 id="tdi-cars-title">Cars received from Tekion</h2>
-            {d!.cars.length ? (
-              <table className="tbl tdi-table">
-                <thead>
-                  <tr>
-                    <th>Car</th>
-                    <th>Stock</th>
-                    <th className="num">Miles</th>
-                    <th className="num">Starting value</th>
-                    <th className="num">Battery readings</th>
-                    <th>Came from</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d!.cars.map((c) => (
-                    <tr key={c.stock}>
-                      <td data-label="Car">{c.car}</td>
-                      <td data-label="Stock">{c.stock}</td>
-                      <td data-label="Miles" className="num">
-                        {c.miles?.toLocaleString("en-US") ?? "Not given"}
-                      </td>
-                      <td data-label="Starting value" className="num">
-                        {c.starting_value == null
-                          ? "Not given"
-                          : money(c.starting_value)}
-                      </td>
-                      <td data-label="Battery readings" className="num">
-                        {c.readings}
-                      </td>
-                      <td data-label="Came from">{c.from}</td>
+        <details className="tdi-more">
+          <summary>See the cars, readings, notes and rejected records</summary>
+          <div className="tdi-results">
+            <section className="card" aria-labelledby="tdi-cars-title">
+              <h2 id="tdi-cars-title">Cars received from Tekion</h2>
+              {d!.cars.length ? (
+                <table className="tbl tdi-table">
+                  <thead>
+                    <tr>
+                      <th>Car</th>
+                      <th>Stock</th>
+                      <th className="num">Miles</th>
+                      <th className="num">Starting value</th>
+                      <th className="num">Battery readings</th>
+                      <th>Came from</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p>None yet.</p>
-            )}
-          </section>
+                  </thead>
+                  <tbody>
+                    {d!.cars.map((c) => (
+                      <tr key={c.stock}>
+                        <td data-label="Car">{c.car}</td>
+                        <td data-label="Stock">{c.stock}</td>
+                        <td data-label="Miles" className="num">
+                          {c.miles?.toLocaleString("en-US") ?? "Not given"}
+                        </td>
+                        <td data-label="Starting value" className="num">
+                          {c.starting_value == null
+                            ? "Not given"
+                            : money(c.starting_value)}
+                        </td>
+                        <td data-label="Battery readings" className="num">
+                          {c.readings}
+                        </td>
+                        <td data-label="Came from">{c.from}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p>None yet.</p>
+              )}
+            </section>
 
-          <section className="card" aria-labelledby="tdi-readings-title">
-            <h2 id="tdi-readings-title">Battery readings</h2>
-            <p className="muted small">
-              Only measured and independent tests count as true tests. A BMS
-              estimate is the car's own figure, so it never trains a model as
-              the truth.
-            </p>
-            {d!.readings.length ? (
-              <table className="tbl tdi-table">
-                <thead>
-                  <tr>
-                    <th>Car</th>
-                    <th className="num">Health</th>
-                    <th>Method</th>
-                    <th>True test</th>
-                    <th>Date</th>
-                    <th>Repair order</th>
-                    <th>Read from</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d!.readings.map((r, i) => (
-                    <tr key={i}>
-                      <td data-label="Car">
-                        {r.car} <small>{r.stock}</small>
-                      </td>
-                      <td data-label="Health" className="num">
-                        {r.value}%
-                      </td>
-                      <td data-label="Method">
-                        <Badge tone={r.true_test ? "green" : "teal"}>
-                          {METHOD[r.method] ?? r.method}
-                        </Badge>
-                      </td>
-                      <td data-label="True test">
-                        {r.true_test ? "Yes" : "No"}
-                      </td>
-                      <td data-label="Date">{date(r.date)}</td>
-                      <td data-label="Repair order">
-                        {r.repair_order ?? "None"}
-                      </td>
-                      <td data-label="Read from">{r.from}</td>
+            <section className="card" aria-labelledby="tdi-readings-title">
+              <h2 id="tdi-readings-title">Battery readings</h2>
+              <p className="muted small">
+                Only measured and independent tests count as true tests. A BMS
+                estimate is the car's own figure, so it never trains a model as
+                the truth.
+              </p>
+              {d!.readings.length ? (
+                <table className="tbl tdi-table">
+                  <thead>
+                    <tr>
+                      <th>Car</th>
+                      <th className="num">Health</th>
+                      <th>Method</th>
+                      <th>True test</th>
+                      <th>Date</th>
+                      <th>Repair order</th>
+                      <th>Read from</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p>None yet.</p>
-            )}
-          </section>
+                  </thead>
+                  <tbody>
+                    {d!.readings.map((r, i) => (
+                      <tr key={i}>
+                        <td data-label="Car">
+                          {r.car} <small>{r.stock}</small>
+                        </td>
+                        <td data-label="Health" className="num">
+                          {r.value}%
+                        </td>
+                        <td data-label="Method">
+                          <Badge tone={r.true_test ? "green" : "teal"}>
+                            {METHOD[r.method] ?? r.method}
+                          </Badge>
+                        </td>
+                        <td data-label="True test">
+                          {r.true_test ? "Yes" : "No"}
+                        </td>
+                        <td data-label="Date">{date(r.date)}</td>
+                        <td data-label="Repair order">
+                          {r.repair_order ?? "None"}
+                        </td>
+                        <td data-label="Read from">{r.from}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p>None yet.</p>
+              )}
+            </section>
 
-          <section className="card" aria-labelledby="tdi-notes-title">
-            <h2 id="tdi-notes-title">Readings found in technician notes</h2>
-            <p className="muted small">
-              A person must confirm each one before it counts.
-              {(d!.notes_waiting ?? 0) > d!.notes.length &&
-                ` Showing ${d!.notes.length} of ${d!.notes_waiting}.`}
-            </p>
-            {d!.notes.length ? (
-              <table className="tbl tdi-table">
-                <thead>
-                  <tr>
-                    <th>Stock</th>
-                    <th className="num">Health</th>
-                    <th>Date</th>
-                    <th>What the note says</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d!.notes.map((c) => (
-                    <tr key={c.id}>
-                      <td data-label="Stock">{c.stock}</td>
-                      <td data-label="Health" className="num">
-                        {c.value}%
-                      </td>
-                      <td data-label="Date">{date(c.date)}</td>
-                      <td data-label="Note" className="tdi-wrap">
-                        {c.note} <small>{c.repair_order}</small>
-                      </td>
-                      <td data-label="Action">
-                        <button
-                          className="btn secondary"
-                          disabled={busy}
-                          aria-label={`Confirm ${c.value}% for ${c.stock}`}
-                          onClick={() =>
-                            run("confirm", `sandbox/notes/${c.id}/confirm`)
-                          }
-                        >
-                          Confirm
-                        </button>
-                      </td>
+            <section className="card" aria-labelledby="tdi-notes-title">
+              <h2 id="tdi-notes-title">Readings found in technician notes</h2>
+              <p className="muted small">
+                A person must confirm each one before it counts.
+                {(d!.notes_waiting ?? 0) > d!.notes.length &&
+                  ` Showing ${d!.notes.length} of ${d!.notes_waiting}.`}
+              </p>
+              {d!.notes.length ? (
+                <table className="tbl tdi-table">
+                  <thead>
+                    <tr>
+                      <th>Stock</th>
+                      <th className="num">Health</th>
+                      <th>Date</th>
+                      <th>What the note says</th>
+                      <th>Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p>None waiting.</p>
-            )}
-          </section>
+                  </thead>
+                  <tbody>
+                    {d!.notes.map((c) => (
+                      <tr key={c.id}>
+                        <td data-label="Stock">{c.stock}</td>
+                        <td data-label="Health" className="num">
+                          {c.value}%
+                        </td>
+                        <td data-label="Date">{date(c.date)}</td>
+                        <td data-label="Note" className="tdi-wrap">
+                          {c.note} <small>{c.repair_order}</small>
+                        </td>
+                        <td data-label="Action">
+                          <button
+                            className="btn secondary"
+                            disabled={busy}
+                            aria-label={`Confirm ${c.value}% for ${c.stock}`}
+                            onClick={() =>
+                              run("confirm", `sandbox/notes/${c.id}/confirm`)
+                            }
+                          >
+                            Confirm
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p>None waiting.</p>
+              )}
+            </section>
 
-          <section className="card" aria-labelledby="tdi-rejected-title">
-            <h2 id="tdi-rejected-title">Rejected records and why</h2>
-            {d!.rejected.length ? (
-              <table className="tbl tdi-table">
-                <thead>
-                  <tr>
-                    <th>Record</th>
-                    <th>Why it was rejected</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d!.rejected.map((r, i) => (
-                    <tr key={i}>
-                      <td data-label="Record">{r.record ?? r.type}</td>
-                      <td data-label="Why" className="tdi-wrap">
-                        {r.reason}
-                      </td>
+            <section className="card" aria-labelledby="tdi-rejected-title">
+              <h2 id="tdi-rejected-title">Rejected records and why</h2>
+              {d!.rejected.length ? (
+                <table className="tbl tdi-table">
+                  <thead>
+                    <tr>
+                      <th>Record</th>
+                      <th>Why it was rejected</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p>None.</p>
-            )}
-          </section>
-        </div>
+                  </thead>
+                  <tbody>
+                    {d!.rejected.map((r, i) => (
+                      <tr key={i}>
+                        <td data-label="Record">{r.record ?? r.type}</td>
+                        <td data-label="Why" className="tdi-wrap">
+                          {r.reason}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p>None.</p>
+              )}
+            </section>
+          </div>
+        </details>
       )}
     </div>
   );
 }
 
-/** Tekion data integration (manager): the sandbox feed, then this dealer's rollout and controls. */
+/** Story 4. Learn: the button and, after it, the comparison. */
+function Learn({ s }: { s: SandboxState }) {
+  const learn = s.d!.learn!;
+  return (
+    <>
+      <section className="card tdi-start">
+        <div className="tdi-head">
+          <button
+            className="btn primary"
+            disabled={s.busy || !learn.matched}
+            onClick={() => s.run("learn", "sandbox/learn")}
+          >
+            {s.working === "learn" ? "Training…" : "Train on this Tekion data"}
+          </button>
+          <Badge tone="amber">Synthetic</Badge>
+        </div>
+        <p className="muted">
+          {learn.matched
+            ? `The sample feed brought ${learn.matched} past trade-ins with a later battery test.`
+            : "Send a sample Tekion feed first. It brings past trade-ins with a later battery test."}
+        </p>
+        <p className="tdi-result" role="status">
+          {s.pressed === "learn" && s.message}
+        </p>
+      </section>
+      {learn.result && <LearnCard r={learn.result} />}
+    </>
+  );
+}
+
+const PREPARED = "Prepared. Posting starts when Tekion partner keys are added.";
+
+/** Story 5. Back to Tekion: what is ready to go, from the sample feed and from this dealer. */
+function BackToTekion({
+  s,
+  d,
+  retry,
+}: {
+  s: SandboxState;
+  d?: Status;
+  retry: (id: string) => void;
+}) {
+  const prepared = s.d?.appraisals ?? [];
+  return (
+    <div className="tdi-results" data-testid="back-to-tekion">
+      <section className="card" aria-labelledby="tdi-prepared-title">
+        <div className="tdi-head">
+          <h3 id="tdi-prepared-title">Sample feed appraisals</h3>
+          <Badge tone="amber">Synthetic</Badge>
+        </div>
+        <p className="muted">{PREPARED}</p>
+        {prepared.length ? (
+          <table className="tbl tdi-table">
+            <thead>
+              <tr>
+                <th>Car</th>
+                <th>Stock</th>
+                <th className="num">Battery health</th>
+                <th className="num">Starting value</th>
+                <th className="num">Suggested appraisal</th>
+              </tr>
+            </thead>
+            <tbody>
+              {prepared.map((p) => (
+                <tr key={p.stock}>
+                  <td data-label="Car">{p.car}</td>
+                  <td data-label="Stock">{p.stock}</td>
+                  <td data-label="Battery health" className="num">
+                    {p.health ? `${p.health[0]}–${p.health[1]}%` : "Not known"}
+                  </td>
+                  <td data-label="Starting value" className="num">
+                    {money(p.starting_value)}
+                  </td>
+                  <td data-label="Suggested appraisal" className="num">
+                    {p.offer
+                      ? `${money(p.offer[0])} to ${money(p.offer[1])}`
+                      : "Needs a check"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p>None yet. Send a sample Tekion feed.</p>
+        )}
+        {prepared.some((p) => !p.offer) && (
+          <p className="muted small">
+            Needs a check: the feed does not say whether the starting value
+            already counts the battery, so we do not suggest a price.
+          </p>
+        )}
+      </section>
+      {d?.connected && (
+        <section className="card" aria-labelledby="apc-outbox-title">
+          <h3 id="apc-outbox-title">Your appraisals</h3>
+          <p className="muted">{d.apc.configured ? d.write_back : PREPARED}</p>
+          {d.outbox_items?.length ? (
+            <div className="table-wrap">
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>Stock</th>
+                    <th>Status</th>
+                    <th>Tries</th>
+                    <th>Queued</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.outbox_items.map((o) => (
+                    <tr key={o.id}>
+                      <td>{o.stock}</td>
+                      <td title={o.reason ?? ""}>
+                        {STATE_LABEL[o.state ?? "held"] ?? o.state}
+                      </td>
+                      <td>{o.attempts ?? 0}</td>
+                      <td>{date(o.created_at)}</td>
+                      <td>
+                        {o.state === "failed" && (
+                          <button
+                            className="btn-minimal"
+                            onClick={() => retry(o.id)}
+                          >
+                            Retry
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="muted">
+              None yet. A manager sends one from the appraisal desk.
+            </p>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** One numbered part of the story. */
+function Part({
+  id,
+  title,
+  note,
+  children,
+}: {
+  id: string;
+  title: string;
+  note: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="tdi-part" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      <p className="muted">{note}</p>
+      {children}
+    </section>
+  );
+}
+
+/** Tekion data integration (manager): the data's whole way through VoltVault, top to bottom, then
+ * this dealer's rollout and controls. */
 export function TekionSync({ api }: { api: Api }) {
   const qc = useQueryClient();
   const q = useQuery({
@@ -665,6 +836,8 @@ export function TekionSync({ api }: { api: Api }) {
     },
     onError: (e) => setMessage(String((e as Error).message || e)),
   });
+  const box = useSandbox(api);
+  const canImport = useFeatures().bulk_connector;
   const d = q.data;
   const run = (path: string, body: unknown = {}) =>
     act.mutate({ path: "/integrations/apc/" + path, body });
@@ -672,10 +845,62 @@ export function TekionSync({ api }: { api: Api }) {
   return (
     <div className="page">
       <PageBanner label="Integrations" title="Tekion data integration">
-        How Tekion data reaches VoltVault: events in, checks, clean tables,
-        appraisals back.
+        Tekion data in, battery health out, appraisals back.
       </PageBanner>
-      <SandboxFeed api={api} />
+      <div className="tdi-story">
+        <Part
+          id="live-title"
+          title="Live events"
+          note="Each change in Tekion arrives as a signed event and is checked before it counts."
+        >
+          <LiveEvents s={box} />
+        </Part>
+        <Part
+          id="history-title"
+          title="History import"
+          note="Load a dealer's whole Tekion service history in one go."
+        >
+          {canImport ? (
+            <HistoryImport />
+          ) : (
+            <section className="card" data-testid="import-elsewhere">
+              <p>
+                History import runs as a separate service; shown from the local
+                demo.
+              </p>
+            </section>
+          )}
+        </Part>
+        {canImport && (
+          <Part
+            id="findings-title"
+            title="What the model found"
+            note="The imported cars, scored by the models in use."
+          >
+            <Findings />
+          </Part>
+        )}
+        {box.d?.learn && (
+          <Part
+            id="learn-title"
+            title="Learn"
+            note="Later battery tests show how good our predictions were."
+          >
+            <Learn s={box} />
+          </Part>
+        )}
+        <Part
+          id="back-title"
+          title="Back to Tekion"
+          note="Appraisals are made ready for the dealer's Tekion system."
+        >
+          <BackToTekion
+            s={box}
+            d={d}
+            retry={(id) => run(`outbox/${id}/retry`)}
+          />
+        </Part>
+      </div>
       <h2 className="tdi-section">Rollout and controls</h2>
       <p className="muted tdi-section-note">
         For your own dealer: {d?.name ?? "loading"}.
@@ -856,49 +1081,6 @@ export function TekionSync({ api }: { api: Api }) {
                 </ul>
               ) : (
                 <p className="small">No alerts.</p>
-              )}
-            </section>
-
-            <section className="card" aria-labelledby="apc-outbox-title">
-              <h2 id="apc-outbox-title">Write-back outbox</h2>
-              {d.outbox_items?.length ? (
-                <div className="table-wrap">
-                  <table className="tbl">
-                    <thead>
-                      <tr>
-                        <th>Stock</th>
-                        <th>Status</th>
-                        <th>Tries</th>
-                        <th>Queued</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {d.outbox_items.map((o) => (
-                        <tr key={o.id}>
-                          <td>{o.stock}</td>
-                          <td title={o.reason ?? ""}>
-                            {STATE_LABEL[o.state ?? "held"] ?? o.state}
-                          </td>
-                          <td>{o.attempts ?? 0}</td>
-                          <td>{date(o.created_at)}</td>
-                          <td>
-                            {o.state === "failed" && (
-                              <button
-                                className="btn-minimal"
-                                onClick={() => run(`outbox/${o.id}/retry`)}
-                              >
-                                Retry
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="muted">No appraisals sent yet.</p>
               )}
             </section>
 

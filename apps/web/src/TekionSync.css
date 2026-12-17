@@ -74,9 +74,6 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 18px;
 }
-.tdi-steps.has-learn {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-}
 .tdi-steps li {
   position: relative;
   display: flex;
@@ -212,8 +209,7 @@
 }
 
 @media (max-width: 1100px) {
-  .tdi-steps,
-  .tdi-steps.has-learn {
+  .tdi-steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .tdi-steps li:nth-child(3n)::after {
@@ -226,8 +222,7 @@
   }
 }
 @media (max-width: 720px) {
-  .tdi-steps,
-  .tdi-steps.has-learn {
+  .tdi-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
@@ -294,15 +289,8 @@
   word-spacing: 4em;
 }
 
-.tdi-steps .btn {
-  margin-top: auto;
-  padding: 8px 6px;
-  font-size: 12.5px;
-  line-height: 1.25;
-  white-space: normal;
-}
 .tdi-learn {
-  margin-bottom: 20px;
+  margin-top: 20px;
 }
 .tdi-learn h3 {
   margin: 16px 0 8px;
@@ -317,4 +305,41 @@
 .tdi-checks strong {
   display: inline-block;
   min-width: 36px;
+}
+
+/* The page is one story: numbered parts, top to bottom. */
+.tdi-story {
+  counter-reset: part;
+}
+.tdi-part {
+  margin: 28px 0 36px;
+}
+.tdi-part > h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 22px;
+}
+.tdi-part > h2::before {
+  counter-increment: part;
+  content: counter(part);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--green-ink);
+  color: #fff;
+  font-size: 15px;
+}
+.tdi-part > h2 + p {
+  margin: 6px 0 14px;
+}
+.tdi-more > summary {
+  cursor: pointer;
+  padding: 6px 0 14px;
+  color: var(--green-ink);
+  font-weight: 600;
 }

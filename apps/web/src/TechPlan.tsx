@@ -4,6 +4,8 @@ import {
   useState,
   type ReactNode,
   type KeyboardEvent,
+  lazy,
+  Suspense,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -22,6 +24,9 @@ import * as F from "./facts";
 import { HeroPack } from "./HeroBattery";
 import { PageBanner } from "./PageBanner";
 import { TechVisual } from "./TechVisual";
+
+// Loaded on its own, because the chart library is large.
+const RealCarsCurve = lazy(() => import("./network/LearningCurve"));
 
 /** docs/TECH_PLAN.md as a page. Model status, training data, domain and held-out
  * numbers come from GET /api/public/model-registry; the rest mirrors the plan's text. */
@@ -694,6 +699,11 @@ function ModelPanel({ p, reg }: { p: Pillar; reg?: Registry }) {
       </section>
 
       {p.id === "H" && <HealthResults reg={reg} />}
+      {p.id === "H" && (
+        <Suspense fallback={null}>
+          <RealCarsCurve />
+        </Suspense>
+      )}
       {p.id === "L" && <LifeResults reg={reg} />}
 
       {others.length > 0 && (

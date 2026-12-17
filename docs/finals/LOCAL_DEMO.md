@@ -1,6 +1,6 @@
 # Local demo
 
-The app on this laptop, with the Battery Network on. It only ever uses the local database. Run everything from the project folder.
+The app on this laptop, with history import and the learn step on. It only ever uses the local database. Run everything from the project folder.
 
 ## 1. Once, before the day
 
@@ -36,7 +36,7 @@ You want "accepting connections", `"as_of":"2026-12-17"`, `"database":"postgresq
 ./scripts/demo_local.sh reset
 ```
 
-It takes about a second and must say 38 vehicles and 6 reports. It also clears the Tekion sandbox data. Then reload the browser. Reset **right before going on stage**: a file already loaded in Data Drop says "already loaded" the second time.
+It takes about a second and must say 38 vehicles and 6 reports. It also clears the Tekion sandbox data. Then reload the browser. Reset **right before going on stage**: a file already loaded in History import says "already loaded" the second time.
 
 ## 4. What you should see
 
@@ -47,12 +47,12 @@ It takes about a second and must say 38 vehicles and 6 reports. It also clears t
 | Send a sample Tekion feed | 38 sent, 37 stored, 1 not electric, 5 appraisals prepared. 2 seconds |
 | Train on this Tekion data (synthetic) | Error 2.65 to 2.27 points, range coverage 69% to 84%, "Keep current model" because the range is wider. 1 second |
 | Circularity | 2 to 2.26 MWh kept, 134 to 262 t. By 2036: 1.18 MWh fresh, 1.20 MWh after the EV-2505 reading |
-| Data Drop, sample export | 50,000 rows, 322 of 330 planted faults caught. 4 seconds |
-| Data Drop, renamed columns | "Nothing was loaded", with the new names |
-| Data Drop, one million rows | About 22 seconds. Talk while it runs |
-| Network, Start sharing, then EV-2505 | Two readings from another rooftop in the dealer group. The offer stays the same |
+| History import, sample export | 50,000 rows, 322 of 330 planted faults caught. 4 seconds |
+| What the model found, after the sample export | 1,148 cars scored, 455 need a reading, five cars to test first |
+| History import, renamed columns | "Nothing was loaded", with the new names |
+| History import, one million rows | About 22 seconds. Talk while it runs |
 | Service technician | Add reading, no prices, no appraisal desk |
-| Sales associate | No prices, drafts, Add reading or ledger |
+| Sales associate | No prices, drafts or Add reading |
 
 - The files for the EV-2505 photos are in `data/seed/` (`demo-ev2505-*.png`).
 - **Read in browser** may fetch its reader from the internet the first time. Do one full rehearsal in the browser you will use.
@@ -67,6 +67,6 @@ It takes about a second and must say 38 vehicles and 6 reports. It also clears t
 3. **"Port is in use":** run the `kill` line it prints, then `start`.
 4. **Database down:** open Docker, wait for it, then `start`. Data is kept. (30 s)
 5. **Wrong figures:** `reset`, reload. Still wrong: stop, `setup`, `start`. (20 s)
-6. **Not back after 60 seconds:** open <https://volt-vault-tekion.vercel.app>. The main script works there. Data Drop and Network do not: skip them, or show `docs/finals/PROOFS.md`.
+6. **Not back after 60 seconds:** open <https://volt-vault-tekion.vercel.app>. The main script works there. History import and the learn step do not: skip them, or show `docs/finals/PROOFS.md`.
 
 The API log is `data/demo-api.log`.

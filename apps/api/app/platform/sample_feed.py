@@ -206,7 +206,7 @@ def _plain(reason):
 def view():
     """What the page shows for the sandbox dealer."""
     if not dealers.get(DEALER):
-        return {"dealer": DEALER, "name": NAME, "synthetic": True, "last_run": None, "totals": None, "cars": [], "readings": [], "notes": [], "rejected": [], "learn": learn.view()}
+        return {"dealer": DEALER, "name": NAME, "synthetic": True, "last_run": None, "totals": None, "cars": [], "readings": [], "notes": [], "rejected": [], "appraisals": [], "learn": learn.view()}
     with schema.scoped(DEALER, write=False) as c:
         def rows(sql):
             return [dict(r._mapping) for r in c.execute(text(sql), {"d": DEALER})]
@@ -219,6 +219,7 @@ def view():
         learned = learn.view(s)
         app = {v["id"]: v for v in all_records(s, "vehicle", DEALER)}
         notes = projection.ro_candidates(s, DEALER)
+        prepared = sorted(all_records(s, "tekion_outbox", DEALER), key=lambda r: r["payload"]["vehicle"]["stock"])
         confirmed = [r for r in all_records(s, "reading", DEALER) if r.get("origin") == "ro_extraction" and r["state"] == "confirmed"]
     name = {c["vin"]: f"{c['year']} {c['make']} {c['model']}" for c in cars}
     stock = {c["vin"]: c["stock"] for c in cars}
@@ -239,6 +240,7 @@ def view():
         "synthetic": True,
         "last_run": last,
         "learn": learned,
+        "appraisals": [_prepared(r["payload"], r["state"]) for r in prepared],
         "totals": _totals(),
         "cars": [
             {"stock": c["stock"], "car": name[c["vin"]], "miles": projection.miles(c["odometer_km"]), "starting_value": c["acv"], "from": "CSV export" if c["source"] == "csv_export" else "APC event", "readings": per_car.get(c["stock"], 0)}
@@ -249,6 +251,11 @@ def view():
         "notes_waiting": len(notes),
         "rejected": [{"record": e["record_ref"], "type": e["event_type"], "reason": _plain(e["reason"]), "at": e["created_at"]} for e in errors],
     }
+
+
+def _prepared(p, state):
+    car = p["vehicle"]
+    return {"stock": car["stock"], "car": f"{car['year']} {car['make']} {car['model']}", "health": p["battery"]["health_range"], "starting_value": p["appraisal"]["starting_value"], "offer": p["appraisal"]["suggested_range"], "state": state}
 
 
 def _order(r):
