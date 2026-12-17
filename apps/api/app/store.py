@@ -274,7 +274,7 @@ def seed():
                 "vin": f"DEMO000000{i + 1:07d}",
                 "make": make,
                 "model": model,
-                "year": 2023 + i % 2,
+                "year": 2024 if i % 4 == 1 else 2023,  # only the Mach-E: GM sold no 2024 Bolt EUV
                 "miles": miles,
                 "in_service": None if i % 8 == 5 else "2023-04-18",
                 "pack": "replacement" if i % 8 == 3 else "original",
@@ -299,6 +299,9 @@ def seed():
                     if i % 8 == 2 and j == 3:
                         value = 99
                     rid = f"{vid}-{j}"
+                    at_miles = miles - (3 - j) * 6500 - 300
+                    if i % 8 == 6:  # older readings: miles in step with the car's age on that day
+                        at_miles = round(miles * (1 - days / (today() - date(2023, 4, 18)).days))
                     pack = "original" if i % 8 != 3 or j < 2 else "replacement"
                     if i % 8 == 3 and j >= 2:
                         value = 99 - (j - 2)
@@ -313,8 +316,8 @@ def seed():
                             "date": str(today() - timedelta(days=days)),
                             "value": value,
                             "raw_value": value,
-                            "miles": miles - (3 - j) * 6500 - 300,
-                            "original_odometer": miles - (3 - j) * 6500 - 300,
+                            "miles": at_miles,
+                            "original_odometer": at_miles,
                             "unit": "mi",
                             "source": "OEM diagnostic tool",
                             "basis": "usable capacity",

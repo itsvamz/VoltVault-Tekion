@@ -3,7 +3,9 @@
     .venv/bin/python -m scripts.fleet_digest > apps/api/tests/data/fleet_digest.json
 
 The committed file was made from `main` at 0bf7a43 (the version live on 17 Dec 2026), before the Battery Network. A test compares the
-branch with it, so no existing figure can move without a failing test."""
+branch with it, so no existing figure can move without a failing test.
+It was recorded again for the demo-data fixes in docs/finals/DEMO_DATA_AUDIT.md: only the six Bolt EUV
+and three "Stale evidence" cars (and the pages that name them) changed, and no quoted figure did."""
 
 import hashlib
 import json
