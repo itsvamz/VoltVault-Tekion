@@ -1,8 +1,8 @@
 """A dealer leaves: one job removes everything the dealer has here (FULL_PLAN step 12).
 
     records and `core`, public report links, agent runs with their steps and checkpoints, the
-    Tekion tables, photos (database, bucket, old files), the raw-event archive, the Iceberg copy and
-    the Battery Network: loads, shared readings and export files (network/forget.py)
+    Tekion tables, photos (database, bucket, old files), the raw-event archive and the Iceberg copy,
+    and the Battery Network: runs, scores, consent, shared readings and export files
 
 Run by hand: scripts/platform/delete_dealer.py. governance.delete_dealer, behind the API, stays as
 it was: it removes the Tekion data and the records that came from it.
@@ -22,6 +22,7 @@ from sqlalchemy import inspect, text
 
 from .. import core_schema
 from ..adapters import files, objects
+from ..network import forget
 from ..store import delete_all, engine, now, serialize_write
 from . import archive, dealers, governance, schema
 
@@ -62,12 +63,10 @@ def count(dealer, runs=None, lakehouse=None):
         out |= _core_counts(c, dealer)
     with schema.scoped(dealer, write=False) as c:
         out |= {t: c.execute(text(f"SELECT COUNT(*) FROM {t} WHERE dealer_id=:d"), {"d": dealer}).scalar_one() for t in schema.TABLES}
-    from ..network import forget
-
-    out |= forget.count(dealer)
-    out["network_files"] = forget.files(dealer)
     out["photos_in_bucket"] = len({k for k, _, _ in objects.versions(files.object_prefix(dealer))}) if objects.configured() else 0
     out["archive_files"] = archive.files(dealer)
+    out |= forget.count(dealer)
+    out["export_files"] = forget.files(dealer)
     if lakehouse:
         out["iceberg_rows"] = lakehouse.count_dealer(dealer)
     return out
@@ -82,10 +81,8 @@ def _photo_ids(c, dealer):
 
 def _storage(dealer):
     """Delete from the bucket and the archive. Returns how many files went."""
-    from ..network import forget
-
     photos = objects.delete(files.object_prefix(dealer)) if objects.configured() else 0
-    return photos, archive.forget(dealer), forget.delete_files(dealer)
+    return photos, archive.forget(dealer), forget.files(dealer, delete=True)
 
 
 def _old_files(ids):
@@ -103,16 +100,12 @@ def run(dealer, requested_by, lakehouse=None):
     """Delete the dealer. `lakehouse` is scripts/platform/lakehouse_export.py when the Iceberg copy
     is in use. Returns the receipt."""
     from ..agent import checkpoint
-    from ..network import forget
 
     with engine.connect() as c:
         runs, (photo_ids, in_bucket) = _runs(c, dealer), _photo_ids(c, dealer)
     if in_bucket and not objects.configured():
         raise NotDone("Some photos are in the bucket, but the B2_ settings are missing. Nothing was deleted")
-    try:
-        counts = count(dealer, runs, lakehouse)
-    except forget.NoSalt as e:
-        raise NotDone(f"{e}. Nothing was deleted") from e
+    counts = count(dealer, runs, lakehouse)
     if not any(counts.values()):
         raise NotDone(f"Nothing is stored for dealer {dealer}")
     pooled = "pooled_training" in governance.scopes(dealer, include_revoked=True)
@@ -126,15 +119,15 @@ def run(dealer, requested_by, lakehouse=None):
         raise NotDone(f"Storage could not be cleared ({type(e).__name__}: {e}). The database was not touched. Run it again") from e
     old_files = _old_files(photo_ids)
     checkpoint.forget(runs)
-    forget.rows(dealer)
     _database(dealer)
     more_photos, more_archived, more_exports = _storage(dealer)
+    forget.rows(dealer)  # after the files: its runs name the rejected ones
     if lakehouse and lakehouse.count_dealer(dealer):
         lakehouse.delete_dealer(dealer)
     left = {k: n for k, n in count(dealer, runs, lakehouse).items() if n}
     if left:
         raise NotDone(f"Still there: {left}. Run it again")
-    counts |= {"photos_in_bucket": photos + more_photos, "archive_files": archived + more_archived, "network_files": exports + more_exports, "old_photo_files": old_files}
+    counts |= {"photos_in_bucket": photos + more_photos, "archive_files": archived + more_archived, "export_files": exports + more_exports, "old_photo_files": old_files}
     return _receipt(dealer, requested_by, counts, pooled, bool(lakehouse))
 
 

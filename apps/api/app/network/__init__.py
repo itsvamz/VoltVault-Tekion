@@ -2,6 +2,7 @@
 
 Off by default. Each part has its own flag, and with all three off the app behaves as before."""
 
+import importlib.util
 import os
 
 FLAGS = {
@@ -16,4 +17,5 @@ def on(name):
 
 
 def flags():
-    return {name: on(name) for name in FLAGS}
+    """What the app shows. Loading files needs DuckDB, so that page stays hidden where it is missing."""
+    return {name: on(name) for name in FLAGS} | {"bulk_connector": on("bulk_connector") and importlib.util.find_spec("duckdb") is not None}

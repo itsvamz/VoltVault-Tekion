@@ -13,6 +13,11 @@ PREFIX = "battery-network/"
 SETTINGS = ("B2_ENDPOINT", "B2_BUCKET", "B2_KEY_ID", "B2_APPLICATION_KEY")
 UPLOAD_SECONDS = 900
 MAX_UPLOAD_BYTES = 300_000_000  # the function's /tmp holds 512 MB
+DEMO_UPLOAD_BYTES = 25_000_000  # anyone may pick a role in the demo, so it takes smaller files
+
+
+def max_upload():
+    return DEMO_UPLOAD_BYTES if os.getenv("DEMO_MODE", "true") == "true" else MAX_UPLOAD_BYTES
 
 
 class NotConfigured(RuntimeError):

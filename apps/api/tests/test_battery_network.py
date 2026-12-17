@@ -233,12 +233,14 @@ def test_the_trainer_refuses_real_dealers():
 
 
 def test_the_main_function_stays_small():
-    """DuckDB and boto3 belong to api/ingest only (CLAUDE.md rule 11)."""
+    """DuckDB and boto3 belong to deploy/ingest only (CLAUDE.md rule 11), and the website has one
+    Python function: a second one with other requirements makes the Vercel deployment fail."""
     main = "\n".join(x.split("#")[0] for x in (ROOT / "api/requirements.txt").read_text().lower().splitlines())
     assert "duckdb" not in main and "pandas" not in main and "numpy" not in main
-    assert "duckdb" in (ROOT / "api/ingest/requirements.txt").read_text()
+    assert "duckdb" in (ROOT / "deploy/ingest/requirements.txt").read_text()
     rewrites = json.loads((ROOT / "vercel.json").read_text())["rewrites"]
-    assert [r["destination"] for r in rewrites] == ["/api/ingest/index.py", "/api/index.py", "/index.html"]
+    assert [r["destination"] for r in rewrites] == ["/api/index.py", "/index.html"]
+    assert [p.name for p in (ROOT / "api").rglob("*.py")] == ["index.py"] and len(list((ROOT / "api").rglob("requirements.txt"))) == 1
     import subprocess
     import sys
 
@@ -276,12 +278,8 @@ def test_a_leaving_dealer_takes_its_shared_readings_and_files_with_it(monkeypatc
 
     monkeypatch.setenv("FEATURE_BATTERY_LEDGER", "off")  # switching it off does not keep the data
     if job == "everything":
-        monkeypatch.setenv("LEDGER_SALT", "")
-        with pytest.raises(deletion.NotDone, match="LEDGER_SALT is missing"):
-            deletion.run(A, "test")
-        monkeypatch.setenv("LEDGER_SALT", "test-salt-test-salt")
         receipt = deletion.run(A, "test")
-        assert receipt["counts"]["network_files"] == 3 and forget.files(A) == 0
+        assert receipt["counts"]["export_files"] == 3 and forget.files(A) == 0
     else:
         receipt = governance.delete_dealer(A, "test")
     assert receipt["counts"]["ledger_entry"] == receipt["counts"]["ledger_consent"] == 1

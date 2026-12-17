@@ -18,20 +18,17 @@ rule 6), not a locked test.
 """
 
 import argparse
-import csv
 import json
 import math
 import random
 import re
 from contextlib import contextmanager
-from datetime import date
 from pathlib import Path
 
 from apps.api.app.ml import metrics
 from scripts import train_health_model as T
+from scripts.ml import datasets, h_common
 from scripts.ml import evaluate as E
-from scripts.ml import h_common
-from scripts.ml.sources import rwth
 
 DATASETS = ["zenodo-22643868", "bev-commercial-fleets"]
 ROOT = Path(__file__).resolve().parents[2]
@@ -135,12 +132,11 @@ def learning_curve(rows=None, sizes=SIZES, draws=DRAWS, n_boot=metrics.BOOTSTRAP
 # ---- 2. Pooling on real fleet cars ---------------------------------------------------
 
 
-def load_fleet(path=rwth.TESTS):
-    """car -> [(years since the car's first test, health)], in date order."""
+def load_fleet(records=None):
+    """car -> [(years since the car's first test, health)], in date order, from the `life-rwth` dataset."""
     cars = {}
-    with path.open(newline="") as fh:
-        for r in csv.DictReader(fh):
-            cars.setdefault(r["vehicle_id"], []).append((date.fromisoformat(r["date"]), float(r["value"])))
+    for r in records if records is not None else datasets.load("life-rwth")[1]:
+        cars.setdefault(r["extra"]["vehicle_id"], []).append((r["test_date"], r["measured_health"]))
     return {c: [((d - min(rs)[0]).days / 365.25, v) for d, v in sorted(rs)] for c, rs in cars.items()}
 
 

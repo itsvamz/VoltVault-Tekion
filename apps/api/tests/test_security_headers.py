@@ -32,14 +32,6 @@ def test_every_reply_has_each_header_once(client, method, path, status):
         assert r.headers.get_list(name) == [value]
 
 
-def test_the_bulk_ingest_function_sends_them_too():
-    pytest.importorskip("duckdb")
-    from api.ingest.index import app as ingest
-
-    r = TestClient(ingest).get("/no-such-page")
-    assert r.status_code == 404 and all(r.headers.get_list(n) == [v] for n, v in HEADERS.items())
-
-
 def test_a_cors_preflight_has_them_too(client):
     r = client.options("/api/health", headers={"Origin": PRODUCTION_URL, "Access-Control-Request-Method": "GET"})
     assert r.status_code == 200 and r.headers["access-control-allow-origin"] == PRODUCTION_URL
@@ -65,4 +57,4 @@ def test_vercel_sends_the_same_headers_on_every_route():
     assert all(set(h) == {"key", "value"} for h in rule["headers"])
     assert {h["key"]: h["value"] for h in rule["headers"]} == HEADERS and len(rule["headers"]) == len(HEADERS)
     assert set(VERCEL) == {"buildCommand", "outputDirectory", "functions", "rewrites", "headers"}
-    assert [r["source"] for r in VERCEL["rewrites"]] == ["/api/ingest/(.*)", "/api/(.*)", "/(.*)"]
+    assert [r["source"] for r in VERCEL["rewrites"]] == ["/api/(.*)", "/(.*)"]

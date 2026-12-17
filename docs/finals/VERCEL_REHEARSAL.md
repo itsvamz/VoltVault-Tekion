@@ -1,5 +1,7 @@
 # Rehearsing the ingest function on Vercel
 
+> **Changed on 17 Dec 2026.** Two Python functions with different requirements cannot share one Vercel project: Vercel installs both into one environment and the deployment fails. The ingest service is now in `deploy/ingest/` and needs a project of its own, with its own `vercel.json`, which does not exist yet. So steps 8 to 12 do not work as written. The database, bucket, CORS and measuring steps still apply.
+
 **Not done yet.** These are the steps to try the new function on a second free Vercel project, before it goes near the live site. Nothing here uses the live database or the live Vercel project. No step needs a card. If a service asks for one, stop.
 
 Never put a value from this page in Git, in a chat or on a screenshot.
@@ -96,7 +98,7 @@ Write the results in the last table of this page.
 | What you see | Likely reason | Do this |
 | --- | --- | --- |
 | Only one function is listed, or `/api/ingest/...` gives 404 | The new function was not built | Check `vercel.json` and the build log for `api/ingest/index.py` |
-| `No module named duckdb` | `api/ingest/requirements.txt` was not used | Stop. Do not add DuckDB to `api/requirements.txt`, it would grow the main function |
+| `No module named duckdb` | `deploy/ingest/requirements.txt` was not used | Stop. Do not add DuckDB to `api/requirements.txt`, it would grow the main function |
 | 503, "not set up" | The migration was not applied to this branch, or a name is missing | Repeat step 3, then step 10 |
 | 403, "Untrusted request origin" | `PUBLIC_BASE_URL` is not this project's address | Fix it and redeploy |
 | The run stays on one step and never ends | The function hit 300 s or ran out of memory | Read the function log. Demo with the 50,000-row sample |

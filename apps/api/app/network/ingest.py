@@ -1,6 +1,6 @@
 """Load one bulk Tekion export: bucket -> checks in DuckDB -> clean Parquet, car state, scores.
 
-Runs in its own Vercel function (api/ingest/), because DuckDB and boto3 must not grow the main API.
+Runs as its own service (deploy/ingest/) or on a laptop, because DuckDB and boto3 must not grow the main API.
 DuckDB reads the file as a stream and keeps only electric cars, so memory follows the number of
 EVs, not the size of the file. The same file twice is a no-op (by SHA-256), and every stored row
 has a fixed key, so a file that repeats older rows adds nothing."""
@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import text
@@ -71,6 +72,13 @@ def get(dealer, run):
         return None
     r = found[0]
     return dict(r, quarantined=json.loads(r["quarantined"]), report=json.loads(r["report"]))
+
+
+def uploads_since(dealer, hours):
+    """Files this dealer sent lately. Samples are not uploads."""
+    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+    with tables.reader(dealer) as c:
+        return tables.rows(c, "SELECT COUNT(*) AS n FROM ingest_run WHERE dealer_id=:d AND object_key LIKE 'uploads/%' AND started_at > :t", d=dealer, t=since)[0]["n"]
 
 
 def _save(dealer, run, **values):
@@ -340,8 +348,8 @@ def process(dealer, run, bucket=None, as_of=None):
         try:
             path = Path(folder) / ("export" + suffix(row["object_key"]))
             try:
-                if bucket.size(row["object_key"]) > storage.MAX_UPLOAD_BYTES:
-                    raise Stop("too_big", f"The file is over {storage.MAX_UPLOAD_BYTES // 1_000_000} MB. Split it by year")
+                if bucket.size(row["object_key"]) > storage.max_upload():
+                    raise Stop("too_big", f"The file is over {storage.max_upload() // 1_000_000} MB. Split it by year")
                 bucket.get(row["object_key"], path)
             except (FileNotFoundError, TypeError):
                 raise Stop("not_found", "The file did not arrive in the bucket. Upload it again") from None

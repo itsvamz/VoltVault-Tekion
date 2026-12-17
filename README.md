@@ -131,7 +131,7 @@ flowchart LR
 
 **Privacy:** the server removes internal prices, override reasons and attachments before sales sees a record. Buyer reports are fixed snapshots with a masked VIN.
 
-**Quality:** 520 backend and 23 browser tests passed on 17 Dec 2026, including automated accessibility checks. Another 86 backend tests were skipped on that machine because they need PostgreSQL or other services; GitHub Actions runs the PostgreSQL ones. Security scans are in [docs/security](docs/security/README.md); an outside penetration test has not been done.
+**Quality:** 580 backend and 28 browser tests passed on 17 Dec 2026, including automated accessibility checks. Another 93 backend tests were skipped on that machine because they need PostgreSQL or other services; GitHub Actions runs the PostgreSQL ones. Security scans are in [docs/security](docs/security/README.md); an outside penetration test has not been done.
 
 ## Run it locally
 

@@ -15,7 +15,8 @@ from apps.api.app.platform import schema
 from apps.api.app.store import engine
 from scripts.platform import manual_migrations
 
-IGNORED = {"alembic_version"}
+# The Battery Network tables come from migrations/004_battery_network.sql, applied by hand.
+IGNORED = {"alembic_version", *network_tables.TABLES}
 
 
 @pytest.fixture
@@ -59,8 +60,6 @@ def test_alembic_builds_what_the_app_builds(empty):
     assert set(schema.TABLES) | set(schema.SHARED) | {"records"} <= set(made)
     assert made == {t: live[t] for t in made}
     missing = {t for t in set(live) - set(made) if not t.startswith(("checkpoint", "writes"))}
-    # Battery Network tables: PostgreSQL gets them only by hand, from 004_battery_network.sql.
-    missing -= set(network_tables.TABLES)
     assert missing == set(), "a table the app creates has no migration"
 
 

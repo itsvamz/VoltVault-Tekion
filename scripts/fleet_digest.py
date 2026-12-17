@@ -2,7 +2,7 @@
 
     .venv/bin/python -m scripts.fleet_digest > apps/api/tests/data/fleet_digest.json
 
-The committed file was made from `main` at 78de14e, before the Battery Network. A test compares the
+The committed file was made from `main` at 0bf7a43 (the version live on 17 Dec 2026), before the Battery Network. A test compares the
 branch with it, so no existing figure can move without a failing test."""
 
 import hashlib

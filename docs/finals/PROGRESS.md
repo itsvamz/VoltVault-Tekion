@@ -40,11 +40,23 @@ The demo walk was run with every flag on. EV-2505 still shows 81 to 87% and $10,
 
 - Agree on the database change, then follow `DEPLOY_CHECKLIST.md`.
 - Create the Backblaze bucket and key.
-- Decide on PRs #3 and #4: they are on `semifinal`, not on `main`. `main.py` and `staff.tsx` may conflict when they meet this branch.
+## 17 Dec 2026, evening: brought onto the live `main`
 
-## 17 Dec 2026, evening
+The branch was built before PRs #3 and #4 reached `main`. It now sits on `0bf7a43`, with these fixes:
 
-Done while `semifinal` is being merged into `main`.
+- **Bulk readings stay out of the appraisal.** A car created later in the app took a dealer's exported dashboard values as "OEM diagnostic tool" readings, which could move an offer.
+- **A leaving dealer takes everything.** Both deletion jobs now cover runs, scores, held rows, consent, shared readings and export files (`network/forget.py`). They stop before deleting anything if `LEDGER_SALT` is missing while the dealer is sharing.
+- **Uploads are limited** by address, by day and by size in demo mode.
+- **The phone menu scrolls** from the first page. Its style used to load only with the new pages.
+- **The ingest function left the website's Vercel project** (`deploy/ingest/`). With it there the deployment failed, so the site could not have been updated. Data Drop runs on a laptop until the service has a home of its own.
+- **The proofs read the training database**, like every other training script, and give the same results.
+- `fleet_digest.json` was made again from `0bf7a43`. With the flags off, all 120 answers match it.
+
+**Checks:** pytest 580 passed, 93 skipped (SQLite); the five proofs that need the training database passed against it; Playwright 28 passed; ruff, typecheck, build and format pass.
+
+## 17 Dec 2026, evening: fresh seed and checks
+
+Done on the branch while `main` was being updated.
 
 ### Fresh seed
 
@@ -80,32 +92,29 @@ The development report is kept in `docs/ml/reports/finals_synthetic_dev.json`.
 
 The generator's 8 tests passed separately. An earlier run had failures: two browser tests while the laptop was asleep, one new test that relied on row order (fixed), and an older rate-limit test that fails if the clock passes a full minute between its calls (not changed).
 
-## 17 Dec 2026, night: merged with the new `main`
+## 17 Dec 2026, night: branch and `main` brought together
 
-`main` (`0bf7a43`, the semifinal release with price rule v3) was merged into this branch.
+Vamika put the branch on `main` (`2ef776f`) with their corrections while the evening work was still on the branch. This merge keeps their version wherever both sides had changed the same thing.
 
-- **EV-2505 did not change** after the demo reading: 81 to 87%, $10,727 to $11,006. Before the reading, the top of the range is $11,169 instead of $11,170.
-- **Flags off:** all 120 recorded answers match the new `main`. `fleet_digest.json` was recorded again from `main`, because price rule v3 and the new life chances changed 117 of them there.
-- **Synthetic numbers stand.** The trained health model has the same values. The generator gives the same 50,000-row file.
+### What this adds to `main`
 
-### Fixed while merging
+- The fresh-seed numbers, the odometer fix, "What did not work" and the wide-screen layout.
+- `test_without_migration.py`: the app runs on a database without migration 004.
+- **Separate database users:** the roles step took the network's rights away. It now gives them out again.
+- **The generator works again without the real-car file.** It uses a small file of quantiles and gives the same 50,000-row file.
 
-- **A leaving dealer.** The new deletion job did not know the network's tables and files. It now deletes shared readings, loads, scores and export files, with every stored version. The API's own deletion removes the rows.
-- **Separate database users.** The roles step took the network's rights away. It now gives them out again.
-- **Database sessions** on two network routes now close before the reply, as everywhere else.
-- **The real-car file left the repo.** The generator now uses a small file of quantiles, and three proof tests need `ML_DATABASE_URL`. They were run once by hand on the original 2,742 rows and pass.
-- **Security headers** are also sent by the ingest function.
+### Checked
+
+- **EV-2505:** 81 to 87%, $10,727 to $11,006 after the demo reading, as before. Before the reading, the top of the range is $11,169 instead of $11,170 (price rule v3).
+- **Synthetic numbers stand.** The trained health model has the same values.
 
 ### Tests
 
 | Suite | Passed | Failed | Skipped |
 | --- | --- | --- | --- |
-| pytest, SQLite | 582 | 0 | 91 |
-| pytest, PostgreSQL 17.5 | 658 | 0 | 15 |
+| pytest, SQLite | 587 | 0 | 93 |
+| pytest, PostgreSQL 17.5 | 663 | 0 | 17 |
 | Playwright | 27 | 0 | 1 |
-| Smoke, flags off and on | 13 and 13 | 0 | |
+| Smoke, flags off and on | 13 and 13 | 0 | 0 |
 
-### Needs the team
-
-- The landing page (`facts.ts`) and TECH_PLAN rule 13 still show the counts from `main`: 520 and 23.
-- Two files are numbered 004: `004_battery_network.sql` (this work, by hand) and Alembic's `0004_core_schema_part_2.py`. They are not related.
+The skipped browser test needs a local text-reading tool. `main` counts it, so the landing page says 28. The landing page says 580 backend tests, its count before this merge.

@@ -6,7 +6,9 @@ sample  -> a run on a synthetic file that is already in the bucket
 run     -> load it; the page follows progress on /api/battery-network/runs/{id}
 """
 
+import hashlib
 import json
+import os
 import re
 import tempfile
 import time
@@ -17,6 +19,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from .. import signing
+from ..store import consume_public_request
 from . import ingest, on, storage, tables
 
 router = APIRouter(prefix="/api/ingest")
@@ -45,6 +48,27 @@ def manager(request):
     if not tables.ready():
         fail(503, "not_set_up", "The Battery Network tables are not set up on this database")
     return a
+
+
+PER_MINUTE = 10  # requests one address may make that start or load something
+UPLOADS_A_DAY = 60  # files one dealer may send in a day while the demo lets anyone be its manager
+
+
+def limit(request):
+    """By address, on the counter the public pages use."""
+    # Vercel sets x-forwarded-for itself; elsewhere the connection's own address is used.
+    address = request.headers.get("x-forwarded-for", "").split(",")[0].strip() if os.getenv("VERCEL") else ""
+    address = address or (request.client.host if request.client else "unknown")
+    key = hashlib.sha256(("load:" + address).encode()).hexdigest()
+    if consume_public_request(key, int(time.time()) // 60) > PER_MINUTE:
+        fail(429, "rate_limit", "Too many loads. Try again in a minute")
+
+
+def daily_limit(dealer):
+    """Every upload takes space in a bucket with a fixed free size. Samples take none, so they
+    keep working when this is reached."""
+    if os.getenv("DEMO_MODE", "true") == "true" and ingest.uploads_since(dealer, 24) >= UPLOADS_A_DAY:
+        fail(429, "rate_limit", "The demo has had its uploads for today. Use a sample instead")
 
 
 def bucket():
@@ -81,8 +105,10 @@ def start(body: Start, request: Request):
         end = ingest.suffix(body.filename)
     except ingest.Stop as e:
         fail(422, e.code, str(e))
-    if body.size > storage.MAX_UPLOAD_BYTES:
-        fail(422, "too_big", f"The file is over {storage.MAX_UPLOAD_BYTES // 1_000_000} MB. Split it by year")
+    if body.size > storage.max_upload():
+        fail(422, "too_big", f"The file is over {storage.max_upload() // 1_000_000} MB. Split it by year")
+    limit(request)
+    daily_limit(a["dealer"])
     b = bucket()
     import uuid
 
@@ -103,7 +129,7 @@ async def upload(run: str, request: Request):
     with tempfile.NamedTemporaryFile() as f:
         async for part in request.stream():
             size += len(part)
-            if size > storage.MAX_UPLOAD_BYTES:
+            if size > storage.max_upload():
                 fail(413, "too_big", "The file is too big")
             f.write(part)
         f.flush()
@@ -115,6 +141,7 @@ async def upload(run: str, request: Request):
 def sample(body: Sample, request: Request):
     a = manager(request)
     file, label = SAMPLES.get(body.name) or fail(404, "not_found", "No such sample")
+    limit(request)
     if not bucket().exists(ingest.SAMPLE_PREFIX + file):
         fail(404, "no_sample", "The sample file is not in the bucket")
     return {"run_id": ingest.create(a["dealer"], ingest.SAMPLE_PREFIX + file, label, synthetic=True)}
