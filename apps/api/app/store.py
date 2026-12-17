@@ -6,6 +6,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 from pathlib import Path
+from . import core_schema
 
 ON_VERCEL = os.getenv("VERCEL") == "1"
 
@@ -51,11 +52,16 @@ PERSISTENT = not (ON_VERCEL and DATABASE == "sqlite")
 SEED_WAIT = "60s"
 
 
-def serialize_write(connection, wait="5s"):
+_EVERY_DEALER, _ONE_DEALER = 724619302, 724619303
+
+
+def serialize_write(connection, wait="5s", dealer=None):
     """Serialize aggregate mutations across workers; released on commit/rollback.
 
-    A single application lock deliberately mirrors SQLite's write serialization.
-    This keeps cross-record checks atomic, including new record/idempotency keys.
+    With a dealer, writes wait only for other writes of that dealer, so two dealers can
+    write at once. Without one (start-up, demo reset) the lock waits for every dealer and
+    holds them all. Either way cross-record checks stay atomic, including new
+    record/idempotency keys. SQLite has one write lock for the whole file.
     PostgreSQL reads and public rate-limit upserts remain independent.
     Startup seeding waits longer, because a cold start may queue behind another
     instance seeding a fresh database over the network.
@@ -69,7 +75,14 @@ def serialize_write(connection, wait="5s"):
         if not re.fullmatch(r"\d{1,4}(ms|s)", str(wait)):  # interpolated below: constants only
             raise ValueError("lock wait must look like 5s or 500ms")
         connection.execute(text(f"SET LOCAL lock_timeout = '{wait}'"))
-        connection.execute(text("SELECT pg_advisory_xact_lock(724619302)"))
+        if dealer is None:
+            connection.execute(text(f"SELECT pg_advisory_xact_lock({_EVERY_DEALER})"))
+        else:
+            # The big number is one lock for everyone; the pair is a lock per dealer.
+            connection.execute(
+                text(f"SELECT pg_advisory_xact_lock_shared({_EVERY_DEALER}), pg_advisory_xact_lock({_ONE_DEALER}, hashtext(:d))"),
+                {"d": dealer},
+            )
 
 
 def now():
@@ -157,6 +170,30 @@ def put(s, kind, id, data, dealer="demo"):
         {"k": kind, "i": id, "d": dealer, "p": json.dumps(data)},
     )
     s.info.pop(("records", kind, dealer), None)
+    if core_schema.writing(s):
+        core_schema.put(s, kind, id, data, dealer)
+
+
+def delete(s, kind, id, dealer="demo"):
+    """Remove one record, and its `core` row when double writing."""
+    s.execute(text("DELETE FROM records WHERE kind=:k AND id=:i AND dealer=:d"), {"k": kind, "i": id, "d": dealer})
+    s.info.pop(("records", kind, dealer), None)
+    if core_schema.writing(s):
+        core_schema.delete(s, kind, id, dealer)
+
+
+def delete_all(s, dealer="demo"):
+    """Remove every record of a dealer, and its `core` rows when double writing."""
+    s.execute(text("DELETE FROM records WHERE dealer=:d"), {"d": dealer})
+    for k in [k for k in s.info if isinstance(k, tuple) and k[0] == "records" and k[2] == dealer]:
+        del s.info[k]
+    if core_schema.writing(s):
+        core_schema.delete_all(s, dealer)
+
+
+def dealers(s):
+    """Every dealer with records."""
+    return list(s.execute(text("SELECT DISTINCT dealer FROM records ORDER BY dealer")).scalars())
 
 
 def get(s, kind, id, dealer="demo"):

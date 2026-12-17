@@ -29,6 +29,7 @@ def empty(tmp_path):
     yield create_engine(url, poolclass=NullPool)
     with engine.begin() as c:
         c.execute(text(f'DROP SCHEMA "{name}" CASCADE'))
+        c.execute(text(f'DROP SCHEMA IF EXISTS "{name}_core" CASCADE'))
 
 
 def alembic(eng, fn, *args):

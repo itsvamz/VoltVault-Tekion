@@ -27,6 +27,7 @@ from .forecast import fit, forecast, life_inputs
 from .warranty import coverage, RULES, US_STATES
 from .store import seed_warranty_examples, seed_semifinal_examples, seed_metadata
 from .store import serialize_write, consume_public_request
+from .store import delete as delete_record, delete_all as delete_records
 from sqlalchemy.exc import OperationalError
 from .security import staff_summary
 from .adapters.local_dms import LocalDMSAdapter
@@ -100,7 +101,10 @@ def db(request: Request):
             # Platform routes write in their own short, dealer-scoped transactions.
             and not path.startswith("/api/integrations/apc/")
         ):
-            serialize_write(s)
+            # Writes wait only for the same dealer's writes. No session: the route refuses
+            # or touches nothing of a dealer's, and the wider lock is the safe default.
+            who = _verify_session(request.cookies.get("bt_session", "")) or {}
+            serialize_write(s, dealer=who.get("dealer"))
         yield s
         # Reached only when the route returned normally (a failure raises through yield).
         if s.info.get("access"):
@@ -1573,6 +1577,8 @@ def resolve_identity(id: str, b: IdentityInput, a=Depends(actor), s=Depends(db))
     v = vehicle(s, id, a)
     if b.revision != v["revision"]:
         fail("stale", "Vehicle changed. Reload before resolving identity.", 409)
+    if any(o["vin"] == b.vin and o["id"] != id for o in all_records(s, "vehicle", a["dealer"])):
+        fail("duplicate_vin", "Another vehicle in your inventory already has this VIN", 409)
     before = {k: v.get(k) for k in ["vin", "make", "model", "year", "trim"]}
     v.update(b.model_dump(exclude={"revision", "reason"}))
     v.update(
@@ -1700,8 +1706,7 @@ def _save_calibration(s, a, rows, filename):
 @app.post("/api/pricing/calibration/clear")
 def clear_calibration(a=Depends(actor), s=Depends(db)):
     permit(a, ["manager"])
-    s.execute(text("DELETE FROM records WHERE kind='calibration' AND id='current' AND dealer=:d"), {"d": a["dealer"]})
-    s.info.pop(("records", "calibration", a["dealer"]), None)
+    delete_record(s, "calibration", "current", a["dealer"])
     audit(s, a, "calibration", "Market calibration cleared; policy rate restored")
     return _calibration_state(s, a)
 
@@ -1800,7 +1805,7 @@ def tekion_push(id: str, a=Depends(actor), s=Depends(db)):
     r = outbox.deliver(a["dealer"], rid)
     if r.get("state") == "sent":
         with Session(engine) as s2:
-            serialize_write(s2)
+            serialize_write(s2, dealer=a["dealer"])
             audit(s2, a, id, "Battery appraisal sent to Tekion")
             s2.commit()
     return {k: r.get(k) for k in ("id", "delivered", "channel", "reason", "state", "attempts", "next_attempt_at", "payload")}
@@ -2065,7 +2070,7 @@ def reseed_demo():
     platform_schema.purge("demo")
     with engine.begin() as c:
         serialize_write(c, "60s")
-        c.execute(text("DELETE FROM records WHERE dealer='demo'"))
+        delete_records(c, "demo")
         c.execute(text("DELETE FROM public_tokens WHERE dealer='demo'"))
         c.execute(text("DELETE FROM agent_steps WHERE dealer='demo'"))
         c.execute(text("DELETE FROM agent_runs WHERE dealer='demo'"))

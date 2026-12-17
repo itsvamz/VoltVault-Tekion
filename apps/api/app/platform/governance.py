@@ -15,7 +15,7 @@ import uuid
 
 from sqlalchemy import text
 
-from ..store import engine, now, serialize_write
+from ..store import delete, engine, now, serialize_write
 from .schema import CLEAN, TABLES, scoped
 
 SCOPES = ("own_use", "pooled_training")
@@ -80,7 +80,7 @@ def delete_dealer(dealer, requested_by):
             counts[table] = c.execute(text(f"DELETE FROM {table} WHERE dealer_id=:d"), {"d": dealer}).rowcount
         c.execute(text("DELETE FROM platform_dealers WHERE dealer_id=:d"), {"d": dealer})
     with engine.begin() as c:
-        serialize_write(c, "60s")
+        serialize_write(c, "60s", dealer)
         rows = [(k, i, json.loads(p)) for k, i, p in c.execute(text("SELECT kind, id, payload FROM records WHERE dealer=:d"), {"d": dealer})]
         tekion_vehicles = {i for k, i, p in rows if k == "vehicle" and str(p.get("provenance", "")).lower().startswith("tekion")}
         from_tekion = [
@@ -94,7 +94,7 @@ def delete_dealer(dealer, requested_by):
             or (k, i) == ("configuration", "tekion_import")
         ]
         for kind, id in from_tekion:
-            c.execute(text("DELETE FROM records WHERE kind=:k AND id=:i AND dealer=:d"), {"k": kind, "i": id, "d": dealer})
+            delete(c, kind, id, dealer)
         counts["app_records_from_tekion"] = len(from_tekion)
         marks = []
         if had_pooled:

@@ -143,7 +143,7 @@ def deliver(dealer, outbox_id, client=None, force=False):
                 next_attempt_at=None if failed else (_now() + timedelta(seconds=backoff(attempts))).isoformat(),
             )
     with Session(engine) as s:
-        serialize_write(s)
+        serialize_write(s, dealer=dealer)
         current = get(s, "tekion_outbox", outbox_id, dealer)
         if current.get("state") == "sent":  # another worker got there first
             return current

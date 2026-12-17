@@ -164,3 +164,25 @@ MLflow, ONNX model service, Evidently) runs beside the app, never inside the Ver
 function. Each swap is a configuration change; leaving the variables unset keeps the pilot
 path. Variables: `.env.example` (Turn 10 scale block). How to start it and when to flip
 each part: `docs/scale.md`.
+
+## Schema `core` (plan step 7, off by default)
+
+The main facts (dealers, vehicles, values, packs, readings, mileage, predictions, appraisals)
+also have real tables in a Postgres schema called `core`. Deploying this code changes nothing
+by itself: the app never creates those tables, and it writes them only with `CORE_WRITES=on`.
+
+Do not run this on the live database until Sneha and Vamika both say yes. From a machine with
+the repo, with `DATABASE_URL` set to the **direct** (not pooled) address:
+
+1. `.venv/bin/alembic upgrade head` creates the empty tables.
+2. `.venv/bin/python -m scripts.platform.core_backfill` copies every record and compares both
+   copies. It must end with `0 differences or failures`.
+3. Set `CORE_WRITES=on` in Vercel and redeploy. New saves now go to both.
+4. Run step 2 again, to pick up anything saved in between.
+5. Later checks: `.venv/bin/python -m scripts.platform.core_backfill --compare` (changes nothing).
+
+**Switch back:** remove `CORE_WRITES` and redeploy. `records` is still what the app reads, so
+nothing is lost. Before switching on again, repeat step 2.
+
+If `CORE_WRITES` is on but the tables are missing, the app keeps running on `records` and logs
+an error.

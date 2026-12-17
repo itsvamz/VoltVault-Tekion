@@ -161,11 +161,11 @@ def scope(c, dealer):
 
 @contextmanager
 def scoped(dealer, write=True):
-    """A transaction for one dealer. Writes take the app's write lock first (as every
+    """A transaction for one dealer. Writes take that dealer's write lock first (as every
     aggregate write does), so platform writes never interleave with a request's."""
     with engine.begin() as c:
         if write:
-            serialize_write(c)
+            serialize_write(c, dealer=dealer)
         scope(c, dealer)
         yield c
 

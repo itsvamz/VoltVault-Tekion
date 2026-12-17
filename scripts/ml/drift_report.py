@@ -101,13 +101,11 @@ def build(vehicles, readings, ref=None, write=True, day=None):
 
 
 def main():
-    from apps.api.app.store import all_records, engine
+    from apps.api.app.store import all_records, dealers, engine
 
     vehicles, readings = [], []
     with Session(engine) as s:
-        from sqlalchemy import text
-
-        for (dealer,) in s.execute(text("SELECT DISTINCT dealer FROM records WHERE kind='vehicle'")):
+        for dealer in dealers(s):
             vehicles += all_records(s, "vehicle", dealer)
             readings += all_records(s, "reading", dealer)
     result = build(vehicles, readings)

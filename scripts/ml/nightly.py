@@ -25,7 +25,6 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 DATASETS = ["zenodo-22643868"]
@@ -36,14 +35,16 @@ IN_USE = ["linear", "linear_reading"]
 
 def run_drift():
     from apps.api.app.ml.drift import drift
-    from apps.api.app.store import all_records, engine
+    from apps.api.app.store import all_records, dealers, engine
 
     results = {}
     with Session(engine) as s:
-        dealers = [r[0] for r in s.execute(text("SELECT DISTINCT dealer FROM records WHERE kind='vehicle'"))]
-        for dealer in dealers:
+        for dealer in dealers(s):
+            vehicles = all_records(s, "vehicle", dealer)
+            if not vehicles:
+                continue
             results[dealer] = drift(
-                all_records(s, "vehicle", dealer),
+                vehicles,
                 all_records(s, "reading", dealer),
             )
     return results
