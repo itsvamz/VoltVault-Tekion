@@ -1,0 +1,312 @@
+{
+ "synthetic": true,
+ "label": "Synthetic. Checks the pipeline, not real-world accuracy",
+ "as_of": "2026-11-15",
+ "dealers": 6,
+ "results": {
+  "global": {
+   "all": {
+    "cars": 20345,
+    "mean_abs_error": 2.615,
+    "mean_abs_error_ci": [
+     2.585,
+     2.649
+    ],
+    "coverage": 0.783,
+    "coverage_ci": [
+     0.777,
+     0.788
+    ],
+    "mean_width": 8.203
+   },
+   "cold": {
+    "cars": 7928,
+    "mean_abs_error": 2.618,
+    "mean_abs_error_ci": [
+     2.566,
+     2.667
+    ],
+    "coverage": 0.784,
+    "coverage_ci": [
+     0.776,
+     0.792
+    ],
+    "mean_width": 8.227
+   },
+   "read": {
+    "cars": 12417,
+    "mean_abs_error": 2.612,
+    "mean_abs_error_ci": [
+     2.575,
+     2.652
+    ],
+    "coverage": 0.781,
+    "coverage_ci": [
+     0.775,
+     0.788
+    ],
+    "mean_width": 8.188
+   }
+  },
+  "one_dealer": {
+   "all": {
+    "cars": 20345,
+    "mean_abs_error": 1.902,
+    "mean_abs_error_ci": [
+     1.87,
+     1.94
+    ],
+    "coverage": 0.839,
+    "coverage_ci": [
+     0.834,
+     0.844
+    ],
+    "mean_width": 6.355
+   },
+   "cold": {
+    "cars": 7928,
+    "mean_abs_error": 2.648,
+    "mean_abs_error_ci": [
+     2.594,
+     2.699
+    ],
+    "coverage": 0.833,
+    "coverage_ci": [
+     0.824,
+     0.839
+    ],
+    "mean_width": 9.36
+   },
+   "read": {
+    "cars": 12417,
+    "mean_abs_error": 1.426,
+    "mean_abs_error_ci": [
+     1.386,
+     1.467
+    ],
+    "coverage": 0.843,
+    "coverage_ci": [
+     0.837,
+     0.849
+    ],
+    "mean_width": 4.436
+   }
+  },
+  "network": {
+   "all": {
+    "cars": 20345,
+    "mean_abs_error": 1.806,
+    "mean_abs_error_ci": [
+     1.775,
+     1.844
+    ],
+    "coverage": 0.809,
+    "coverage_ci": [
+     0.804,
+     0.814
+    ],
+    "mean_width": 5.549
+   },
+   "cold": {
+    "cars": 7928,
+    "mean_abs_error": 2.428,
+    "mean_abs_error_ci": [
+     2.381,
+     2.483
+    ],
+    "coverage": 0.812,
+    "coverage_ci": [
+     0.804,
+     0.82
+    ],
+    "mean_width": 8.026
+   },
+   "read": {
+    "cars": 12417,
+    "mean_abs_error": 1.409,
+    "mean_abs_error_ci": [
+     1.369,
+     1.454
+    ],
+    "coverage": 0.807,
+    "coverage_ci": [
+     0.8,
+     0.815
+    ],
+    "mean_width": 3.969
+   }
+  }
+ },
+ "levels": {
+  "one_dealer": {
+   "make": 9873,
+   "cohort": 10472
+  },
+  "network": {
+   "cohort": 18929,
+   "make": 1416
+  }
+ },
+ "per_dealer": [
+  {
+   "dealer": "synth-d1",
+   "cars": 4336,
+   "cars_with_own_reading": 2716,
+   "cars_with_any_reading": 2909,
+   "global": 2.68,
+   "one_dealer": 1.819,
+   "network": 1.791
+  },
+  {
+   "dealer": "synth-d2",
+   "cars": 3807,
+   "cars_with_own_reading": 2335,
+   "cars_with_any_reading": 2531,
+   "global": 2.615,
+   "one_dealer": 1.909,
+   "network": 1.815
+  },
+  {
+   "dealer": "synth-d3",
+   "cars": 3424,
+   "cars_with_own_reading": 2072,
+   "cars_with_any_reading": 2267,
+   "global": 2.655,
+   "one_dealer": 1.906,
+   "network": 1.806
+  },
+  {
+   "dealer": "synth-d4",
+   "cars": 3313,
+   "cars_with_own_reading": 2006,
+   "cars_with_any_reading": 2185,
+   "global": 2.588,
+   "one_dealer": 2.001,
+   "network": 1.877
+  },
+  {
+   "dealer": "synth-d5",
+   "cars": 2990,
+   "cars_with_own_reading": 1805,
+   "cars_with_any_reading": 2007,
+   "global": 2.555,
+   "one_dealer": 1.93,
+   "network": 1.761
+  },
+  {
+   "dealer": "synth-d7",
+   "cars": 2475,
+   "cars_with_own_reading": 1483,
+   "cars_with_any_reading": 1624,
+   "global": 2.551,
+   "one_dealer": 1.866,
+   "network": 1.774
+  }
+ ],
+ "coverage_of_cars": {
+  "cars": 20345,
+  "own_dealer": 0.6103,
+  "any_dealer": 0.6647
+ },
+ "faults": {
+  "synthetic": true,
+  "faults": [
+   {
+    "fault": "charge_as_health",
+    "injected": 1100,
+    "caught": 932,
+    "missed": 168
+   },
+   {
+    "fault": "duplicate",
+    "injected": 1100,
+    "caught": 1100,
+    "missed": 0
+   },
+   {
+    "fault": "junk_dealer",
+    "injected": 1100,
+    "caught": 1100,
+    "missed": 0
+   },
+   {
+    "fault": "km_as_miles",
+    "injected": 1100,
+    "caught": 1069,
+    "missed": 31
+   },
+   {
+    "fault": "missing_vin",
+    "injected": 1100,
+    "caught": 1100,
+    "missed": 0
+   },
+   {
+    "fault": "out_of_order",
+    "injected": 1100,
+    "caught": 1100,
+    "missed": 0
+   }
+  ],
+  "injected": 6600,
+  "caught": 6401,
+  "missed": 199,
+  "recall": 0.9698,
+  "precision": 0.9955,
+  "good_rows": 103400,
+  "good_rows_stopped": 25,
+  "good_rows_changed": 4,
+  "missed_detail": [
+   {
+    "fault": "charge_as_health",
+    "detail": "unlabelled",
+    "rows": 168
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=13421",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=16518",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=17227",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=22601",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=23915",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=31831",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=32029",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=32726",
+    "rows": 1
+   },
+   {
+    "fault": "km_as_miles",
+    "detail": "true_miles=33132",
+    "rows": 1
+   }
+  ]
+ }
+}

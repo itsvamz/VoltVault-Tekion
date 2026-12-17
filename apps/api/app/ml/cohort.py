@@ -10,6 +10,10 @@ reading; cohort precision is 1 / spread^2. At one age t this is the same as weig
 of a reading against 1 / (t x spread)^2, the cohort's spread in health points at that age. With no
 readings w is 0 and the car gets the cohort's line and spread.
 
+Distance: a cohort learns the loss left over after Model H's distance effect, and each car adds back
+the effect of its own miles a year. Without this a cohort's average was worse than Model H for a car
+with no reading, because it ignored how far that car had driven (docs/finals/PROOFS.md, section 4).
+
 Small groups: a cohort with fewer than 30 cars uses its make, and a make with fewer than 30 uses
 Model H, the global model in use. `level` says which one was used.
 
@@ -48,6 +52,11 @@ def start_of(kwh):
     b0, _, _, b_band = health_model.model()["linear"]["coef"]
     band = band_of(kwh)
     return b0 + b_band * (1.6 if band is None else band)
+
+
+def distance_loss(km_per_year):
+    """Points a year lost to distance, from Model H's coefficient (learned on real cars)."""
+    return -health_model.model()["linear"]["coef"][2] * km_per_year / 10000
 
 
 def cohort_key(make, model, year, kwh):
@@ -92,13 +101,15 @@ def group(rates):
 
 
 def fit(cars):
-    """Group rates from cars: {make, model, year, kwh, readings: [(age, health, source)]}."""
+    """Group rates from cars: {make, model, year, kwh, km_per_year, readings: [(age, health, source)]}.
+    A group's rate leaves distance out; predict() adds it back for each car."""
     cohorts, makes = {}, {}
     used = readings = 0
     for car in cars:
         rate, precision = own_rate(car["readings"], start_of(car["kwh"]))
         if rate is None:
             continue
+        rate -= distance_loss(car["km_per_year"])
         used += 1
         readings += len(car["readings"])
         cohorts.setdefault(cohort_key(car["make"], car["model"], car["year"], car["kwh"]), []).append((rate, precision))
@@ -131,11 +142,12 @@ def predict(params, car, age):
         return None
     start = start_of(car["kwh"])
     rate, precision = own_rate(car["readings"], start)
-    pooled, w, sd = pool(rate, precision, g["rate"], g["spread"])
+    expected = g["rate"] + distance_loss(car["km_per_year"])
+    pooled, w, sd = pool(rate, precision, expected, g["spread"])
     half = params["factor"] * math.hypot(sd * age, health_model.START_SD)
     mid = start - pooled * age
     return {
-        "level": level, "cars": g["cars"], "cohort_rate": g["rate"], "spread": g["spread"], "own_rate": rate,
+        "level": level, "cars": g["cars"], "cohort_rate": expected, "spread": g["spread"], "own_rate": rate,
         "rate": pooled, "rate_sd": sd, "weight": w, "start": start, "health": mid, "low": mid - half, "high": mid + half,
     }
 
@@ -188,7 +200,8 @@ def network_estimate(vehicle, readings, age, params=None):
         return {"status": "unavailable", "reason": "Needs the original pack, its age and the mileage"}
     cap = capacity(vehicle)
     kwh = vehicle.get("pack_kwh") or (sum(cap) / 2 if cap else None)
-    car = {"make": vehicle.get("make"), "model": vehicle.get("model"), "year": vehicle.get("year"), "kwh": kwh, "readings": readings}
+    car = {"make": vehicle.get("make"), "model": vehicle.get("model"), "year": vehicle.get("year"), "kwh": kwh, "readings": readings,
+           "km_per_year": vehicle["miles"] * health_model.KM_PER_MILE / max(age, 0.5)}
     p = predict(params, car, age) if params else None
     if p:
         synthetic = bool(params.get("synthetic"))

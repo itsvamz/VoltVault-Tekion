@@ -94,4 +94,30 @@ Command: `.venv/bin/python -m scripts.ml.finals_proofs --only shape`. Report: `d
 
 ## 4. Synthetic harness
 
-**Placeholder.** Not yet evaluated.
+**Synthetic. This checks that the pipeline works. It is not real-world accuracy.**
+
+20,345 car and dealer pairs, 6 sharing dealers, fictional makes. Each estimate is compared with the true health the generator wrote, which the pipeline never reads.
+
+| Estimate | Error, all cars | Error, cars with no reading at their dealer | 80% range covers | Range width |
+| --- | --- | --- | --- | --- |
+| Model H only, no readings | 2.62 | 2.62 | 78.3% | 8.20 |
+| One dealer's readings | 1.90 | 2.65 | 83.9% | 6.36 |
+| All sharing dealers | 1.81 | 2.43 | 80.9% | 5.55 |
+
+- Cars with a battery reading: 61.0% at their own dealer, 66.5% at any sharing dealer.
+- Fault checks on the 1,000,000-row file: 6,401 of 6,600 injected faults caught (recall 97.0%, precision 99.6%). 25 good rows were stopped and 4 were changed by mistake, out of 103,400.
+
+| Fault | Injected | Caught | Missed |
+| --- | --- | --- | --- |
+| charge_as_health | 1,100 | 932 | 168 |
+| duplicate | 1,100 | 1,100 | 0 |
+| junk_dealer | 1,100 | 1,100 | 0 |
+| km_as_miles | 1,100 | 1,069 | 31 |
+| missing_vin | 1,100 | 1,100 | 0 |
+| out_of_order | 1,100 | 1,100 | 0 |
+
+What it misses: charge percentages typed under the normal health label with nothing else to give them away, and km readings on cars with too few visits to compare.
+
+One change was made after seeing a first run of this harness: cohorts ignored how far each car had driven, and cars with no reading came out worse (2.81) than Model H alone (2.62). Cohorts now use Model H's distance effect, which was learned on real cars. So this table is a check of the method, not an untouched test.
+
+Command: `DATABASE_URL=<local> .venv/bin/python -m scripts.synth.harness`, after loading `network_1m.csv.gz`.
