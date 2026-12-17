@@ -311,60 +311,61 @@ function Report({ r }: { r: Run }) {
           skipped. Customer names and phone numbers are dropped on the way in.
         </p>
       </section>
-      <section className="card" aria-labelledby="held-title">
-        <h2 id="held-title">
-          Rows held back: {n(held.reduce((a, [, c]) => a + c, 0))}
-        </h2>
-        {held.map(([reason, count]) => (
-          <details key={reason}>
-            <summary>
-              {REASON[reason] ?? reason}: <strong>{n(count)}</strong>
-            </summary>
-            <div
-              className="net-scroll"
-              tabIndex={0}
-              role="group"
-              aria-label={`Examples: ${REASON[reason] ?? reason}`}
-            >
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>Row</th>
-                    <th>Why it was held</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(r.examples?.[reason] ?? []).slice(0, 5).map((e) => (
-                    <tr key={e.row}>
-                      <td>{n(e.row)}</td>
-                      <td>{e.detail}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        ))}
-        {!held.length && <p>None.</p>}
-      </section>
-      {card && (
-        <section className="card" aria-labelledby="card-title">
-          <h2 id="card-title">
-            Fault check <Badge tone="amber">Synthetic</Badge>
+      <div className={card ? "net-pair" : undefined}>
+        <section className="card" aria-labelledby="held-title">
+          <h2 id="held-title">
+            Rows held back: {n(held.reduce((a, [, c]) => a + c, 0))}
           </h2>
-          <p>
-            We put {n(card.injected)} faults in this file on purpose. The checks
-            caught {n(card.caught)} ({pct(card.recall)}) and missed{" "}
-            {n(card.missed)}.
-          </p>
-          <FaultTable faults={card.faults} />
-          <p className="net-note">
-            {n(card.good_rows_stopped)} good rows were held by mistake and{" "}
-            {n(card.good_rows_changed)} changed by mistake, out of{" "}
-            {n(card.good_rows)}.
-          </p>
+          {held.map(([reason, count]) => (
+            <details key={reason}>
+              <summary>
+                {REASON[reason] ?? reason}: <strong>{n(count)}</strong>
+              </summary>
+              <div
+                className="net-scroll"
+                tabIndex={0}
+                role="group"
+                aria-label={`Examples: ${REASON[reason] ?? reason}`}
+              >
+                <table className="tbl">
+                  <thead>
+                    <tr>
+                      <th>Row</th>
+                      <th>Why it was held</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(r.examples?.[reason] ?? []).slice(0, 5).map((e) => (
+                      <tr key={e.row}>
+                        <td>{n(e.row)}</td>
+                        <td>{e.detail}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          ))}
+          {!held.length && <p>None.</p>}
         </section>
-      )}
+        {card && (
+          <section className="card" aria-labelledby="card-title">
+            <h2 id="card-title">
+              Fault check <Badge tone="amber">Synthetic</Badge>
+            </h2>
+            <p>
+              We put {n(card.injected)} faults in this file on purpose. The
+              checks caught {n(card.caught)} ({pct(card.recall)}) and missed{" "}
+              {n(card.missed)}.
+            </p>
+            <FaultTable faults={card.faults} />
+            <p className="net-note">
+              Of {n(card.good_rows)} good rows, {n(card.good_rows_stopped)} held
+              by mistake and {n(card.good_rows_changed)} changed by mistake.
+            </p>
+          </section>
+        )}
+      </div>
     </div>
   );
 }

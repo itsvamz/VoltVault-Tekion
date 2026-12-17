@@ -2,6 +2,8 @@
 
 Merging changes nothing for users: every flag is off. Do the steps below only when both of you agree. Nothing here has been done yet.
 
+The app works on a database without the new tables, with the flags off or on (`test_without_migration.py`), so the code can be merged before the database changes. Try the new function on a separate project first: [VERCEL_REHEARSAL.md](VERCEL_REHEARSAL.md).
+
 ## Before
 
 1. Merge the pull request. Check that the site works as before, with no new menu items.
@@ -31,7 +33,8 @@ Merging changes nothing for users: every flag is off. Do the steps below only wh
 11. `GET /api/health` answers as before.
 12. Sign in as manager, open Data Drop, use the sample. Expect 50,000 rows in, and 322 of 330 planted faults caught.
 13. Open EV-2505. The health range and the offer are the same as before.
-14. Run `scripts/smoke_deploy.py` without `--write`.
+14. Reset the demo before presenting. A sample that was already loaded shows "This file was already loaded" instead of the report.
+15. Run `scripts/smoke_deploy.py` without `--write`.
 
 ## Roll back
 

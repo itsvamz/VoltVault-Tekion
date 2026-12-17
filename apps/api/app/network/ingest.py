@@ -388,7 +388,7 @@ def process(dealer, run, bucket=None, as_of=None):
                 took("scorecard")
             seconds = round(time.perf_counter() - started, 2)
             report = dict(found, **totals, columns=plan, scorecard=card, timings=timings, seconds=seconds, rows_per_second=round(rows_in / seconds), as_of=str(as_of),
-                          disk_mb=round(disk / 1e6, 1), memory_mb=_memory_mb(), processors=os.cpu_count())
+                          disk_mb=round(disk / 1e6, 3), memory_mb=_memory_mb(), processors=os.cpu_count())
             try:
                 _save(dealer, run, status="done", stage="done", synthetic=synthetic, cars_scored=totals["scored"], finished_at=now(), report=report)
             except IntegrityError:  # the same file finished in another run a moment ago

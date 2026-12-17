@@ -63,7 +63,7 @@
 }
 .net-scroll .tbl td,
 .net-scroll .tbl th {
-  padding: 8px 14px 8px 0;
+  padding: 7px 14px 7px 0;
 }
 .net-scroll th.num {
   text-align: right;
@@ -94,6 +94,14 @@
   padding: 8px 10px;
   font-size: 13px;
   color: var(--ink);
+}
+@media (min-width: 1200px) {
+  .net-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s3);
+    align-items: start;
+  }
 }
 @media (max-width: 900px) {
   /* Nine items do not fit a phone: the bar scrolls instead of squeezing its labels. */

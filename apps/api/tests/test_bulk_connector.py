@@ -253,4 +253,4 @@ def test_one_wrong_odometer_does_not_get_the_next_visits_held(tmp_path):
     rows = car(2, 5)
     rows[3] = dict(rows[3], odometer=12)  # the same for one that is far too low
     r = load(rows, tmp_path, "low.csv")
-    assert r["quarantined"] == {"odometer_drop": 1} and stored("quarantine_row", "demo")[-1]["detail"].endswith("to 12.0 miles")
+    assert r["quarantined"] == {"odometer_drop": 1} and [x["detail"] for x in stored("quarantine_row", "demo") if x["run_id"] == r["run_id"]] == ["went from 46000.0 to 12.0 miles"]

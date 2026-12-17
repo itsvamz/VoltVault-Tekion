@@ -127,6 +127,11 @@ def write(r):
     lines += ["", "What it misses: charge percentages typed under the normal health label with nothing else to give them away, and some km readings, about half of them on cars with only one or two visits to compare. We add no rule that holds every surprisingly low value, because it would also hide packs that are really failing.", "",
               f"Seed {r['seed']}, drawn at random after the method and the shipped model file were frozen, and run once. The shipped row uses a model file learned on the earlier development seed. Development figures are in PROGRESS.md.", "",
               "Commands, on a local database: `python -m scripts.synth.tekion_network --size 1m --seed " + str(r["seed"]) + " --tag fresh`, `python -m scripts.synth.load_local data/synthetic/network_fresh.csv.gz`, `python -m scripts.synth.harness`.", ""]
+    lines += ["## 5. What did not work", "",
+              "- **A curve instead of a line.** The square root of age did not pass rule 9 on real cars: 2.234 points of error against 2.220 for the straight line (section 3). The line stays.",
+              "- **Pooling on the RWTH fleet cars is inconclusive.** Over nine cars it beats each car's own line by 1.86 points, but the interval, -0.50 to 5.01, includes zero. Assuming no change since the last test did better than both (section 2).",
+              "- **More cars stop helping at about 500.** Error is 2.23 with 500 real cars and 2.22 with 1,645 (section 1). More cars make the estimate steadier, not much more accurate.",
+              "- **Charge typed as health, with no other clue, still gets through:** " + f"{next(x['missed'] for x in f['faults'] if x['fault'] == 'charge_as_health'):,} of 1,100 in the synthetic file (section 4).", ""]
     PROOFS.write_text(PROOFS.read_text().split(MARK)[0] + "\n".join(lines))
 
 
