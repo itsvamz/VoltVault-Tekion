@@ -226,6 +226,12 @@ def test_the_trained_file_is_labelled_and_the_page_figures_are_current():
         assert all(x["low"] <= x["mean"] <= x["high"] for x in c["curve"])
 
 
+def test_the_trainer_refuses_real_dealers():
+    from scripts.ml.train_cohort import synthetic_only
+
+    assert synthetic_only({"a": {"synthetic": True}}) and not synthetic_only({"a": {"synthetic": True}, "b": {"synthetic": False}})
+
+
 def test_the_main_function_stays_small():
     """DuckDB and boto3 belong to api/ingest only (CLAUDE.md rule 11)."""
     main = "\n".join(x.split("#")[0] for x in (ROOT / "api/requirements.txt").read_text().lower().splitlines())

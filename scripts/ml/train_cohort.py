@@ -20,6 +20,7 @@ from apps.api.app.ml import cohort
 from apps.api.app.network import tables
 from apps.api.app.store import engine, now, today
 
+DATASETS = []  # no outside data set: synthetic dealers only, see main()
 HOLDOUT = 5
 
 
@@ -42,7 +43,8 @@ def read_cars(which):
     for d in which:
         with tables.writer(d) as c:
             for v in tables.rows(c, "SELECT vin, make, model, year, pack_kwh, in_service, odometer_km, modified_at, synthetic FROM vehicles WHERE dealer_id=:d AND source='bulk_export'", d=d):
-                car = cars.setdefault(v["vin"], {"make": v["make"], "model": v["model"], "year": v["year"], "kwh": v["pack_kwh"], "in_service": v["in_service"] or f"{v['year']}-07-01", "km": 0, "seen": "", "dated": set()})
+                car = cars.setdefault(v["vin"], {"make": v["make"], "model": v["model"], "year": v["year"], "kwh": v["pack_kwh"], "in_service": v["in_service"] or f"{v['year']}-07-01", "km": 0, "seen": "", "synthetic": True, "dated": set()})
+                car["synthetic"] = car["synthetic"] and bool(v["synthetic"])
                 if (v["odometer_km"] or 0) >= car["km"]:
                     car.update(km=v["odometer_km"] or 0, seen=v["modified_at"])
                 synthetic = synthetic or bool(v["synthetic"])
@@ -53,6 +55,10 @@ def read_cars(which):
         car["km_per_year"] = car["km"] / max(0.5, years(car["in_service"], car["seen"]))
         car["readings"] = [(years(car["in_service"], d), h, s) for d, h, s in car["dated"]]
     return cars, synthetic
+
+
+def synthetic_only(cars):
+    return all(c["synthetic"] for c in cars.values())
 
 
 def train(cars):
@@ -72,6 +78,8 @@ def main():
     if engine.url.host not in (None, "", "localhost", "127.0.0.1"):
         sys.exit("This database is not on this machine. Stopping.")
     cars, synthetic = read_cars(dealers())
+    if not cars or not synthetic_only(cars):
+        sys.exit("Synthetic dealers only. Sharing in the ledger is not consent to train: real dealers' readings go through governance.training_rows first.")
     params = train(cars)
     for kind in ("cohorts", "makes"):
         params[kind] = {k: {a: round(b, 4) for a, b in g.items()} for k, g in params[kind].items()}
