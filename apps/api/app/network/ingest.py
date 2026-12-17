@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import shutil
+import sys
 import tempfile
 import time
 import uuid
@@ -304,6 +305,14 @@ def sha256(path):
     return h.hexdigest()
 
 
+def _memory_mb():
+    """The most memory this process has held."""
+    import resource
+
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return round(peak / (1 << 20 if sys.platform == "darwin" else 1 << 10))
+
+
 def process(dealer, run, bucket=None, as_of=None):
     """Load the run's file. Returns the finished run; problems end in its status, not an exception."""
     row = get(dealer, run)
@@ -314,7 +323,7 @@ def process(dealer, run, bucket=None, as_of=None):
     as_of = as_of or today()
     bucket = bucket or storage.store()
     started = time.perf_counter()
-    timings, last = {}, started
+    timings, last, disk = {}, started, 0
 
     def step(name):
         nonlocal last
@@ -322,7 +331,9 @@ def process(dealer, run, bucket=None, as_of=None):
         last = time.perf_counter()
 
     def took(name):
+        nonlocal disk
         timings[name] = round(time.perf_counter() - last, 2)
+        disk = max(disk, sum(f.stat().st_size for f in Path(folder).rglob("*") if f.is_file()))
 
     with tempfile.TemporaryDirectory(prefix="voltvault-ingest-", ignore_cleanup_errors=True) as folder:
         db = None
@@ -376,7 +387,8 @@ def process(dealer, run, bucket=None, as_of=None):
                 card = scorecard(db, Path(folder) / "manifest.csv")
                 took("scorecard")
             seconds = round(time.perf_counter() - started, 2)
-            report = dict(found, **totals, columns=plan, scorecard=card, timings=timings, seconds=seconds, rows_per_second=round(rows_in / seconds), as_of=str(as_of))
+            report = dict(found, **totals, columns=plan, scorecard=card, timings=timings, seconds=seconds, rows_per_second=round(rows_in / seconds), as_of=str(as_of),
+                          disk_mb=round(disk / 1e6, 1), memory_mb=_memory_mb(), processors=os.cpu_count())
             try:
                 _save(dealer, run, status="done", stage="done", synthetic=synthetic, cars_scored=totals["scored"], finished_at=now(), report=report)
             except IntegrityError:  # the same file finished in another run a moment ago

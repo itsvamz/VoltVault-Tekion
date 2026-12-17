@@ -64,6 +64,7 @@ def test_a_clean_file_is_loaded_and_scored(tmp_path):
     petrol = [visit(90 + i, 0, fuelType="GASOLINE") for i in range(5)]
     r = load(car(1) + petrol + car(2), tmp_path)
     assert r["status"] == "done" and r["rows_in"] == 13 and r["rows_clean"] == 8
+    assert r["report"]["disk_mb"] > 0 and r["report"]["memory_mb"] > 20 and r["report"]["processors"] >= 1
     assert r["report"]["not_ev"] == 5 and r["quarantined"] == {} and r["cars_scored"] == 2 and r["synthetic"] == 1
     assert {v["vin"]: round(v["odometer_km"] / ingest.KM) for v in stored("vehicles")} == {vin(1): 49000, vin(2): 49000}
     readings = stored("battery_readings")
