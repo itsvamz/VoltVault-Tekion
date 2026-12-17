@@ -79,3 +79,33 @@ The development report is kept in `docs/ml/reports/finals_synthetic_dev.json`.
 | Playwright | 24 | 0 | 1 |
 
 The generator's 8 tests passed separately. An earlier run had failures: two browser tests while the laptop was asleep, one new test that relied on row order (fixed), and an older rate-limit test that fails if the clock passes a full minute between its calls (not changed).
+
+## 17 Dec 2026, night: merged with the new `main`
+
+`main` (`0bf7a43`, the semifinal release with price rule v3) was merged into this branch.
+
+- **EV-2505 did not change** after the demo reading: 81 to 87%, $10,727 to $11,006. Before the reading, the top of the range is $11,169 instead of $11,170.
+- **Flags off:** all 120 recorded answers match the new `main`. `fleet_digest.json` was recorded again from `main`, because price rule v3 and the new life chances changed 117 of them there.
+- **Synthetic numbers stand.** The trained health model has the same values. The generator gives the same 50,000-row file.
+
+### Fixed while merging
+
+- **A leaving dealer.** The new deletion job did not know the network's tables and files. It now deletes shared readings, loads, scores and export files, with every stored version. The API's own deletion removes the rows.
+- **Separate database users.** The roles step took the network's rights away. It now gives them out again.
+- **Database sessions** on two network routes now close before the reply, as everywhere else.
+- **The real-car file left the repo.** The generator now uses a small file of quantiles, and three proof tests need `ML_DATABASE_URL`. They were run once by hand on the original 2,742 rows and pass.
+- **Security headers** are also sent by the ingest function.
+
+### Tests
+
+| Suite | Passed | Failed | Skipped |
+| --- | --- | --- | --- |
+| pytest, SQLite | 582 | 0 | 91 |
+| pytest, PostgreSQL 17.5 | 658 | 0 | 15 |
+| Playwright | 27 | 0 | 1 |
+| Smoke, flags off and on | 13 and 13 | 0 | |
+
+### Needs the team
+
+- The landing page (`facts.ts`) and TECH_PLAN rule 13 still show the counts from `main`: 520 and 23.
+- Two files are numbered 004: `004_battery_network.sql` (this work, by hand) and Alembic's `0004_core_schema_part_2.py`. They are not related.

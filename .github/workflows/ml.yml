@@ -1,0 +1,43 @@
+# Rebuilds the training tables from the published open files on an empty database.
+# This repository is public and so are its logs: open data only, no keys, never dealer data.
+name: Training data
+on:
+  push:
+    branches: [semifinal]
+    paths: ["scripts/ml/**", "scripts/train_health_model.py", "ml_migrations/**", "dbt_ml/**", "alembic_ml.ini", "requirements-ml.txt", "apps/api/app/ml/**", "apps/api/app/platform/governance.py", "apps/api/tests/test_training_*.py", ".github/workflows/ml.yml"]
+  pull_request:
+    paths: ["scripts/ml/**", "scripts/train_health_model.py", "ml_migrations/**", "dbt_ml/**", "alembic_ml.ini", "requirements-ml.txt", "apps/api/app/ml/**", "apps/api/app/platform/governance.py", "apps/api/tests/test_training_*.py", ".github/workflows/ml.yml"]
+permissions:
+  contents: read
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ML_DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/postgres
+      ML_TEST_DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            apps/api/requirements*
+            requirements-ml.txt
+      - run: pip install -r apps/api/requirements-dev.txt $(grep -E '^(dbt-|pyiceberg|pyarrow|numpy)' requirements-ml.txt)
+      - run: python -m scripts.ml.pipeline all
+      - name: A second run changes nothing
+        run: python -m scripts.ml.pipeline all | tee again.txt && test "$(grep -c " 0 added" again.txt)" = 2 && test "$(grep -c unchanged again.txt)" = 3
+      - name: Same dataset versions as the team's database
+        run: python -m scripts.ml.pipeline status | tee status.txt && grep -q health-bev-6c39779101dc status.txt && grep -q health-phev-a99078d0ef90 status.txt && grep -q life-rwth-6870633f5192 status.txt
+      # Includes rebuilding the model in use from its dataset and comparing it with the shipped file.
+      - run: python -m pytest apps/api/tests/test_training_data.py apps/api/tests/test_training_tekion.py apps/api/tests/test_training_listings.py apps/api/tests/test_measurement.py apps/api/tests/test_ml_evaluation.py -q -rs

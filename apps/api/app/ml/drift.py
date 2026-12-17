@@ -1,7 +1,7 @@
-"""Drift monitoring for Model H (TECH_PLAN production requirements). Pure Python.
+"""Drift monitoring for Model H (TECH_PLAN production requirements).
 
-Each confirmed diagnostic-tool or independent battery test is compared with what Model H
-predicted for that car at the reading's date and odometer, from age and mileage alone.
+Each confirmed battery test (an independent test or a measured capacity, never the car's own
+BMS value: measurement.py) is compared with what Model H predicted for that car at the reading's date and odometer, from age and mileage alone.
 Over the latest WINDOW tests:
 - coverage: share of tests inside Model H's 80% range;
 - average error: mean absolute gap between the test and Model H's estimate.
@@ -16,15 +16,19 @@ a separate "pipeline test" so the plumbing can be shown, but they never set the 
 never raise an alert and are never model performance (CLAUDE.md rule 10).
 """
 
+import uuid
 from datetime import date
 
+from sqlalchemy import text
+
 from .. import health_model
+from ..measurement import app_method, is_label
 from ..registry import registry
+from ..store import now
 
 WINDOW = 200
 MIN_COVERAGE = 0.75
 MAX_ERROR_RISE = 0.20
-TEST_SOURCES = {"OEM diagnostic tool", "Independent test"}
 
 
 def reference():
@@ -47,7 +51,7 @@ def eligible(reading, vehicle):
         reading.get("state") == "confirmed"
         and reading.get("measurement") == "health"
         and reading.get("basis") == "usable capacity"
-        and reading.get("source") in TEST_SOURCES
+        and is_label(app_method(reading))
         and reading.get("pack") == "original"
         and vehicle.get("pack") != "replacement"
         and isinstance(reading.get("miles"), (int, float))
@@ -132,13 +136,29 @@ def drift(vehicles, readings):
         model="H",
         window=WINDOW,
         target=WINDOW,
-        headline=f"Monitoring ready: {n} of {WINDOW} real diagnostic tests",
+        headline=f"Monitoring ready: {n} of {WINDOW} real battery tests",
         reference=ref,
         thresholds={"min_coverage": MIN_COVERAGE, "max_error": max_error},
         note=(
-            "No real diagnostic tests yet, so there is no coverage figure and no alert."
+            "No real battery tests yet, so there is no coverage figure and no alert."
             if not n
             else f"{n} real confirmed test{'s' if n != 1 else ''} so far; a coverage figure from under {WINDOW} tests is uncertain."
         ),
         pipeline_test=pipeline,
     )
+
+
+def mark(s, dealer, result):
+    """Past its limit on real tests: ask for a retrain. One open mark per dealer is enough.
+    Returns True when a mark was added. Retraining itself stays a person's decision."""
+    if result["status"] != "alert":
+        return False
+    open_mark = text("SELECT 1 FROM retrain_marks WHERE model='H' AND dealer_id=:d AND done_at IS NULL AND reason LIKE 'Drift:%'")
+    if s.execute(open_mark, {"d": dealer}).first():
+        return False
+    tests = f"{result['readings']} real battery test{'s' if result['readings'] != 1 else ''}"
+    s.execute(
+        text("INSERT INTO retrain_marks (id, model, reason, dealer_id, marked_at) VALUES (:i, 'H', :r, :d, :t)"),
+        {"i": uuid.uuid4().hex, "r": f"Drift: {'; '.join(result['alerts'])} ({tests}, latest {result['latest']})", "d": dealer, "t": now()},
+    )
+    return True

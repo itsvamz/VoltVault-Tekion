@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Model P end to end (Turn 8): export -> evaluate -> train -> registry.
+# Model P end to end (Turn 8): load consented trade-ins -> evaluate -> train -> registry.
 #
 #   DATABASE_URL=... ./scripts/ml/run_model_p.sh             # real trade-ins: writes the report,
 #                                                            # model_p.json and the registry
@@ -22,7 +22,9 @@ if [[ "${1:-}" == "--synthetic" ]]; then
   exit 0
 fi
 
-.venv/bin/python -m scripts.ml.export_trade_ins
+.venv-ml/bin/python -m scripts.ml.pipeline tekion
+.venv-ml/bin/python -m scripts.ml.pipeline check
+.venv-ml/bin/python -m scripts.ml.pipeline build
 .venv-ml/bin/python -m scripts.ml.evaluate_model_p
 .venv-ml/bin/python -m scripts.ml.train_model_p
 .venv/bin/python -m scripts.ml.build_registry

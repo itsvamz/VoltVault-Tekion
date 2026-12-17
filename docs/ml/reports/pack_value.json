@@ -1,0 +1,81 @@
+{
+ "question": "How many percent more do sellers ask for 1% more battery capacity, inside one model?",
+ "dataset": "adverts-ev-0413e4fd4295",
+ "adverts": 538,
+ "models": {
+  "audi|e tron": {
+   "71.0": 57,
+   "95.0": 54
+  },
+  "bmw|i3": {
+   "22.0": 7,
+   "42.0": 13
+  },
+  "bmw|ix": {
+   "112.0": 6,
+   "77.0": 9
+  },
+  "ford|mustang mach e": {
+   "99.0": 15,
+   "75.0": 9
+  },
+  "hyundai|ioniq 5": {
+   "72.6": 43,
+   "58.0": 10
+  },
+  "hyundai|kona": {
+   "64.0": 40,
+   "39.2": 23
+  },
+  "nissan|leaf": {
+   "30.0": 6,
+   "40.0": 70,
+   "62.0": 19
+  },
+  "porsche|taycan": {
+   "83.7": 43,
+   "93.4": 77,
+   "105.0": 5
+  },
+  "renault|zoe": {
+   "22.0": 8,
+   "41.0": 15,
+   "52.0": 9
+  }
+ },
+ "spec_sheet": {
+  "source": "ev-specs-2025",
+  "models_with_two_sizes_listed": [
+   "porsche|taycan"
+  ],
+  "used": false
+ },
+ "estimate": 0.357,
+ "interval_90": [
+  0.254,
+  0.531
+ ],
+ "includes_zero": false,
+ "without_power": {
+  "estimate": 0.531,
+  "interval_90": [
+   0.429,
+   0.69
+  ]
+ },
+ "euros_per_kwh": {
+  "estimate": 202,
+  "low": 144,
+  "high": 300
+ },
+ "leaving_out_one_model": [
+  0.272,
+  0.406
+ ],
+ "adverts_that_state_battery_health": 61,
+ "limits": [
+  "A bigger pack usually comes with a better trim, so part of any effect is the trim",
+  "New-pack size is not the same as capacity lost with age",
+  "Asking prices"
+ ]
+}

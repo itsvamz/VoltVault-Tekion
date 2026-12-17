@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 REPORTS = ROOT / "docs/ml/reports"
 HEALTH = ROOT / "apps/api/app/data/health_model.json"
 OUT = ROOT / "apps/api/app/data/model_registry.json"
-AGENT_VERSION = "appraisal-agent-v1"  # apps/api/app/agent/__init__.py VERSION; a test keeps them equal
+AGENT_VERSION = "appraisal-agent-v2"  # apps/api/app/agent/__init__.py VERSION; a test keeps them equal
 WILSON = ("inside", "coverage_wilson")
 KEYS = ("mean_abs_error", "mean_abs_error_ci", "coverage", "coverage_ci", "mean_width", "mean_width_ci")
 
@@ -59,7 +59,7 @@ def challenger(model_id, name, role, report, method, training, domain):
     }
 
 
-def life(method):
+def life(method, selection=None):
     """Held-out block for a remaining-life method from docs/ml/reports/model_l.json."""
     path = REPORTS / "model_l.json"
     r = json.loads(path.read_text())
@@ -83,7 +83,7 @@ def life(method):
         },
         "watch": r["watch"],
         "cross_validation": None,
-        "selection": r["selection"] if method == "model_l" else None,
+        "selection": r[selection] if selection else None,
         "baselines": baselines,
     }
 
@@ -99,9 +99,12 @@ def main():
         "powertrain": "Battery-electric only",
     }
     l_params = json.loads((ROOT / "apps/api/app/data/model_l.json").read_text())
+    l2_params = json.loads((ROOT / "apps/api/app/data/model_l2.json").read_text())
     life_report = json.loads((REPORTS / "model_l.json").read_text())
     knee = json.loads((REPORTS / "knee_research.json").read_text())
     p_report = json.loads((REPORTS / "model_p.json").read_text())
+    value = json.loads((REPORTS / "car_value.json").read_text())
+    new, old = (value["plain"][m]["all"] for m in ("lightgbm", "regression"))
     p_params = json.loads((ROOT / "apps/api/app/data/model_p.json").read_text())
     zenodo = {"datasets": ["zenodo-22643868"], "cars": h["split"]["train"] + h["split"]["calibration"] + h["split"]["test"]}
     not_evaluated = {"baselines": None, "report": None, "held_out": None, "cross_validation": None, "selection": None, "note": "Not yet evaluated"}
@@ -131,9 +134,12 @@ def main():
         challenger("H-lgbm-reading", "Battery health: quantile LightGBM with reading", "Challenger to the reading correction", "h_lgbm_reading",
                    "Quantile LightGBM with the BMS reading as a fifth input (monotonic: a higher reading never lowers health); conformal margin per age group",
                    dict(zenodo, rows_used="train split, seed 20261204"), domain),
+        challenger("H-hybrid", "Battery health: LightGBM under 7 years, linear from 7, with reading", "Challenger to the reading correction", "h_hybrid_reading",
+                   "Quantile LightGBM with the BMS reading for cars under 7 years; the model in use from 7 years, where the data has only 111 cars; conformal margin per age group",
+                   dict(zenodo, rows_used="train split, seed 20261204"), domain),
         challenger("H-bayes", "Battery health: hierarchical Bayesian", "Challenger to Model H, no reading", "h_bayes",
                    "PyMC hierarchy fleet, powertrain (BEV, PHEV), pack band (no make or model in the data); noise per age group; posterior predictive 80% range",
-                   dict(zenodo, rows_used="train split, seed 20261204, plus the file's 429 PHEV cars for training only"), domain),
+                   dict(zenodo, rows_used="train split, seed 20261204, plus the file's 428 usable PHEV cars for training only"), domain),
         challenger("H-bayes-reading", "Battery health: hierarchical Bayesian with reading", "Challenger to the reading correction", "h_bayes_reading",
                    "The Bayesian estimate fused with the BMS reading by a learned bias and noise; posterior 80% range",
                    dict(zenodo, rows_used="train split, seed 20261204"), domain),
@@ -145,14 +151,24 @@ def main():
                    dict(zenodo, rows_used="train split, seed 20261204"), domain),
         {
             "id": "L", "name": "Remaining life", "role": "Years and miles to 80% and 70%, with ranges",
-            "version": "bayes-v1 / remaining-life-v2", "status": "in_use",
+            "version": "bayes-v1 / remaining-life-v2", "status": "retired" if life_report["selection_v2"]["passes"] else "in_use",
             "method": "Bayesian line: Model H's expectation for this car as the prior, updated by its confirmed readings; life from the forecast's crossing times",
             "training": {"datasets": ["zenodo-22643868"], "note": "The prior comes from Model H. Held-out test on the fleet cars is anchored at each car's first test, because their in-service dates are not in the data"},
             "domain": domain,
             **life("bayes_line"),
             "note": "{inside} of {rows} held-out tests fell inside its 80% range. Nine cars cannot support a model change".format(
                 inside=life_report["methods"]["bayes_line"]["inside"], rows=life_report["methods"]["bayes_line"]["rows"]),
-            "planned": "Model L (Kalman filter) was tested but did not pass rule 9 on the labelled fleet cars",
+            "planned": "Version 2 (below) takes over once it passes the selection rule",
+        },
+        {
+            "id": "L-v2", "name": "Remaining life: wear rate from used EVs", "role": "Challenger to the Bayesian line: the same line, with the spread of wear rates learned",
+            "version": l2_params["version"], "status": l2_params["status"],
+            "method": "Kalman filter on health and wear rate. The wear rate and how much it differs between cars come from a PyMC regression by pack band, so the range widens with time; test noise learned with OKF on repeat tests",
+            "training": {"datasets": l2_params["datasets"], "cars": l2_params["wear"]["train_cars"], "note": l2_params["note"]},
+            "domain": domain,
+            **life("model_l2", "selection_v2"),
+            "note": ("Passed the selection rule" if l2_params["status"] == "in_use" else "Lost rule 9: " + "; ".join(failed(life_report["selection_v2"]["reasons"])))
+            + ". Interval score (lower is better) {} against {}".format(life_report["methods"]["model_l2"]["interval_score"], life_report["methods"]["bayes_line"]["interval_score"]),
         },
         {
             "id": "L-kalman", "name": "Remaining life: Kalman filter challenger", "role": "Challenger to the Bayesian line: years and miles to 80% and 70%, route chances",
@@ -160,7 +176,7 @@ def main():
             "method": "Two-state Kalman filter (health, ageing rate). Reading and process noise learned with OKF on labelled capacity tests; prior ageing rate from the same cars",
             "training": {"datasets": l_params["datasets"], "cars": l_params["labelled_vehicles"], "note": l_params["note"]},
             "domain": l_params["domain"],
-            **life("model_l"),
+            **life("model_l", "selection"),
             "planned": "Re-test on Tekion repeat service tests; the usage adjuster (LightGBM) was not kept",
         },
         {
@@ -173,8 +189,8 @@ def main():
         },
         {
             "id": "P", "name": "Fair trade-in price", "role": "Battery adjustment to trade-in value; 90% offer range",
-            "version": "forecast-pricing-v2", "status": "in_use",
-            "method": "Rule: (forecast health in 3 years - typical car of the same age and mileage) x pack kWh x replacement cost per kWh / 100. Dealer sales calibration after 300 measured sales",
+            "version": "forecast-pricing-v3", "status": "in_use",
+            "method": "Rule: capacity lost in 3 years, down to 70%, x pack kWh x replacement cost per kWh / 100, plus the chance of falling below 70% without warranty cover x the cost of a new pack, minus the same for a typical car. Dealer sales calibration after 300 measured sales",
             "training": {"datasets": [], "note": "No training data: a dealer policy rule. BNEF pack price as the default cost per kWh (a lower bound)."},
             "domain": {"note": "Any car with a known pack size; otherwise a flat dealer rate"},
             **not_evaluated,
@@ -188,6 +204,18 @@ def main():
             "domain": {"note": "Not trained"} if p_params.get("status") != "in_use" else {"models": sorted(p_report["gate"]["per_model"])},
             **dict(not_evaluated, note=p_report["reason"].replace("; the plan needs", ". The plan needs")),
             "planned": "Train and test once 300 measured trade-ins arrive; hold out the latest 3 months",
+        },
+        {
+            "id": "P-car-value", "name": "Car value from adverts", "role": "What sellers ask for a car like this one: a possible reference beside the manager's starting value",
+            "version": value["version"], "status": "challenger",
+            "method": "Quantile LightGBM on the asking price: make, model, age, mileage, power and country; tested against a plain regression",
+            "training": {"datasets": ["autoscout24-2025-11", "germany-used-cars-2023"], "note": f"{value['dataset']['used']:,} used electric cars"},
+            "domain": {"note": "European asking prices in euros, not US trade-in values"},
+            **dict(not_evaluated, report="docs/ml/reports/car_value.json",
+                   tested=f"{new['median_error_percent']}% median price error",
+                   note=f"{new['median_error_percent']}% median price error against {old['median_error_percent']}% for the regression, on cars it had not seen. "
+                        f"Lost rule 9: {'; '.join(failed(value['reasons'])[:1])}"),
+            "planned": "Recent prices from the dealer's own country",
         },
         {
             "id": "agent", "name": "Appraisal agent", "role": "Runs H, L and P, drafts the explanation and waits for a manager's approval before anything goes to Tekion",

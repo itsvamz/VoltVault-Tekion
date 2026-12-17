@@ -1,10 +1,11 @@
 {
  "model": "model_l",
  "version": "model-l-v1",
- "as_of": "2026-12-15",
+ "as_of": "2026-12-17",
  "datasets": [
   "bev-commercial-fleets"
  ],
+ "dataset_version": "life-rwth-6870633f5192",
  "held_out": {
   "label": "9 RWTH fleet vehicles (Germany, 2014 to 2016), leave one vehicle out, last reading hidden",
   "vehicles": 9,
@@ -13,6 +14,81 @@
  },
  "range": "80%",
  "methods": {
+  "model_l2": {
+   "cars": 9,
+   "rows": 9,
+   "mean_abs_error": 3.264,
+   "mean_abs_error_ci": [
+    1.62,
+    5.256
+   ],
+   "coverage": 0.778,
+   "coverage_ci": [
+    0.444,
+    1.0
+   ],
+   "mean_width": 12.871,
+   "mean_width_ci": [
+    12.245,
+    13.393
+   ],
+   "by_age_group": [
+    {
+     "from_years": 0,
+     "cars": 9,
+     "rows": 9,
+     "mean_abs_error": 3.264,
+     "mean_abs_error_ci": [
+      1.626,
+      5.176
+     ],
+     "coverage": 0.778,
+     "coverage_ci": [
+      0.444,
+      1.0
+     ],
+     "mean_width": 12.871,
+     "mean_width_ci": [
+      12.168,
+      13.391
+     ]
+    },
+    {
+     "from_years": 3,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 4,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 5,
+     "cars": 0,
+     "rows": 0
+    },
+    {
+     "from_years": 7,
+     "cars": 0,
+     "rows": 0
+    }
+   ],
+   "inside": 7,
+   "interval_score": 17.318,
+   "coverage_wilson": [
+    0.453,
+    0.937
+   ],
+   "improvement_vs_in_use": {
+    "improvement": 1.112,
+    "ci": [
+     -0.15,
+     2.456
+    ]
+   },
+   "name": "Model L version 2 (wear rate from used EVs)"
+  },
   "model_l": {
    "cars": 9,
    "rows": 9,
@@ -74,6 +150,7 @@
     }
    ],
    "inside": 7,
+   "interval_score": 30.399,
    "coverage_wilson": [
     0.453,
     0.937
@@ -148,6 +225,7 @@
     }
    ],
    "inside": 7,
+   "interval_score": 28.719,
    "coverage_wilson": [
     0.453,
     0.937
@@ -222,6 +300,7 @@
     }
    ],
    "inside": 4,
+   "interval_score": 27.057,
    "coverage_wilson": [
     0.189,
     0.733
@@ -289,6 +368,7 @@
     }
    ],
    "inside": 7,
+   "interval_score": 26.276,
    "coverage_wilson": [
     0.453,
     0.937
@@ -363,6 +443,7 @@
     }
    ],
    "inside": 7,
+   "interval_score": 50.752,
    "coverage_wilson": [
     0.453,
     0.937
@@ -380,6 +461,68 @@
  "one_step_ahead": {
   "note": "Every reading after a car's first, predicted from the readings before it. Secondary; not used for selection.",
   "methods": {
+   "model_l2": {
+    "cars": 9,
+    "rows": 18,
+    "mean_abs_error": 4.014,
+    "mean_abs_error_ci": [
+     2.666,
+     5.574
+    ],
+    "coverage": 0.778,
+    "coverage_ci": [
+     0.533,
+     1.0
+    ],
+    "mean_width": 13.094,
+    "mean_width_ci": [
+     12.38,
+     13.642
+    ],
+    "by_age_group": [
+     {
+      "from_years": 0,
+      "cars": 9,
+      "rows": 18,
+      "mean_abs_error": 4.014,
+      "mean_abs_error_ci": [
+       2.736,
+       5.567
+      ],
+      "coverage": 0.778,
+      "coverage_ci": [
+       0.533,
+       1.0
+      ],
+      "mean_width": 13.094,
+      "mean_width_ci": [
+       12.385,
+       13.62
+      ]
+     },
+     {
+      "from_years": 3,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 4,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 5,
+      "cars": 0,
+      "rows": 0
+     },
+     {
+      "from_years": 7,
+      "cars": 0,
+      "rows": 0
+     }
+    ],
+    "name": "Model L version 2 (wear rate from used EVs)"
+   },
    "model_l": {
     "cars": 9,
     "rows": 18,
@@ -712,6 +855,25 @@
    "Coverage is no lower overall"
   ]
  },
+ "selection_v2": {
+  "incumbent": "bayes_line",
+  "passes": false,
+  "reasons": [
+   "Average error 3.264 is at least 5% below 4.375",
+   "The improvement's 95% interval [-0.15, 2.456] does not exclude zero",
+   "The range is wider (12.871 vs 5.855)",
+   "Coverage is no lower overall"
+  ],
+  "beats_baselines": {
+   "bayes_line": true,
+   "fleet_slope": true,
+   "car_line": true
+  }
+ },
+ "wear_rate": {
+  "version": "wear-rate-v1",
+  "dataset_version": "health-bev-6c39779101dc"
+ },
  "adjuster": {
   "incumbent": "model_l",
   "passes": false,
@@ -741,47 +903,56 @@
   {
    "held_out": "rwth-Smart-1",
    "capacity_test_sd": 4.476,
-   "rate_process_var": 0.00205
+   "rate_process_var": 0.00205,
+   "v2_capacity_test_sd": 4.516
   },
   {
    "held_out": "rwth-Smart-2",
    "capacity_test_sd": 4.6,
-   "rate_process_var": 0.00236
+   "rate_process_var": 0.00236,
+   "v2_capacity_test_sd": 4.762
   },
   {
    "held_out": "rwth-Smart-3",
    "capacity_test_sd": 2.781,
-   "rate_process_var": 57.20388
+   "rate_process_var": 57.20388,
+   "v2_capacity_test_sd": 3.829
   },
   {
    "held_out": "rwth-Smart-4",
    "capacity_test_sd": 4.328,
-   "rate_process_var": 0.00124
+   "rate_process_var": 0.00124,
+   "v2_capacity_test_sd": 4.516
   },
   {
    "held_out": "rwth-Smart-5",
    "capacity_test_sd": 4.252,
-   "rate_process_var": 0.00195
+   "rate_process_var": 0.00195,
+   "v2_capacity_test_sd": 4.416
   },
   {
    "held_out": "rwth-Smart-6",
    "capacity_test_sd": 4.344,
-   "rate_process_var": 0.00157
+   "rate_process_var": 0.00157,
+   "v2_capacity_test_sd": 4.474
   },
   {
    "held_out": "rwth-iMiEV-1",
    "capacity_test_sd": 4.646,
-   "rate_process_var": 0.00289
+   "rate_process_var": 0.00289,
+   "v2_capacity_test_sd": 4.73
   },
   {
    "held_out": "rwth-iOn-1",
    "capacity_test_sd": 3.622,
-   "rate_process_var": 0.00019
+   "rate_process_var": 0.00019,
+   "v2_capacity_test_sd": 3.8
   },
   {
    "held_out": "rwth-iOn-2",
    "capacity_test_sd": 4.223,
-   "rate_process_var": 0.00074
+   "rate_process_var": 0.00074,
+   "v2_capacity_test_sd": 4.383
   }
  ],
  "per_car": [
@@ -789,6 +960,7 @@
    "car": "rwth-Smart-1",
    "y": 85.56,
    "t": 1.94,
+   "model_l2": 93.15,
    "model_l": 91.47,
    "model_l_usage": 91.01,
    "bayes_line": 91.56,
@@ -799,6 +971,7 @@
    "car": "rwth-Smart-2",
    "y": 97.34,
    "t": 1.69,
+   "model_l2": 96.25,
    "model_l": 96.9,
    "model_l_usage": 94.43,
    "bayes_line": 95.76,
@@ -809,6 +982,7 @@
    "car": "rwth-Smart-3",
    "y": 90.23,
    "t": 1.4,
+   "model_l2": 90.84,
    "model_l": 78.11,
    "model_l_usage": 77.64,
    "bayes_line": 87.13,
@@ -819,6 +993,7 @@
    "car": "rwth-Smart-4",
    "y": 97.18,
    "t": 1.08,
+   "model_l2": 95.95,
    "model_l": 95.0,
    "model_l_usage": 101.12,
    "bayes_line": 96.39,
@@ -829,6 +1004,7 @@
    "car": "rwth-Smart-5",
    "y": 96.74,
    "t": 1.08,
+   "model_l2": 94.32,
    "model_l": 92.47,
    "model_l_usage": 95.75,
    "bayes_line": 91.4,
@@ -839,6 +1015,7 @@
    "car": "rwth-Smart-6",
    "y": 93.3,
    "t": 1.59,
+   "model_l2": 93.94,
    "model_l": 90.47,
    "model_l_usage": 88.57,
    "bayes_line": 92.43,
@@ -849,6 +1026,7 @@
    "car": "rwth-iMiEV-1",
    "y": 100.0,
    "t": 1.94,
+   "model_l2": 96.61,
    "model_l": 99.09,
    "model_l_usage": 98.26,
    "bayes_line": 97.61,
@@ -859,6 +1037,7 @@
    "car": "rwth-iOn-1",
    "y": 100.0,
    "t": 1.59,
+   "model_l2": 91.54,
    "model_l": 84.05,
    "model_l_usage": 86.03,
    "bayes_line": 86.33,
@@ -869,6 +1048,7 @@
    "car": "rwth-iOn-2",
    "y": 93.01,
    "t": 0.59,
+   "model_l2": 96.94,
    "model_l": 97.24,
    "model_l_usage": 99.41,
    "bayes_line": 98.64,

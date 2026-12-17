@@ -68,6 +68,8 @@ import {
   qc,
   api,
   money,
+  moneyRange,
+  percent,
   date,
   interval,
   monthsLabel,
@@ -676,7 +678,7 @@ export function Dashboard() {
                 {needing === 1 ? "s" : ""} attention
               </strong>
               <small>
-                Limited evidence — capture more readings or review existing
+                Limited evidence: capture more readings or review existing
                 evidence
               </small>
             </div>
@@ -782,7 +784,7 @@ export function Dashboard() {
           </div>
           <div className="dash-kpi">
             <span className="dash-kpi-num">{recentlyRead.length}</span>
-            <span className="dash-kpi-label">Read this month</span>
+            <span className="dash-kpi-label">Read in 30 days</span>
           </div>
           <div className="dash-kpi">
             <span className="dash-kpi-num">{avg}%</span>
@@ -1057,7 +1059,7 @@ export function Dashboard() {
                   <th>Vehicle</th>
                   <th className="num">Health</th>
                   <th>Status</th>
-                  <th>Generated</th>
+                  <th className="num">Generated</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -1515,7 +1517,7 @@ export function Detail() {
       )}
       {role !== "sales" && v.evidence_state === "baseline_only" && (
         <div className="warning">
-          Acquisition baseline only — no dealer service history yet. The next
+          Acquisition baseline only: no dealer service history yet. The next
           service reading starts the trend a buyer can actually verify.
         </div>
       )}
@@ -1763,8 +1765,8 @@ export function Detail() {
               {v.activity.length ? (
                 v.activity.map((e) => (
                   <p key={e.id}>
-                    {e.action}
-                    <small>
+                    {e.action}{" "}
+                    <small className="line-note">
                       {e.actor} · {date(e.at)}
                     </small>
                   </p>
@@ -1800,7 +1802,7 @@ export function Detail() {
                 </span>
                 <strong>
                   {v.recommendation.adjustment
-                    ? v.recommendation.adjustment.map(money).join(" to ")
+                    ? moneyRange(v.recommendation.adjustment)
                     : "Pending"}
                 </strong>
               </div>
@@ -1815,7 +1817,7 @@ export function Detail() {
                 </small>
                 <strong>
                   {v.recommendation.interval
-                    ? v.recommendation.interval.map(money).join(" – ")
+                    ? moneyRange(v.recommendation.interval, " – ")
                     : "Obtain more evidence"}
                 </strong>
               </div>
@@ -1847,8 +1849,7 @@ export function Detail() {
                         </a>
                       </>
                     )}
-                    ), capped at ±{money(v.policy.cap)}. Warranty does not add a
-                    premium.
+                    ), capped at ±{money(v.policy.cap)}.
                   </p>
                 ) : (
                   <p>
@@ -1856,6 +1857,31 @@ export function Detail() {
                     {money(v.policy.dollars_per_point)} per percentage point,
                     capped at ±{money(v.policy.cap)}. Unvalidated dealer demo
                     assumptions. Warranty does not add a premium.
+                  </p>
+                )}
+                {v.recommendation.uncapped && (
+                  <p data-testid="uncapped">
+                    The dealer cap limits this. Without it the battery would
+                    move the offer by {moneyRange(v.recommendation.uncapped)}.
+                  </p>
+                )}
+                {v.recommendation.pricing?.replacement && (
+                  <p data-testid="replacement-risk">
+                    Chance of falling below{" "}
+                    {v.recommendation.pricing.replacement.below}% in that time
+                    without warranty cover:{" "}
+                    {percent(v.recommendation.pricing.replacement.chance)} for
+                    this pack,{" "}
+                    {percent(
+                      v.recommendation.pricing.replacement.typical_chance,
+                    )}{" "}
+                    for a typical car. With a{" "}
+                    {money(v.recommendation.pricing.replacement.pack_cost)}{" "}
+                    pack, that difference moves the offer by{" "}
+                    {money(v.recommendation.pricing.replacement.amount)}.{" "}
+                    {v.recommendation.pricing.replacement.warranty_months
+                      ? `Verified battery warranty covers the next ${v.recommendation.pricing.replacement.warranty_months} months.`
+                      : "No verified battery warranty, so none is counted."}
                   </p>
                 )}
                 {v.recommendation.pricing?.price_model && (
@@ -2461,7 +2487,7 @@ export function Capture() {
                 >
                   <option>BMS capacity estimate</option>
                   <option>Measured usable energy</option>
-                  <option value="unknown">Unknown — needs review</option>
+                  <option value="unknown">Unknown, needs review</option>
                 </select>
               </label>
               <label>
@@ -2472,7 +2498,7 @@ export function Capture() {
                 >
                   <option>Original usable capacity</option>
                   <option>Documented replacement reference</option>
-                  <option value="unknown">Unknown — needs review</option>
+                  <option value="unknown">Unknown, needs review</option>
                 </select>
               </label>
               <label>
@@ -2484,7 +2510,7 @@ export function Capture() {
                   <option value="usable capacity">
                     Usable capacity relative to reference
                   </option>
-                  <option value="unknown">Unknown — needs review</option>
+                  <option value="unknown">Unknown, needs review</option>
                 </select>
               </label>
               <details>
@@ -3298,8 +3324,8 @@ export function Sources() {
             <p key={s.title}>
               <a href={s.url} target="_blank" rel="noreferrer">
                 {s.title} ↗
-              </a>
-              <small>{s.status}</small>
+              </a>{" "}
+              <small className="line-note">{s.status}</small>
             </p>
           ))}
         </section>

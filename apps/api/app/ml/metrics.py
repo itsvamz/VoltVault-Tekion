@@ -14,6 +14,12 @@ LARGE_GROUP = 100  # rule 9: coverage may not drop in any age group with 100+ te
 SMALL_GROUP_DROP = 0.05  # rule 9: smaller groups may drop by at most 5 points
 MIN_GAIN = 0.05  # rule 9: average error at least 5% lower
 EPS = 1e-9
+# The selection rule in force (TECH_PLAN rule 9). "proposed" is the replacement written there on
+# 17 Dec 2026. Change this only when both team members have agreed, then rerun the training
+# scripts: a model that passes is then written to the app's data folder and used.
+RULE = "rule-9"
+TARGET = 0.8
+NEAR_TARGET, NEAR_TARGET_GROUP = 0.03, 0.05
 
 
 def age_group(age, edges=AGE_GROUPS):
@@ -117,6 +123,13 @@ def wilson(k, n, z=1.959963984540054):
     return [round(max(0.0, centre - half), 3), round(min(1.0, centre + half), 3)]
 
 
+def interval_score(rows, alpha=0.2):
+    """Mean interval score of the 80% range: its width, plus 2/alpha points for each point the
+    truth falls outside. Lower is better; it rewards narrow ranges only if they hold."""
+    miss = [max(lo - y, 0.0) + max(y - hi, 0.0) for _, y, lo, _, hi, _ in rows]
+    return round(sum(hi - lo + 2 / alpha * m for (_, _, lo, _, hi, _), m in zip(rows, miss)) / len(rows), 3) if rows else None
+
+
 def _r(ci):
     return [round(ci[0], 3), round(ci[1], 3)] if ci else None
 
@@ -135,7 +148,7 @@ def paired_improvement_ci(incumbent_rows, candidate_rows, seed=0, n=BOOTSTRAP):
     return {"improvement": round(sum(c[1] for c in cars) / k, 3), "ci": _r(_ci(cars, 1, seed, n))}
 
 
-def selection_passes(candidate, incumbent):
+def selection_passes(candidate, incumbent, rule=None):
     """TECH_PLAN rule 9. Each argument is a summary from summarize(); the candidate also
     carries "improvement" from paired_improvement_ci() against this incumbent.
 
@@ -161,6 +174,14 @@ def selection_passes(candidate, incumbent):
     else:
         ok = False
         reasons.append(f"The range is wider ({candidate['mean_width']} vs {incumbent['mean_width']})")
+    if (rule or RULE) == "proposed":
+        for label, g, allowed in [("overall", candidate, NEAR_TARGET)] + [
+            (f"in age {g['from_years']}+ ({g['cars']} cars)", g, NEAR_TARGET_GROUP) for g in candidate.get("by_age_group", []) if (g.get("cars") or 0) >= LARGE_GROUP
+        ]:
+            near = abs(g["coverage"] - TARGET) <= allowed + EPS
+            ok = ok and near
+            reasons.append(f"Coverage {g['coverage']} {label} is {'within' if near else 'not within'} {allowed * 100:.0f} points of {TARGET:.0%}")
+        return ok, reasons
     if candidate["coverage"] + EPS >= incumbent["coverage"]:
         reasons.append("Coverage is no lower overall")
     else:

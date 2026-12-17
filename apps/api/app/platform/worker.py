@@ -25,8 +25,10 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..store import now
-from . import apc, dealers, projection, ro_extract
-from .schema import CLEAN, KEYS, scoped
+from ..measurement import TOOL_REPORT_METHOD, first_swaps, pack_on
+from . import apc, contracts, dealers, projection, ro_extract
+from .. import core_schema
+from .schema import CLEAN, KEYS, as_iso, as_json, scoped
 
 log = logging.getLogger("voltvault.platform.worker")
 CLAIM_TIMEOUT = timedelta(minutes=10)
@@ -41,6 +43,9 @@ def _columns(c, table):
             COLUMNS[table] = {r[0] for r in rows}
         else:
             COLUMNS[table] = {r[1] for r in c.execute(text(f"PRAGMA table_info({table})"))}
+        if not COLUMNS[table]:  # PostgreSQL hides a table's columns from a role with no rights on it
+            del COLUMNS[table]
+            raise RuntimeError(f"{table} is missing, or this database role may not use it")
     return COLUMNS[table]
 
 
@@ -60,9 +65,11 @@ def upsert(c, table, dealer, row, meta):
             return False
         sets = ", ".join(f"{k}=:{k}" for k in values if k not in keys and k != "dealer_id")
         c.execute(text(f"UPDATE {table} SET {sets} WHERE {where}"), values)
+        core_schema.mirror(c, table, values[keys[0]], dealer)
         return True
     names = list(values)
     c.execute(text(f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join(':' + n for n in names)})"), values)
+    core_schema.mirror(c, table, values[keys[0]], dealer)
     return True
 
 
@@ -104,6 +111,7 @@ def _csv_deal(payload, deal_id):
     kind = apc.DEAL_TYPES.get(str(f.get("deal_type") or "RETAIL").upper().replace("-", "_").replace(" ", "_"), "retail")
     trade_odo = apc._number(f.get("trade_odometer"))
     row = {
+        "trade_fuel_type": f["trade_fuel_type"].upper() if f.get("trade_fuel_type") else None,
         "deal_id": deal_id, "vin": vin.upper() if vin else None, "date": d["sale_date"], "deal_type": kind,
         "trade_vin": f["trade_vin"].upper() if f.get("trade_vin") else None,
         "trade_acv": apc._number(f.get("trade_acv")), "trade_allowance": apc._number(f.get("trade_allowance")),
@@ -124,7 +132,7 @@ def process(s, dealer, ev):
     """Process one claimed raw event inside the caller's transaction (Session `s`, already
     scoped to the dealer). Returns the outcome dict stored on the raw event."""
     c = s.connection()
-    payload = json.loads(ev["payload"])
+    payload = as_json(ev["payload"])
     synthetic = bool(payload.get("synthetic"))
     if ev["type"] == "csv.inventory_row":
         kind = "csv_inventory"
@@ -149,6 +157,10 @@ def process(s, dealer, ev):
             mapped = _csv_inventory(payload)
         else:
             mapped = _csv_deal(payload, ev["event_id"])
+        for table, items in mapped["rows"].items():
+            for row in items:
+                if problem := contracts.problem(table, row):
+                    raise apc.Unmappable(problem)
     except apc.Unmappable as e:
         record_error(c, dealer, ev["id"], ev["type"], _ref(payload), str(e))
         return {"status": "error", "result": str(e)}
@@ -175,11 +187,36 @@ def process(s, dealer, ev):
     return result
 
 
+def first_swap(c, dealer, vin):
+    rows = c.execute(
+        text("SELECT vin, date, pack_replaced FROM service_visits WHERE dealer_id=:d AND vin=:v AND pack_replaced=1"), {"d": dealer, "v": vin}
+    )
+    return first_swaps([dict(r._mapping) for r in rows]).get(vin)
+
+
+def set_packs(c, dealer, vin, swap):
+    """Say which pack each of the car's readings belongs to. Run after every repair order,
+    because a replacement can arrive after the readings it affects."""
+    rows = c.execute(text("SELECT id, date, pack FROM battery_readings WHERE dealer_id=:d AND vin=:v"), {"d": dealer, "v": vin}).all()
+    for id, when, pack in rows:
+        now_on = pack_on(when, swap)
+        if now_on != pack:
+            c.execute(text("UPDATE battery_readings SET pack=:p WHERE dealer_id=:d AND id=:i"), {"p": now_on, "d": dealer, "i": id})
+
+
 def _repair_order(s, dealer, mapped, meta, synthetic):
+    swap = first_swap(s.connection(), dealer, mapped["vin"])
+    out = _project_repair_order(s, dealer, mapped, meta, synthetic, swap)
+    set_packs(s.connection(), dealer, mapped["vin"], swap)
+    return out
+
+
+def _project_repair_order(s, dealer, mapped, meta, synthetic, swap):
     c = s.connection()
     visit = mapped["rows"]["service_visits"][0]
     tools = mapped["rows"]["battery_readings"]
-    out = {"readings": [projection.reading(s, dealer, r, visit["odometer_km"], synthetic) for r in tools]}
+    projection.pack(s, dealer, visit["vin"], swap)
+    out = {"readings": [projection.reading(s, dealer, r, visit["odometer_km"], synthetic, swap) for r in tools]}
     if mapped["rejected_reports"]:
         out["rejected_reports"] = mapped["rejected_reports"]
     note = mapped["notes"].strip()
@@ -195,6 +232,7 @@ def _repair_order(s, dealer, mapped, meta, synthetic):
         "kind": "ro_note",
         "measurement": x.get("measurement_type"),
         "tool": x.get("tool"),
+        "method": TOOL_REPORT_METHOD if x.get("tool") else "unknown",
         "repair_order_id": visit["ro_id"],
         "extractor": x["extractor"],
         "modified_at": visit["modified_at"],
@@ -216,7 +254,7 @@ def _repair_order(s, dealer, mapped, meta, synthetic):
         return out
     cand["state"] = "candidate"
     upsert(c, "battery_readings", dealer, cand, meta)
-    out["note"] = projection.draft(s, dealer, dict(cand, ro_date=visit["date"]), visit["ro_id"], note, visit["odometer_km"], synthetic)
+    out["note"] = projection.draft(s, dealer, dict(cand, ro_date=visit["date"]), visit["ro_id"], note, visit["odometer_km"], synthetic, swap)
     return out
 
 
@@ -262,7 +300,7 @@ def claim(dealer, worker_id, limit=10):
             text(f"SELECT {', '.join(FIELDS)} FROM raw_events WHERE dealer_id=:d AND claimed_by=:w AND status='processing' ORDER BY received_at, id"),
             {"d": dealer, "w": worker_id},
         )
-        return [dict(zip(FIELDS, r)) for r in rows]
+        return [dict(zip(FIELDS, (as_iso(x) for x in r))) for r in rows]
 
 
 def finish(c, dealer, ev, outcome):

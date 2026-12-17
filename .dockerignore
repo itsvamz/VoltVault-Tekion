@@ -3,3 +3,5 @@
 *
 !apps/model_service/
 apps/model_service/__pycache__/
+!api/requirements.txt
+!deploy/scale/airflow/

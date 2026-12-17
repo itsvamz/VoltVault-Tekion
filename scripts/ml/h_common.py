@@ -1,6 +1,6 @@
 """Shared plumbing for the Model H challenger scripts (Turn 9).
 
-- Tekion service tests: rows exported by scripts/ml/export_service_tests.py (consented,
+- Tekion service tests: the `health-tekion` dataset (scripts/ml/sources/tekion.py: consented,
   locked-test cars removed) join the training folds of the no-reading challengers. They
   never enter a Zenodo test fold, so every reported number stays on Zenodo cars.
 - run(): every candidate goes through the Turn 4 harness (scripts/ml/evaluate.py) and is
@@ -8,37 +8,36 @@
 """
 
 import json
+from functools import lru_cache
 from pathlib import Path
 
+from apps.api.app.ml import metrics
+from scripts import train_health_model as T
+from scripts.ml import datasets, tracking
 from scripts.ml import evaluate as E
-from scripts.ml import tracking
 
 ROOT = Path(__file__).resolve().parents[2]
-SERVICE_TESTS = ROOT / "data/ml/service_tests.json"
-KM = 1.609344
+USED = {}  # other dataset versions that joined the training folds, for the report
 
 
-def band_of(kwh):
-    if not kwh:
-        return None
-    return 0 if kwh < 40 else 1 if kwh < 60 else 2 if kwh < 80 else 3
+@lru_cache(maxsize=4)
+def _read(name):
+    return datasets.load(name)
 
 
-def tekion_rows(path=SERVICE_TESTS):
+def joined(name):
+    """Records of a dataset that joins the training folds, noted for the report."""
+    version, records = _read(name)
+    USED[name] = version
+    return records
+
+
+def tekion_rows():
     """Consented Tekion service tests in harness form (no BMS reading). [] until they exist."""
-    if not path.exists():
+    if not datasets.exists("health-tekion"):
         return []
-    data = json.loads(path.read_text())
-    if data.get("synthetic"):
-        return []  # synthetic rows never train a model that reports performance (rule 10)
-    out = []
-    for r in data["rows"]:
-        band = band_of(r.get("pack_kwh"))
-        if band is None or r.get("age_years") is None or r.get("km") is None:
-            continue
-        out.append({"x": [r["age_years"], r["km"] / 10000, band], "y": r["value"], "bms": None,
-                    "reg_year": r.get("year") or 0, "source": "tekion"})
-    return out
+    return [{"x": [r["age_years"], r["odometer_km"] / 10000, T.BANDS[r["pack_band"]]], "y": r["measured_health"], "bms": None,
+             "reg_year": r["registration_year"] or 0, "source": "tekion"} for r in joined("health-tekion")]
 
 
 def decide(report):
@@ -50,8 +49,11 @@ def decide(report):
 
 
 def run(name, write=True, **kw):
+    USED.clear()
     report = E.evaluate(name, **kw)
     report["passes_rule_9"] = decide(report)
+    report["rule"] = metrics.RULE
+    report["dataset"]["also_trained_on"] = dict(USED)
     report["status"] = "winner" if report["passes_rule_9"] else "challenger"
     if write:
         out = E.REPORTS / f"{name}.json"

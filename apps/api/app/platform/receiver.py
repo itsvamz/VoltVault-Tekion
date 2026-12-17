@@ -60,9 +60,19 @@ def ingest(c, dealer, source, event_id, event_type, occurred_at, payload, status
             "VALUES (:id, :d, :s, :e, :t, :o, :r, :p, :st, 0) "
             "ON CONFLICT (dealer_id, source, event_id) DO NOTHING RETURNING id"
         ),
-        {"id": rid, "d": dealer, "s": source, "e": event_id, "t": event_type, "o": occurred_at, "r": now(), "p": json.dumps(payload), "st": status},
+        {"id": rid, "d": dealer, "s": source, "e": event_id, "t": event_type, "o": occurred_at if apc._timestamp(occurred_at) else None, "r": now(), "p": json.dumps(payload), "st": status},
     ).first()
     return row[0] if row else None
+
+
+def accept(c, dealer, kind, event, event_id, event_type, occurred_at, data):
+    """The receiver's rules for one verified event: drop non-EV records, take out contact
+    details, store it once. Returns ("dropped" | "duplicate" | "stored", id)."""
+    if kind and apc.keeps(kind, data) is False:
+        return "dropped", None
+    payload = {"data": apc.strip_pii(data), "synthetic": bool(event.get("synthetic") or data.get("synthetic"))}
+    rid = ingest(c, dealer, "apc", event_id, event_type, occurred_at, payload)
+    return ("stored", rid) if rid else ("duplicate", None)
 
 
 def receive(dealer, headers, body):
@@ -93,12 +103,11 @@ def receive(dealer, headers, body):
             return 200, {"status": "applied", "enabled": event_type == "app.enabled"}
         if not d["enabled"]:
             return 403, {"code": apc.DISABLED_CODE, "message": "Dealer has disabled VoltVault"}
-        if kind and apc.keeps(kind, data) is False:
+        outcome, rid = accept(c, dealer, kind, event, event_id, event_type, occurred_at, data)
+        if outcome == "dropped":
             return 200, {"status": "dropped", "reason": "not an EV"}
-        payload = {"data": apc.strip_pii(data), "synthetic": bool(event.get("synthetic") or data.get("synthetic"))}
-        rid = ingest(c, dealer, "apc", event_id, event_type, occurred_at, payload)
         dealers.update(dealer, c, last_event_at=now())
-    if rid is None:
+    if outcome == "duplicate":
         return 200, {"status": "duplicate"}
     from . import queue
 

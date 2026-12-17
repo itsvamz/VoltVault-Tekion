@@ -32,6 +32,18 @@ def apply(connection):
         connection.exec_driver_sql(statement.replace("%", "%%") if connection.dialect.name == "postgresql" else statement)
 
 
+def grants(c, *roles):
+    """Give the tables' rights out again, and let these roles act as the ingest role. For
+    platform/roles.py, which first takes every right away. Nothing without migration 004."""
+    if not set(TABLES) <= set(inspect(c).get_table_names()):
+        return
+    for statement in _statements("postgresql"):
+        if statement.startswith("GRANT") or "GRANT USAGE" in statement:
+            c.exec_driver_sql(statement.replace("%", "%%"))
+    for role in roles:
+        c.execute(text(f"GRANT {INGEST_ROLE} TO {role}"))
+
+
 def ready():
     """True when the tables exist. Creates them on SQLite only."""
     with engine.begin() as c:

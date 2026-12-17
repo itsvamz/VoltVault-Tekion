@@ -138,7 +138,9 @@ def status():
 
 def appraisal_payload(v, detail, dealer, created_at, models=None):
     """The v1 payload. `models` (versions of H, L, P and the reading correction) is an
-    optional, additive field: v1 consumers that ignore it keep working."""
+    optional, additive field: v1 consumers that ignore it keep working. So are `uncapped` (the
+    adjustment before the dealer's cap) and `replacement` (the chance and cost of an uncovered pack
+    replacement): each is there only when the price has it."""
     rec = detail["recommendation"]
     h = detail["assessment"]
     pricing = rec.get("pricing") or {}
@@ -163,6 +165,9 @@ def appraisal_payload(v, detail, dealer, created_at, models=None):
             "policy_version": detail["policy"]["version"],
         },
     }
+    for name, value in (("uncapped", rec.get("uncapped")), ("replacement", pricing.get("replacement"))):
+        if value is not None:
+            payload["appraisal"][name] = value
     if models:
         payload["models"] = dict(models)
     return payload

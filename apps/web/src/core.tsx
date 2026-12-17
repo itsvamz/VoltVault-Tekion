@@ -98,6 +98,7 @@ export type Vehicle = GovernanceVehicle & {
     interval: number[] | null;
     reason: string;
     adjustment: number[] | null;
+    uncapped?: number[] | null;
     reserve: number;
     pricing?: {
       horizon_years: number;
@@ -108,6 +109,14 @@ export type Vehicle = GovernanceVehicle & {
       per_point_basis: string;
       source: { label: string; url: string | null };
       rate?: "market" | "pack_cost" | "flat" | "model_p";
+      replacement?: {
+        below: number;
+        chance: number;
+        typical_chance: number;
+        pack_cost: number;
+        warranty_months: number;
+        amount: number;
+      } | null;
       price_model?: { applied: "model_p" | "rule"; reason: string };
     } | null;
   };
@@ -201,6 +210,15 @@ async function read<T>(r: Response, path: string): Promise<T> {
   }
   return r.json();
 }
+export const percent = (share: number) =>
+  share > 0 && share < 0.01
+    ? "under 1%"
+    : share < 1 && share > 0.99
+      ? "over 99%"
+      : `${Math.round(share * 100)}%`;
+/** A money range, or one figure when the cap makes both ends equal. */
+export const moneyRange = (xs: number[], between = " to ") =>
+  [...new Set(xs.map(money))].join(between);
 export const money = (n: number) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",

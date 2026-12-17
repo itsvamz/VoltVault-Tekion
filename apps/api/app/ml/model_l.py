@@ -12,13 +12,19 @@ apps/api/app/data/model_l.json, written by scripts/ml/train_model_l.py:
   rule 9; walked by predict_trees().
 
 Every output carries "noise learned from N labelled vehicles".
+
+Version 2 (model_l2.json, step 4) keeps each car's rate constant (Q = 0), so its filter is the
+same arithmetic as the forecast's line. When it is in use, health_model.car_prior takes its
+spread of wear rates; nothing else in the app changes.
 """
 
 import json
 import math
+from functools import lru_cache
 from pathlib import Path
 
 PARAMS = Path(__file__).resolve().parents[1] / "data" / "model_l.json"
+PARAMS2 = PARAMS.with_name("model_l2.json")
 HORIZON_YEARS = 20.0
 STEP_YEARS = 1 / 12
 THRESHOLDS = (80, 70)
@@ -27,6 +33,13 @@ Z80 = 1.2816
 
 def load(path=PARAMS):
     return json.loads(Path(path).read_text()) if Path(path).exists() else None
+
+
+@lru_cache(maxsize=1)
+def in_use():
+    """Version 2's parameters when it passed the selection rule (scripts/ml/evaluate_model_l.py), else None."""
+    p = load(PARAMS2)
+    return p if p and p["status"] == "in_use" else None
 
 
 # ---- Kalman filter -----------------------------------------------------------------

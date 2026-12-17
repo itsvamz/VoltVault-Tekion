@@ -4,10 +4,11 @@
     DATABASE_URL=... .venv/bin/python -m scripts.ml.locked_test --fill
     DATABASE_URL=... .venv/bin/python -m scripts.ml.locked_test --release 2027.1
 
-- The set is the first 200 consented, real US diagnostic tests in the clean tables, one
-  per car, oldest first (apps/api/app/ml/service_tests.py). --fill appends new ones in
+- The set is the first 200 consented, real US battery tests in the clean tables
+  (independent or measured capacity, never a BMS value), one per car, oldest first (apps/api/app/ml/service_tests.py). --fill appends new ones in
   arrival order; at 200 the list is frozen and stays frozen.
-- It is stored as car ids (a hash of dealer and VIN, never a VIN) plus a SHA-256 of the
+- It is stored as car ids (a hash of the VIN keyed by CAR_KEY_SECRET,
+  never a VIN; changing the secret would orphan the list) plus a SHA-256 of the
   list, in apps/api/app/data/locked_test.json.
 - --release X opens it: only once it is full, only if the stored hash still matches, and
   only once per release. The opening is recorded before any number is computed, so a
@@ -104,6 +105,7 @@ def main():
     g.add_argument("--release")
     args = ap.parse_args()
 
+    from apps.api.app.measurement import car_key_ready
     from apps.api.app.ml import service_tests
     from apps.api.app.platform import schema
 
@@ -115,7 +117,10 @@ def main():
               f" opened for {[o['release'] for o in state['openings']] or 'no release'}")
         return
     if args.fill:
-        state = fill(state, service_tests.locked_candidates(rows))
+        cars = service_tests.locked_candidates(rows)
+        if cars and not car_key_ready():
+            raise SystemExit("Refused: set CAR_KEY_SECRET first; real cars' keys are never stored with the local key")
+        state = fill(state, cars)
         write(state)
         print(f"{state['status']}: {len(state['car_ids'])} of {state['size']} cars")
         return

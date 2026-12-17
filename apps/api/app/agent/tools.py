@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import health_model, registry
 from ..domain import assess
+from ..ml.model_l import in_use
 from ..store import all_records, engine, get, serialize_write, today
 
 HOW = {
@@ -46,6 +47,17 @@ def _age(v, on):
 
 def _years(months):
     return None if months is None else round(months / 12, 1)
+
+
+def _percent(share):
+    return round(100 * share)
+
+
+def _predicted(s, dealer, v):
+    """The same three records POST /api/predict returns, keyed by model."""
+    from ..predict import predictions
+
+    return {r["model"]: r for r in predictions(s, v, _actor(dealer))[0]}
 
 
 @tool
@@ -144,6 +156,7 @@ def model_h(dealer: str, vehicle_id: str) -> dict:
     with Session(engine) as s:
         v = _vehicle(s, dealer, vehicle_id)
         h = m.assessment(s, v, a)
+        now = _predicted(s, dealer, v).get("H") or {}
     age = _age(v, today())
     prior = health_model.estimate(age, v.get("miles"), v) if v.get("pack") != "replacement" else None
     domain = health_model.domain_check(v, age)
@@ -153,6 +166,8 @@ def model_h(dealer: str, vehicle_id: str) -> dict:
         "version": registry.versions().get("H"),
         "range_level": 80,
         "interval": h.get("interval"),
+        "forecast_today": {k: now[k] for k in ("estimate", "low", "high")} if now else None,
+        "needs_measured_test": now.get("extra", {}).get("needs_measured_test"),
         "quality": h.get("quality"),
         "reading_dates": h.get("count"),
         "latest": {"value": last.get("value"), "date": last.get("date"), "source": last.get("source")} if last else None,
@@ -165,8 +180,9 @@ def model_h(dealer: str, vehicle_id: str) -> dict:
 
 @tool
 def model_l(dealer: str, vehicle_id: str) -> dict:
-    """Remaining life to each health threshold. Model L is not shipped yet (Turn 7), so this uses
-    the Bayesian forecast's crossing times, the method in use today."""
+    """Remaining life to each health threshold, with the chance of staying above 80% and 70%.
+    `applied` says which method answered: "model_l" (version 2) once it passes the selection
+    rule, until then "bayesian_line", the forecast in use today."""
     m = _api()
     a = _actor(dealer)
     with Session(engine) as s:
@@ -174,10 +190,13 @@ def model_l(dealer: str, vehicle_id: str) -> dict:
         h = m.assessment(s, v, a)
         policy = m.current_policy(s, a)
         life = m.life(s, v, a, h, policy["reference_health"])
+        chances = (_predicted(s, dealer, v).get("L") or {}).get("extra", {}).get("chances") or []
     return {
         "model": "L",
         "version": registry.versions().get("L"),
-        "fallback": "Bayesian forecast (Model L is a challenger: it did not pass the selection rule)",
+        "applied": "model_l" if in_use() else "bayesian_line",
+        "tested_on": registry.life_test(),
+        "chance_above_percent": [{"years": c["months"] // 12, **{k: _percent(x) for k, x in c["above"].items()}} for c in chances if c["months"] in (36, 60)],
         "status": life["status"],
         "reason": life["reason"],
         "annual_loss_pp": life.get("annual_loss_pp"),
@@ -229,6 +248,13 @@ def model_p(dealer: str, vehicle_id: str) -> dict:
         "typical_at_horizon": pricing.get("typical_at_horizon"),
         "per_point": pricing.get("per_point"),
         "rate": pricing.get("rate"),
+        "uncapped": rec.get("uncapped"),
+        "replacement": None if not pricing.get("replacement") else {
+            "below_percent_health": pricing["replacement"]["below"],
+            "chance_percent": _percent(pricing["replacement"]["chance"]),
+            "typical_chance_percent": _percent(pricing["replacement"]["typical_chance"]),
+            **{k: pricing["replacement"][k] for k in ("pack_cost", "warranty_months", "amount")},
+        },
     }
 
 

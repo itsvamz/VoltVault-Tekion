@@ -244,3 +244,48 @@ def test_the_main_function_stays_small():
 
     code = "import sys; from apps.api.app import main; bad={'numpy','pandas'} & set(sys.modules); sys.exit(str(bad) if bad else 0)"
     assert subprocess.run([sys.executable, "-c", code], cwd=ROOT, env={"PATH": "/usr/bin", "DATABASE_URL": "sqlite://"}, capture_output=True).returncode == 0
+
+
+# ---- A dealer leaves -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("job", ["everything", "tekion_data"])
+def test_a_leaving_dealer_takes_its_shared_readings_and_files_with_it(monkeypatch, tmp_path, job):
+    from apps.api.app.network import forget, storage
+    from apps.api.app.platform import deletion, governance
+
+    monkeypatch.setenv("NETWORK_STORE_DIR", str(tmp_path))
+    monkeypatch.setenv("OBJECT_STORE_URL", str(tmp_path / "archive"))
+    for k in storage.SETTINGS:
+        monkeypatch.delenv(k, raising=False)
+    sha = "ab" * 32
+    for d in (A, B):
+        ledger.grant(d, "manager")
+        give(d, ("2025-01-01", 93, "scan_tool"))
+        with tables.writer(d) as c:
+            c.execute(text("INSERT INTO ingest_run (run_id, dealer_id, object_key, filename, status, stage, started_at, file_sha256) VALUES (:r, :d, 'k', 'f', 'stopped', 'stopped', 'x', :s)"),
+                      {"r": "leave-" + d, "d": d, "s": sha if d == A else "cd" * 32})
+    file = tmp_path / "one"
+    file.write_text("x")
+    mine = [f"uploads/{A}/e.csv", f"clean/repair_orders/dealer={A}/month=2025-01/x.parquet", f"clean/rejected/{sha[:16]}.parquet"]
+    theirs = [f"uploads/{B}/e.csv", f"clean/rejected/{'cd' * 8}.parquet"]
+    for key in mine + theirs:
+        storage.Local().put(key, file)
+    before = forget.count(B)
+    assert forget.count(A)["ledger_entry"] == forget.count(A)["ingest_run"] == 1 and forget.files(A) == 3
+
+    monkeypatch.setenv("FEATURE_BATTERY_LEDGER", "off")  # switching it off does not keep the data
+    if job == "everything":
+        monkeypatch.setenv("LEDGER_SALT", "")
+        with pytest.raises(deletion.NotDone, match="LEDGER_SALT is missing"):
+            deletion.run(A, "test")
+        monkeypatch.setenv("LEDGER_SALT", "test-salt-test-salt")
+        receipt = deletion.run(A, "test")
+        assert receipt["counts"]["network_files"] == 3 and forget.files(A) == 0
+    else:
+        receipt = governance.delete_dealer(A, "test")
+    assert receipt["counts"]["ledger_entry"] == receipt["counts"]["ledger_consent"] == 1
+    assert not any(forget.count(A).values())
+    assert forget.count(B) == before and forget.files(B) == 2
+    with tables.writer(B) as c:
+        c.execute(text("DELETE FROM ingest_run WHERE dealer_id=:d"), {"d": B})

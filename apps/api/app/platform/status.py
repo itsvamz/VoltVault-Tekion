@@ -20,7 +20,7 @@ from sqlalchemy import text
 from .. import registry
 from ..store import now
 from . import dealers, outbox
-from .schema import scoped
+from .schema import as_iso, scoped
 
 log = logging.getLogger("voltvault.platform.alerts")
 
@@ -38,6 +38,7 @@ WRITE_BACK = {
 
 
 def _age(iso, at):
+    iso = as_iso(iso)
     if not iso:
         return None
     return max(0, round((at - datetime.fromisoformat(iso)).total_seconds()))
@@ -147,7 +148,7 @@ def send_email(dealer, alert, smtp=None):
     msg["Subject"] = f"VoltVault alert ({dealer}): {alert['kind'].replace('_', ' ')}"
     msg["From"] = os.getenv("SMTP_FROM", "").strip() or os.environ["ALERT_EMAIL"]
     msg["To"] = os.environ["ALERT_EMAIL"]
-    msg.set_content(f"{alert['message']}\n\nSee the Tekion sync page and docs/runbook.md.")
+    msg.set_content(f"{alert['message']}\n\nSee the Tekion data integration page and docs/runbook.md.")
     try:
         with smtp(os.environ["SMTP_HOST"], int(os.getenv("SMTP_PORT", "587")), timeout=10) as server:
             if os.getenv("SMTP_STARTTLS", "true") != "false":

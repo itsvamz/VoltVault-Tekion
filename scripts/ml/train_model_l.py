@@ -2,7 +2,7 @@
 
     .venv-ml/bin/python -m scripts.ml.train_model_l
 
-Reads docs/ml/trajectories.csv (labelled capacity tests only, rule 1) and writes
+Reads the `life-rwth` dataset from ML_DATABASE_URL (labelled capacity tests only, rule 1) and writes
 apps/api/app/data/model_l.json for the pure-Python filter in apps/api/app/ml/model_l.py:
 - noise: capacity-test noise R and process noise Q, learned with OKF (the
   Optimized-Kalman-Filter package): its SPD parameterisation of Q and R, optimised by
@@ -13,11 +13,15 @@ apps/api/app/data/model_l.json for the pure-Python filter in apps/api/app/ml/mod
 - usage adjuster: LightGBM on km a year, fast-charge share and mean temperature, predicting
   a car's slope. Parameters fixed before the run (PARAMS_LGBM). It ships only if it passed
   rule 9 in docs/ml/reports/model_l.json (evaluate_model_l.py); otherwise "adjuster" is null.
+Version 2 (step 4) writes apps/api/app/data/model_l2.json. Its wear rate and the spread between
+cars come from 1,645 used EVs (train_wear_rate.py) instead of these 9. Only the test noise R is
+learned here: 18 steps between tests cannot also pin down how a car's wear rate wanders (in
+version 1, leaving one car out moved that number from 0.002 to 57), so v2 keeps each car's rate
+constant.
 Also writes apps/api/tests/fixtures/lgbm_parity.json: a LightGBM model trained on synthetic
 data, its JSON dump and its predictions, for the tree-walker parity test.
 """
 
-import csv
 import json
 import math
 import os
@@ -35,16 +39,19 @@ from okf import OKF
 
 from apps.api.app.domain import ALLOWANCE
 from apps.api.app.forecast import MODEL_NOISE
+from scripts.ml import datasets
 from scripts.ml.fetch_field_data import register, require_train
 
 ROOT = Path(__file__).resolve().parents[2]
 DATASETS = ["bev-commercial-fleets"]
-TRAJECTORIES = ROOT / "docs/ml/trajectories.csv"
-USAGE = ROOT / "docs/ml/trajectories_usage.csv"
 OUT = ROOT / "apps/api/app/data/model_l.json"
 REPORT = ROOT / "docs/ml/reports/model_l.json"
 PARITY = ROOT / "apps/api/tests/fixtures/lgbm_parity.json"
 VERSION = "model-l-v1"
+OUT2 = ROOT / "apps/api/app/data/model_l2.json"
+WEAR = ROOT / "docs/ml/reports/wear_rate.json"
+VERSION2 = "model-l-v2"
+BAND = 0  # every RWTH car (Smart, iMiEV, iOn) has a pack under 40 kWh
 SEED = 20261215
 MAX_STEPS = 5000
 TOLERANCE = 1e-7  # stop when the loss moves less than this over 50 steps
@@ -55,26 +62,28 @@ PARAMS_LGBM = {
 }
 
 
-def load(path=TRAJECTORIES):
-    """car -> list of {t (years since the car's first test), value, date, km, model, kind}."""
+def load(records=None):
+    """{vehicle: its capacity tests, oldest first} from the training database."""
     cars = {}
-    with open(path) as f:
-        for r in csv.DictReader(f):
-            cars.setdefault(r["vehicle_id"], []).append(r)
+    for r in records if records is not None else datasets.load("life-rwth")[1]:
+        cars.setdefault(r["extra"]["vehicle_id"], []).append(r)
     out = {}
     for car, rs in cars.items():
-        rs.sort(key=lambda r: r["date"])
-        d0 = date.fromisoformat(rs[0]["date"])
-        out[car] = [{
-            "t": (date.fromisoformat(r["date"]) - d0).days / 365.25, "value": float(r["value"]),
-            "date": r["date"], "km": float(r["km"]) if r["km"] else None, "model": r["model"], "kind": r["kind"],
-        } for r in rs]
+        rs.sort(key=lambda r: r["test_date"])
+        d0 = rs[0]["test_date"]
+        out[car] = [{"t": (r["test_date"] - d0).days / 365.25, "value": r["measured_health"], "date": r["test_date"].isoformat(),
+                     "km": r["odometer_km"], "model": r["model"], "kind": "capacity_test"} for r in rs]
     return out
 
 
-def load_usage(path=USAGE):
-    with open(path) as f:
-        return {r["vehicle_id"]: [float(r[k]) if r[k] != "" else float("nan") for k in FEATURES] for r in csv.DictReader(f)}
+def load_usage(records=None):
+    """{vehicle: usage features}, NaN where the car's log has none."""
+    out = {}
+    for r in records if records is not None else datasets.load("life-rwth")[1]:
+        u = r["extra"]["usage"]
+        if u:
+            out[r["extra"]["vehicle_id"]] = [float("nan") if u[k] is None else u[k] for k in FEATURES]
+    return out
 
 
 def slope(rs):
@@ -120,15 +129,16 @@ def _okf():
     return model
 
 
-def _nll(model, cars, prior):
-    Q = OKF.get_SPD(model.Q_D, model.Q_L)
+def _nll(model, cars, prior, learn_q=True):
+    Q = OKF.get_SPD(model.Q_D, model.Q_L) if learn_q else torch.zeros((2, 2), dtype=torch.double)
     R = OKF.get_SPD(model.R_D, model.R_L)[0, 0]
     loss = torch.zeros((), dtype=torch.double)
     count = 0
     for rs in cars.values():
-        x = torch.tensor([rs[0]["value"], prior["mean"]], dtype=torch.double)
+        own = prior(rs) if callable(prior) else prior
+        x = torch.tensor([rs[0]["value"], own["mean"]], dtype=torch.double)
         P = torch.zeros((2, 2), dtype=torch.double)
-        P = P + torch.diag(torch.stack([R, torch.tensor(prior["sd"] ** 2, dtype=torch.double)]))
+        P = P + torch.diag(torch.stack([R, torch.tensor(own["sd"] ** 2, dtype=torch.double)]))
         t = rs[0]["t"]
         for r in rs[1:]:
             dt = r["t"] - t
@@ -146,28 +156,52 @@ def _nll(model, cars, prior):
     return loss / max(count, 1), count
 
 
-def fit_noise(cars, prior, max_steps=MAX_STEPS):
+def fit_noise(cars, prior, max_steps=MAX_STEPS, learn_q=True):
     """Learn Q (diagonal, per year) and R (capacity tests) with OKF's parameters and Adam,
     until the loss settles (TOLERANCE over 50 steps) or max_steps."""
     model = _okf()
+    if not learn_q:
+        model.Q_D.requires_grad_(False)
     opt = torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=0.05)
     history = []
     steps = 0
     for steps in range(1, max_steps + 1):
         opt.zero_grad()
-        loss, _ = _nll(model, cars, prior)
+        loss, _ = _nll(model, cars, prior, learn_q)
         loss.backward()
         opt.step()
         history.append(float(loss.detach()))
         if len(history) > 50 and abs(history[-51] - history[-1]) < TOLERANCE:
             break
-    loss, count = _nll(model, cars, prior)
-    Q = OKF.get_SPD(model.Q_D, model.Q_L).detach().numpy()
+    loss, count = _nll(model, cars, prior, learn_q)
+    Q = OKF.get_SPD(model.Q_D, model.Q_L).detach().numpy() if learn_q else np.zeros((2, 2))
     R = float(OKF.get_SPD(model.R_D, model.R_L)[0, 0].detach())
     return {
         "Q": [[float(Q[0][0]), float(Q[0][1])], [float(Q[1][0]), float(Q[1][1])]], "R": R,
         "nll": float(loss.detach()), "transitions": count, "steps": steps, "converged": steps < max_steps,
     }
+
+
+def wear():
+    return json.loads(WEAR.read_text())["params"]
+
+
+def wear_prior(w, readings):
+    """The expected wear rate of one of these cars from the used-EV regression. Uses the car's own
+    km a year once two readings show it, otherwise the typical car's."""
+    b = w["bands"][BAND]
+    km, kmpy = [(r["t"], r["km"]) for r in readings if r["km"] is not None], b["km_per_year"]
+    if len(km) > 1 and km[-1][0] > km[0][0]:
+        kmpy = (km[-1][1] - km[0][1]) / (km[-1][0] - km[0][0])
+    return {"mean": b["wear"] + w["per_10k_km"] * kmpy / 10000, "sd": b["wear_sd"]}
+
+
+def params_v2(cars, w):
+    """Version 2: wear from the regression, test noise from these cars only."""
+    noise = fit_noise(cars, lambda rs: wear_prior(w, rs), learn_q=False)
+    return {"process_noise": [[0.0, 0.0], [0.0, 0.0]], "first_prior": first_prior(cars), "wear": w,
+            "noise_sd": {"capacity_test": noise["R"] ** 0.5, "fallback": noise["R"] ** 0.5},
+            "fit": {"nll_per_reading": round(noise["nll"], 4), "transitions": noise["transitions"], "steps": noise["steps"], "converged": noise["converged"]}}
 
 
 def fit_adjuster(cars, usage):
@@ -225,6 +259,19 @@ def app_source_noise():
     return {s: round(((a / 2) ** 2 + MODEL_NOISE**2) ** 0.5, 3) for s, a in ALLOWANCE.items()}
 
 
+def write_v2(cars, report, n):
+    w = wear()
+    p = params_v2(cars, w)
+    OUT2.write_text(json.dumps({
+        "version": VERSION2, "as_of": date.today().isoformat(),
+        "status": "in_use" if report.get("selection_v2", {}).get("passes") else "challenger",
+        "datasets": DATASETS + w["datasets"], "dataset_versions": [datasets.current_id("life-rwth"), w["dataset_version"]],
+        "labelled_vehicles": n, "wear": {k: w[k] for k in ("version", "train_cars", "bands", "per_10k_km", "start_sd")},
+        "process_noise": p["process_noise"], "capacity_test_sd": round(p["noise_sd"]["capacity_test"], 3), "fit": p["fit"],
+        "note": f"Wear rate learned from {w['train_cars']:,} used EVs measured once each; tested on {n} cars with repeat tests",
+    }, indent=1) + "\n")
+
+
 def main():
     for i in DATASETS:
         require_train(i, register())
@@ -240,6 +287,7 @@ def main():
         "status": "in_use" if report.get("selection", {}).get("passes") else "challenger",
         "labelled_vehicles": n,
         "datasets": DATASETS,
+        "dataset_version": datasets.current_id("life-rwth"),
         "note": f"Noise learned from {n} labelled vehicles",
         "health_unit": "% of the best tested pack of the same model in the training data",
         "rate_prior": {k: round(v, 4) if isinstance(v, float) else v for k, v in p["rate_prior"].items()},
@@ -266,6 +314,7 @@ def main():
         model["adjuster"] = {"features": FEATURES, "cars": used, "model": booster.dump_model()}
         model["adjuster_note"] = "Kept: passed rule 9"
     OUT.write_text(json.dumps(model, indent=1) + "\n")
+    write_v2(cars, report, n)
     parity_fixture()
     print(json.dumps({k: model[k] for k in ("status", "rate_prior", "process_noise", "noise_sd", "fit", "adjuster_note")}, indent=1))
 

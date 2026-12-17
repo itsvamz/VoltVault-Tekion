@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from apps.api.app.ml import h_challengers as C
+from apps.api.app.measurement import car_key
 from apps.api.app.ml import service_tests
 from apps.api.app.ml.model_l import predict_trees
 from apps.api.app.platform import dealers, governance, schema, worker
@@ -107,7 +108,7 @@ def test_reports_exist_for_every_challenger_and_only_winners_are_served():
 # --- Tekion service tests and consent ---------------------------------------------------
 
 
-def _put(dealer, vin, value=91.0, date="2026-11-02", synthetic=0, tz="America/Chicago"):
+def _put(dealer, vin, value=91.0, date="2026-11-02", synthetic=0, tz="America/Chicago", method="independent_test"):
     dealers.connect(dealer, timezone=tz)
     meta = {"source": "test", "received_at": "2026-11-02T00:00:00Z", "modified_at": "2026-11-02T00:00:00Z", "synthetic": synthetic}
     with schema.scoped(dealer) as c:
@@ -115,7 +116,7 @@ def _put(dealer, vin, value=91.0, date="2026-11-02", synthetic=0, tz="America/Ch
                                              "in_service": "2021-03-01"}, meta)
         worker.upsert(c, "service_visits", dealer, {"ro_id": f"RO-{vin}", "vin": vin, "date": date, "odometer_km": 52000.0}, meta)
         worker.upsert(c, "battery_readings", dealer, {"id": f"RO-{vin}:tool:0", "vin": vin, "date": date, "value": value, "unit": "%",
-                                                     "kind": "diagnostic_test", "measurement": "health", "state": "confirmed",
+                                                     "kind": "diagnostic_test", "measurement": "health", "state": "confirmed", "method": method,
                                                      "repair_order_id": f"RO-{vin}"}, meta)
 
 
@@ -145,7 +146,7 @@ def test_service_tests_respect_consent_and_flag_us_and_synthetic(platform_dealer
     assert set(rows) == {"h-us-a", "h-eu", "h-syn"}  # h-us-b never consented
     assert rows["h-us-a"]["us"] and not rows["h-eu"]["us"] and rows["h-syn"]["synthetic"]
     assert rows["h-us-a"]["km"] == 52000.0 and rows["h-us-a"]["age_years"] == pytest.approx(5.67, abs=0.01)
-    assert rows["h-us-a"]["car_id"] == service_tests.car_id("h-us-a", "1G1FY6S00M4100001") and "1G1FY6S" not in rows["h-us-a"]["car_id"]
+    assert rows["h-us-a"]["car_id"] == car_key("1G1FY6S00M4100001") and "1G1FY6S" not in rows["h-us-a"]["car_id"]
     candidates = [r for r in service_tests.locked_candidates(mine())]
     assert [r["dealer"] for r in candidates] == ["h-us-a"]  # real, US, consented only
     keep, counts = export_service_tests.training_rows(mine(), locked_test.empty())

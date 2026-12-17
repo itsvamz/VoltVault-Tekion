@@ -1195,3 +1195,85 @@ The current-code PostgreSQL run is the figure the app and README quote.
   four staff pages and checks that nothing clips it.
 - **Tests:** 315 backend tests passed, 4 skipped; 20 browser tests passed. ruff,
   typecheck, build and format check passed.
+
+## 17 Dec 2026: data plan step 1, correct data and safety net
+
+No model, threshold or price changed.
+
+- **A BMS value can no longer become a label** (TECH_PLAN rule 1). Tekion tool reports were
+  called a BMS estimate in the app but used as true health in training rows, drift
+  monitoring, the US test count and "measured" trade-ins. One definition now decides it for
+  all four: `apps/api/app/measurement.py`.
+- **Readings say how they were made and on which pack.** `battery_readings` has `method` and
+  `pack`; `service_visits` has `pack_replaced`. Existing tool reports become `bms_estimate`.
+- **Replaced packs.** A repair order that says the pack was replaced starts a new pack in the
+  app, in whatever order the events arrive. Tests on the new pack are left out of training.
+- **One car, one key** (rule 2). The same car at two dealers is now one car. The key is an
+  HMAC of the VIN with `CAR_KEY_SECRET`; the export and the locked test refuse real cars
+  without it.
+- **Nothing from after the day** (rule 1). Mileage and trade-in health can no longer come
+  from a later date. A trade-in with no mileage in the 90 days before it is skipped with the
+  reason.
+- **Row checks:** Pydantic contracts for the clean tables. A bad row goes to the dealer's
+  error list.
+- **Alembic:** a baseline and this change, tested for upgrade, downgrade, kept rows, and an
+  exact match with what the app builds at start-up.
+- **CI:** `.github/workflows/ci.yml` runs the backend on SQLite and PostgreSQL 16, the
+  migrations, the web checks and the browser tests. All of it passed on GitHub on
+  17 Dec 2026, after two fixes: the Postgres image comes from a mirror, and the Tekion sync
+  test now waits for the page. Photo OCR is skipped there (19 browser tests passed).
+- **Bug found:** `scripts/train_health_model.py` crashed, because a variable reused the name
+  of the model's coefficients. So the model in use could not be rebuilt. Fixed; the rebuilt
+  file equals `health_model.json` exactly, and a test now checks that.
+- **Tests:** 344 backend tests passed on SQLite, 4 skipped (PostgreSQL row-level security,
+  ONNX, Redpanda, and the Zenodo check without its raw file). 20 browser tests passed. ruff,
+  typecheck, build and format check passed.
+- **On PostgreSQL 16.15:** 345 passed, 3 skipped (ONNX, Redpanda, Zenodo), including
+  row-level security. `alembic upgrade head`, `downgrade base` and `upgrade head` passed.
+- **dbt parity on PostgreSQL:** `dbt build` passed (41 of 41) and its five clean tables are
+  identical to the Python worker's. The check now adds synthetic pack replacements, so
+  readings before, on and after one are compared.
+
+### Decisions
+- **Tool reports are BMS estimates** until Tekion says how its tools work. This is the
+  safer reading: a real test is left out rather than a BMS value let in.
+- **Unknown is not a label.** In the app, "Independent test" with the method left on "BMS
+  capacity estimate" counts as a BMS estimate.
+- **Pack replacement wording:** the operation's whole description must say the high-voltage,
+  traction, drive or EV battery was replaced. A module, a 12 V battery or a recommendation
+  does not count. On the day of the replacement the pack is unknown.
+- **90 days** is the oldest mileage used, the same window as a trade-in's battery test.
+- **Trade-ins with only a BMS reading** use Model H's estimate without that reading for now.
+- **Rule 9 replacement** is in TECH_PLAN as a proposal. The scripts still use the old rule.
+
+### Needs the team
+- **Sneha and Vamika:** agree or change the proposed rule 9 before step 3.
+- **Either:** ask the Zenodo authors whether the labels are Aviloo PREMIUM or FLASH tests.
+  The record does not say, and FLASH is rated at about 3% either way against PREMIUM.
+- **Before step 2:** done on 17 Dec 2026. Neon project `voltvault-ml` and a private Backblaze B2 bucket
+  (Backblaze replaced Cloudflare R2, which bills past its free limit).
+- **Tekion:** does a diagnostic report carry the test method, and how does a repair order
+  record a pack replacement?
+
+## 17 Dec 2026: data plan steps 2 to 6 and 10 (Vamika's part)
+
+Details, decisions and requests for Sneha are in [PROGRESS_MODELS.md](PROGRESS_MODELS.md).
+
+- **Built:** the training database and file store, the new health and life models, the price rule
+  with replacement risk, `POST /api/predict`, the agent on those outputs, and the car adverts.
+- **In the app today:** the price rule, the chances by year, the prediction API and the agent.
+  The new health and life models and the car value model are tested but off, because each fails
+  the selection rule in force (rule 9).
+- **Final review:** every demo car through the prediction API, the car and Technology pages by
+  eye, and a read of all changed app code. Fixed: two tested models were missing from the
+  Technology page, and the "ask for a measured test" message did not fit a car whose timeline
+  shows an independent test recorded as a BMS estimate.
+- **Tests:** 426 backend tests passed on SQLite, 11 skipped; 20 browser tests passed; ruff,
+  typecheck, build and format check passed. 67 training tests passed on a throwaway Neon database.
+- **Left:** steps 7, 8, 9, 11 and 12 (Sneha).
+
+### Needs the team
+- Agree or reject the new rule 9. It decides whether the new health model can be switched on.
+- A written quote for a replacement pack, per model.
+- Legal advice on the car adverts before any commercial use.
+- A separate database for Vercel previews before anyone opens a preview link.

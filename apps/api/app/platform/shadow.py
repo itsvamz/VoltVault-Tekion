@@ -18,15 +18,12 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..store import all_records, engine, now
+from . import governance
 from .schema import scoped
 
 
-def _deals(c, dealer):
-    rows = c.execute(
-        text("SELECT deal_id, vin, date, deal_type, trade_vin, trade_acv, disposal_price, synthetic FROM deals WHERE dealer_id=:d ORDER BY date"),
-        {"d": dealer},
-    )
-    return [dict(zip(("deal_id", "vin", "date", "deal_type", "trade_vin", "trade_acv", "disposal_price", "synthetic"), r)) for r in rows]
+def _deals(dealer):
+    return sorted(governance.dealer_rows("deals", dealer), key=lambda d: d["date"])
 
 
 def refresh(dealer):
@@ -34,7 +31,7 @@ def refresh(dealer):
 
     with scoped(dealer, write=False) as c:
         vehicles = [dict(zip(("vin", "acv", "synthetic"), r)) for r in c.execute(text("SELECT vin, acv, synthetic FROM vehicles WHERE dealer_id=:d"), {"d": dealer})]
-        deals = _deals(c, dealer)
+    deals = _deals(dealer)
     a = {"dealer": dealer, "role": "manager"}
     rows = []
     with Session(engine) as s:

@@ -69,7 +69,7 @@ def test_model_offsets_need_fifty_sales_of_that_model():
 
 def test_pricing_uses_the_market_rate_only_when_calibrated():
     v = {"make": "Chevrolet", "model": "Bolt EV", "year": 2023, "in_service": "2023-01-01", "pack": "original"}
-    f = {"mean": [100, -2.3], "cov": [[9, 0], [0, 1]], "now": 3.9}
+    f = {"mean": [100, -2.3], "cov": [[9, 0], [0, 1]], "now": 3.9, "noise": 1.5}
     policy = dict(POLICY, pack_cost_per_kwh=108)
     market = {"status": "calibrated", "per_point": 150, "interval": [130, 170], "sales": 120, "method": calibration.METHOD}
     from datetime import date

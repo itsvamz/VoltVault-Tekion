@@ -9,6 +9,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "apps", "
 from fastapi import FastAPI
 
 from app.network.ingest_api import router
+from app.security import SecurityHeaders
 
 app = FastAPI(title="VoltVault bulk ingest", docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(SecurityHeaders)
 app.include_router(router)

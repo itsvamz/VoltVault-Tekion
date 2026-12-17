@@ -1,0 +1,113 @@
+{
+ "dataset_version": "health-bev-6c39779101dc",
+ "inputs": {
+  "method": "realworld-v1",
+  "prior": {
+   "start": 100.0,
+   "start_sd": 3.0,
+   "slope": -2.3,
+   "slope_sd": 1.0,
+   "source": "Geotab EV battery health study (2026): 22,700+ EVs across 21 models, average 2.3% capacity loss per year; about 1.5%/yr for mostly-AC charging and 3.0%/yr for heavy DC fast charging.",
+   "url": "https://www.geotab.com/press-release/ev-battery-health-degradation-fast-charging-study/"
+  },
+  "model_noise": 1.5,
+  "allowance": 3,
+  "z": 1.2816
+ },
+ "checks": {
+  "cars": 2742,
+  "median_age_years": 4.3,
+  "dashboard_to_independent": {
+   "coverage": 0.806,
+   "target": 0.8,
+   "mean_abs_error": 1.99,
+   "allowance": 3
+  },
+  "prior_only": {
+   "coverage": 0.902,
+   "target": 0.8
+  },
+  "ageing": {
+   "loss_per_year": 1.31,
+   "ci95": [
+    1.23,
+    1.4
+   ],
+   "prior_loss_per_year": 2.3
+  },
+  "bms_gap": {
+   "mean": -0.62,
+   "within_3_points": 0.755,
+   "p10": -4.6,
+   "p90": 2.6
+  },
+  "curve": [
+   {
+    "years": [
+     0,
+     2
+    ],
+    "cars": 109,
+    "median": 98.0,
+    "p10": 95.0,
+    "p90": 100.0,
+    "prior": 97.7
+   },
+   {
+    "years": [
+     2,
+     3
+    ],
+    "cars": 260,
+    "median": 95.4,
+    "p10": 92.0,
+    "p90": 99.0,
+    "prior": 94.2
+   },
+   {
+    "years": [
+     3,
+     4
+    ],
+    "cars": 615,
+    "median": 93.4,
+    "p10": 90.8,
+    "p90": 97.0,
+    "prior": 92.0
+   },
+   {
+    "years": [
+     4,
+     5
+    ],
+    "cars": 768,
+    "median": 92.3,
+    "p10": 89.1,
+    "p90": 96.0,
+    "prior": 89.7
+   },
+   {
+    "years": [
+     5,
+     7
+    ],
+    "cars": 879,
+    "median": 92.1,
+    "p10": 87.0,
+    "p90": 97.0,
+    "prior": 86.2
+   },
+   {
+    "years": [
+     7,
+     15
+    ],
+    "cars": 111,
+    "median": 87.9,
+    "p10": 76.0,
+    "p90": 93.4,
+    "prior": 74.7
+   }
+  ]
+ }
+}

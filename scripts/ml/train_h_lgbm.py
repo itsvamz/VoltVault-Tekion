@@ -44,21 +44,21 @@ OUT = h_common.ROOT / "apps/api/app/data/h_lgbm.json"
 FIXTURE = h_common.ROOT / "apps/api/tests/fixtures/h_lgbm_parity.json"
 
 
-def xs(r, reading):
-    return C.features(r["x"][0], r["x"][1], r["x"][2], r["reg_year"], r["bms"] if reading else None)
+def xs(r, reading, year=True):
+    return C.features(r["x"][0], r["x"][1], r["x"][2], r["reg_year"] if year else None, r["bms"] if reading else None)
 
 
-def constraints(reading):
-    return [-1, -1, 0, 0] + ([1] if reading else [])
+def constraints(reading, year=True):
+    return [-1, -1, 0] + ([0] if year else []) + ([1] if reading else [])
 
 
-def fit_models(train, reading, rounds=None):
+def fit_models(train, reading, rounds=None, year=True):
     import lightgbm as lgb
     import numpy as np
 
     cut = int(0.8 * len(train))
     fit_rows, stop_rows = train[:cut], train[cut:]
-    X = np.array([xs(r, reading) for r in fit_rows])
+    X = np.array([xs(r, reading, year) for r in fit_rows])
     y = np.array([r["y"] for r in fit_rows])
     models = []
     for q in QUANTILES:
@@ -67,12 +67,12 @@ def fit_models(train, reading, rounds=None):
         def pinball(preds, data, q=q):
             return np.where(data.get_label() < preds, 1.0 - q, -q), np.ones_like(preds)
 
-        p = dict(PARAMS, objective=pinball, metric="quantile", alpha=q, monotone_constraints=constraints(reading))
+        p = dict(PARAMS, objective=pinball, metric="quantile", alpha=q, monotone_constraints=constraints(reading, year))
         train_set = lgb.Dataset(X, y, init_score=np.full(len(y), base))
         if rounds:
             b = lgb.train(p, train_set, num_boost_round=rounds)
         else:
-            Xs, ys = np.array([xs(r, reading) for r in stop_rows]), np.array([r["y"] for r in stop_rows])
+            Xs, ys = np.array([xs(r, reading, year) for r in stop_rows]), np.array([r["y"] for r in stop_rows])
             valid = lgb.Dataset(Xs, ys, init_score=np.full(len(ys), base), reference=train_set)
             b = lgb.train(p, train_set, num_boost_round=MAX_ROUNDS, valid_sets=[valid],
                           callbacks=[lgb.early_stopping(PATIENCE, verbose=False)])
@@ -86,22 +86,22 @@ def dumped(b):
     return {"base": b.base, "tree_info": d["tree_info"]}
 
 
-def fit(train, cal, fine=True, reading=False):
+def fit(train, cal, fine=True, reading=False, year=True):
     if not reading:
         train = train + h_common.tekion_rows()
-    models = [dumped(b) for b in fit_models(train, reading)]
+    models = [dumped(b) for b in fit_models(train, reading, year=year)]
     raw = {"models": models, "conformal": [0.0] * len(C.GROUPS)}
 
     def score(r):
-        lo, _, hi = C.lgbm_band(raw, xs(r, reading))
+        lo, _, hi = C.lgbm_band(raw, xs(r, reading, year))
         return max(lo - r["y"], r["y"] - hi)
 
     params = {"models": models, "conformal": E._mondrian(cal, score), "groups": C.GROUPS,
-              "features": ["age_years", "odometer_10k_km", "pack_band", "registration_year"] + (["bms"] if reading else []),
+              "features": ["age_years", "odometer_10k_km", "pack_band"] + (["registration_year"] if year else []) + (["bms"] if reading else []),
               "rounds": [len(m["tree_info"]) for m in models]}
 
     def band(r):
-        return C.lgbm_band(params, xs(r, reading))
+        return C.lgbm_band(params, xs(r, reading, year))
 
     band.params = {"rounds": params["rounds"], "conformal": [round(w, 3) for w in params["conformal"]]}
     band.export = params

@@ -9,6 +9,6 @@ select dealer_id, ro_id, vin, date,
          where coalesce(op ->> 'opCode', '') <> '') as op_codes,
        (select r.value from {{ ref('battery_readings') }} r
          where r.dealer_id = ranked.dealer_id and r.repair_order_id = ranked.ro_id order by r.report_index limit 1) as battery_result,
-       odometer_km, modified_at, source, received_at, raw_event_id, synthetic,
+       odometer_km, {{ vv_pack_replaced('data') }} as pack_replaced, modified_at, source, received_at, raw_event_id, synthetic,
        dealer_id || ':' || ro_id as key
 from ranked where rn = 1

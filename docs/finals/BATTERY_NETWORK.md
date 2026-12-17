@@ -30,7 +30,7 @@ flowchart LR
 | --- | --- |
 | EVs rarely come in for service | In the synthetic network 60.6% of a dealer's EVs have a reading there and 66.1% have one at any sharing dealer. With no reading at all, the estimate starts from similar cars |
 | Dashboards show charge, not health | A charge value is held when its label says so, or when it climbs within a day. Charge typed as health with no other clue is missed: 160 of 1,100 in the test file |
-| How Tekion data gets in | One export file for the history. Live events use the existing Tekion sync |
+| How Tekion data gets in | One export file for the history. Live events use the existing Tekion data integration |
 | Big data | 1,000,000 rows in 17.6 to 27.0 s on a laptop, see [SCALE.md](SCALE.md) |
 | Dealer time | One file, no typing |
 | Cold start | Similar cars first, then the make, then the model trained on real cars |

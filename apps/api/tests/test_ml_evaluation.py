@@ -1,11 +1,14 @@
 """Evaluation harness (TECH_PLAN rules 5, 8 and 9)."""
 
 import json
+import os
+
+import pytest
 
 from apps.api.app.health_model import MODEL_FILE
 from apps.api.app.ml import metrics
 from scripts.ml import evaluate as E
-from scripts import train_health_model as T
+from scripts.ml.evaluate import ROOT
 
 
 def summary(mae, cov, width, groups, improvement_ci=(0.1, 0.3)):
@@ -70,6 +73,7 @@ def test_selection_rule_large_groups_may_not_drop_small_groups_five_points():
     assert not metrics.selection_passes(summary(1.8, 0.81, 6.9, [(5, 100, 0.79)]), inc)[0]
 
 
+@pytest.mark.skipif(not os.getenv("ML_DATABASE_URL"), reason="needs the training database (ML_DATABASE_URL)")
 def test_evaluate_reproduces_the_shipped_model():
     shipped = json.loads(MODEL_FILE.read_text())["test_results"]
     report = E.evaluate("linear", n_boot=50, cv=False)
@@ -85,7 +89,7 @@ def test_evaluate_reproduces_the_shipped_model():
 
 
 def test_evaluate_is_deterministic_with_cross_validation():
-    rows = T.load()[:300]
+    rows = json.loads((ROOT / "apps/api/tests/fixtures/zenodo_first_300.json").read_text())["rows"]
     a = E.evaluate("age_bins", rows=rows, folds=3, repeats=2, n_boot=50)
     b = E.evaluate("age_bins", rows=rows, folds=3, repeats=2, n_boot=50)
     assert a == b

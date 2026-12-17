@@ -13,7 +13,7 @@ each is listed below with the reason.
 | bandit | `apps/`, `api/`, `scripts/` (13,665 lines) | 1 high fixed (below). After the fix: 0 high, 18 medium, 44 low |
 | semgrep 1.189.0 | OWASP Top 10 and Python rule packs, 157 files | 29 findings, all reviewed (below) |
 | schemathesis 4.36.1 | Authenticated fuzz of 55 of 62 operations as a manager, 2,291 generated requests | No crash, no auth bypass. Schema accuracy gaps listed below |
-| OWASP ZAP 2.17.1 baseline | Production build (`vite preview` of `dist/`, API on PostgreSQL), passive scan with the standard and AJAX spiders, unauthenticated | 0 failures, 0 high, 60 rules passed. 2 medium and 4 low, all missing security headers; 2 informational. Below |
+| OWASP ZAP 2.17.1 baseline | Production build with the `vercel.json` headers, API on PostgreSQL, passive scan with the standard and AJAX spiders, unauthenticated | 0 failures, 0 high, 63 rules passed. 1 medium, 4 low, 3 informational. Below |
 
 ## Fixed
 
@@ -21,7 +21,7 @@ each is listed below with the reason.
   FastAPI from 0.115 to 0.168 and Starlette to 1.x; all backend and browser tests pass on
   the new versions. The model service now uses a lifespan handler (Starlette 1.x has no
   `on_event`).
-- **bandit B324 (high)**: MD5 in `scripts/ml/prepare_zenodo.py` checks the download
+- **bandit B324 (high)**: MD5 in `scripts/ml/sources/zenodo.py` checks the download
   against Zenodo's published checksum. It is not a security use; marked
   `usedforsecurity=False`.
 - **bandit B310 (medium)**: the model-service client now accepts only http(s) URLs
@@ -29,23 +29,31 @@ each is listed below with the reason.
 - **Defence in depth**: `store.serialize_write` validates its lock wait before putting it
   into SQL, although every caller passes a constant.
 
-## ZAP baseline: missing security headers (open)
+## Security headers (added 17 Dec 2026)
 
-The production build sends no Content-Security-Policy, X-Frame-Options (or
-`frame-ancestors`), X-Content-Type-Options, Permissions-Policy or cross-origin isolation
-headers (ZAP 10038 and 10020 medium; 10021, 10063, 90004 low). `vercel.json` sets none.
-10096 (timestamps in the bundled ML library) and 10109 (single-page app) are
-informational. A first run against the Vite dev server found the same headers plus
-dev-server artefacts (`/@fs/` paths, the hot-reload token), which production does not
-serve.
+ZAP found that the app sent no security headers. The API now adds them to every reply (`apps/api/app/security.py`), and `vercel.json` sends the same ones with the pages and files. `test_security_headers.py` keeps the two lists equal.
 
-Not changed before the 17 Dec demo: a Content-Security-Policy has to allow the in-browser
-OCR and model downloads and the camera, and it can only be checked on a Vercel
-deployment. Proposed `vercel.json` `headers` for after the demo, each tested on a preview
-first: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
-`Referrer-Policy: strict-origin-when-cross-origin`,
-`Permissions-Policy: camera=(self), microphone=(), geolocation=()`, then a CSP built from
-the origins the app actually loads (report-only first). Listed under "Needs the team".
+| Header | Value |
+| --- | --- |
+| X-Content-Type-Options | `nosniff` |
+| Referrer-Policy | `strict-origin-when-cross-origin` |
+| X-Frame-Options | `DENY` |
+| Strict-Transport-Security | `max-age=31536000` |
+| Permissions-Policy | Camera (VIN scan) and microphone (voice notes) allowed for our own pages. Location and payment blocked |
+| Content-Security-Policy-Report-Only | Our own files, jsDelivr (Tesseract.js, ONNX runtime), Hugging Face (Transformers.js models) and Google Fonts |
+
+| ZAP baseline, 17 Dec 2026 | Before | After |
+| --- | --- | --- |
+| High | 0 | 0 |
+| Medium | 2 | 1 (no enforced content policy yet) |
+| Low | 6 | 4 (three Cross-Origin headers, one timestamp in a library) |
+| Rules passed | 60 | 63 |
+
+**The content policy only reports.** The browser logs a violation and blocks nothing. With the same policy fully enforced on a local copy, the camera VIN scan, the photo reading and the help search all worked, and the only thing blocked was Google Fonts, which is now allowed. A voice note gave no text in that test, with or without the policy, so voice is not confirmed.
+
+**Next:** check the headers on a Vercel deployment, then rename the header to `Content-Security-Policy`. The Cross-Origin headers are left out: they could block the files loaded from jsDelivr and Hugging Face.
+
+To repeat the scan: `ZAP=1 scripts/security/run_scans.sh`. It serves the production build with the headers from `vercel.json` (`scripts/security/serve_dist.py`).
 
 ## Reviewed, not exploitable
 
@@ -56,10 +64,10 @@ the origins the app actually loads (report-only first). Listed under "Needs the 
 - **Subprocess with an environment value** (semgrep, `adapters/extraction.py`): the OCR
   binary comes from `TESSERACT_BIN`, set by the operator. Arguments are a list (no shell),
   and the image path is a temporary file the server created.
-- **XML parsing** (bandit B314 x2, `scripts/ml/prepare_zenodo.py`): parses the Zenodo
+- **XML parsing** (bandit B314 x2, `scripts/ml/sources/zenodo.py`): parses the Zenodo
   spreadsheet only after its MD5 matches the published value. It runs offline, never in
   the API.
-- **urlretrieve** (bandit B310, `prepare_zenodo.py`): a constant https URL.
+- **urlretrieve** (bandit B310, `zenodo.py`): a constant https URL.
 - **`fetch` over http** (semgrep, `scripts/capture_screenshots.ts`, `visual_pass.ts`):
   development scripts that call localhost.
 - **Low** (bandit, 44): `assert` in scripts (11), `random` for synthetic fixtures (10),

@@ -1,0 +1,272 @@
+{
+ "label": "The app's forecast on 549 held-out cars from Czechia, Slovakia and Poland (development test), one BMS reading each",
+ "dataset": {
+  "id": "zenodo-22643868",
+  "version": "health-bev-6c39779101dc"
+ },
+ "target_coverage": 0.8,
+ "in_use": {
+  "cars": 549,
+  "rows": 549,
+  "mean_abs_error": 1.75,
+  "mean_abs_error_ci": [
+   1.611,
+   1.894
+  ],
+  "coverage": 0.854,
+  "coverage_ci": [
+   0.821,
+   0.883
+  ],
+  "mean_width": 5.635,
+  "mean_width_ci": [
+   5.586,
+   5.683
+  ],
+  "by_age_group": [
+   {
+    "from_years": 0,
+    "cars": 62,
+    "rows": 62,
+    "mean_abs_error": 1.032,
+    "mean_abs_error_ci": [
+     0.813,
+     1.269
+    ],
+    "coverage": 0.935,
+    "coverage_ci": [
+     0.871,
+     0.984
+    ],
+    "mean_width": 5.128,
+    "mean_width_ci": [
+     5.066,
+     5.19
+    ]
+   },
+   {
+    "from_years": 3,
+    "cars": 133,
+    "rows": 133,
+    "mean_abs_error": 1.184,
+    "mean_abs_error_ci": [
+     1.015,
+     1.381
+    ],
+    "coverage": 0.932,
+    "coverage_ci": [
+     0.887,
+     0.97
+    ],
+    "mean_width": 5.16,
+    "mean_width_ci": [
+     5.16,
+     5.16
+    ]
+   },
+   {
+    "from_years": 4,
+    "cars": 148,
+    "rows": 148,
+    "mean_abs_error": 1.356,
+    "mean_abs_error_ci": [
+     1.136,
+     1.589
+    ],
+    "coverage": 0.892,
+    "coverage_ci": [
+     0.838,
+     0.939
+    ],
+    "mean_width": 5.294,
+    "mean_width_ci": [
+     5.263,
+     5.331
+    ]
+   },
+   {
+    "from_years": 5,
+    "cars": 182,
+    "rows": 182,
+    "mean_abs_error": 2.475,
+    "mean_abs_error_ci": [
+     2.299,
+     2.673
+    ],
+    "coverage": 0.764,
+    "coverage_ci": [
+     0.703,
+     0.824
+    ],
+    "mean_width": 6.284,
+    "mean_width_ci": [
+     6.28,
+     6.289
+    ]
+   },
+   {
+    "from_years": 7,
+    "cars": 24,
+    "rows": 24,
+    "mean_abs_error": 3.663,
+    "mean_abs_error_ci": [
+     2.128,
+     5.409
+    ],
+    "coverage": 0.667,
+    "coverage_ci": [
+     0.458,
+     0.833
+    ],
+    "mean_width": 6.763,
+    "mean_width_ci": [
+     6.633,
+     6.923
+    ]
+   }
+  ]
+ },
+ "hybrid": {
+  "cars": 549,
+  "rows": 549,
+  "mean_abs_error": 1.565,
+  "mean_abs_error_ci": [
+   1.431,
+   1.705
+  ],
+  "coverage": 0.834,
+  "coverage_ci": [
+   0.803,
+   0.865
+  ],
+  "mean_width": 4.773,
+  "mean_width_ci": [
+   4.685,
+   4.87
+  ],
+  "by_age_group": [
+   {
+    "from_years": 0,
+    "cars": 62,
+    "rows": 62,
+    "mean_abs_error": 0.782,
+    "mean_abs_error_ci": [
+     0.59,
+     1.008
+    ],
+    "coverage": 0.935,
+    "coverage_ci": [
+     0.871,
+     0.984
+    ],
+    "mean_width": 4.053,
+    "mean_width_ci": [
+     4.053,
+     4.053
+    ]
+   },
+   {
+    "from_years": 3,
+    "cars": 133,
+    "rows": 133,
+    "mean_abs_error": 0.959,
+    "mean_abs_error_ci": [
+     0.8,
+     1.152
+    ],
+    "coverage": 0.902,
+    "coverage_ci": [
+     0.85,
+     0.947
+    ],
+    "mean_width": 4.126,
+    "mean_width_ci": [
+     4.093,
+     4.171
+    ]
+   },
+   {
+    "from_years": 4,
+    "cars": 148,
+    "rows": 148,
+    "mean_abs_error": 1.262,
+    "mean_abs_error_ci": [
+     1.064,
+     1.493
+    ],
+    "coverage": 0.872,
+    "coverage_ci": [
+     0.818,
+     0.919
+    ],
+    "mean_width": 4.373,
+    "mean_width_ci": [
+     4.27,
+     4.478
+    ]
+   },
+   {
+    "from_years": 5,
+    "cars": 182,
+    "rows": 182,
+    "mean_abs_error": 2.246,
+    "mean_abs_error_ci": [
+     2.054,
+     2.431
+    ],
+    "coverage": 0.742,
+    "coverage_ci": [
+     0.676,
+     0.808
+    ],
+    "mean_width": 5.555,
+    "mean_width_ci": [
+     5.381,
+     5.735
+    ]
+   },
+   {
+    "from_years": 7,
+    "cars": 24,
+    "rows": 24,
+    "mean_abs_error": 3.663,
+    "mean_abs_error_ci": [
+     2.128,
+     5.409
+    ],
+    "coverage": 0.667,
+    "coverage_ci": [
+     0.458,
+     0.833
+    ],
+    "mean_width": 6.763,
+    "mean_width_ci": [
+     6.633,
+     6.923
+    ]
+   }
+  ]
+ },
+ "improvement": {
+  "improvement": 0.184,
+  "ci": [
+   0.132,
+   0.237
+  ]
+ },
+ "registration_year_check": {
+  "label": "LightGBM with the reading and registration year, cars under 7 years",
+  "as_tested": {
+   "cars": 525,
+   "mean_abs_error": 1.271,
+   "coverage": 0.817,
+   "mean_width": 4.043
+  },
+  "one_year_later": {
+   "cars": 525,
+   "mean_abs_error": 1.423,
+   "coverage": 0.733,
+   "mean_width": 3.651
+  }
+ }
+}

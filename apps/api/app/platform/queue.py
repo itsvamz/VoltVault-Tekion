@@ -22,6 +22,7 @@ import time
 log = logging.getLogger("voltvault.queue")
 TOPIC_DEFAULT = "voltvault.raw-events"
 FALLBACK_SECONDS = 300
+PUBLISH_SECONDS = 5
 
 
 class PostgresQueue:
@@ -57,6 +58,7 @@ class KafkaQueue:
             from kafka import KafkaProducer  # requirements-scale.txt
 
             self._producer = KafkaProducer(bootstrap_servers=self.bootstrap, acks="all", linger_ms=5,
+                                           max_block_ms=PUBLISH_SECONDS * 1000,  # the default holds the webhook for 60 s
                                            key_serializer=str.encode, value_serializer=lambda v: json.dumps(v).encode())
         return self._producer
 
@@ -74,7 +76,7 @@ class KafkaQueue:
         event is already durable and the fallback drain will process it."""
         try:
             self.producer().send(self.topic, key=dealer, value={"dealer": dealer, "id": event_id, "at": time.time()})
-            self.producer().flush(timeout=5)
+            self.producer().flush(timeout=PUBLISH_SECONDS)
         except Exception as e:  # noqa: BLE001
             log.warning("Kafka signal for dealer %s failed (%s); the fallback drain will pick it up", dealer, type(e).__name__)
 

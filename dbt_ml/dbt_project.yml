@@ -1,0 +1,8 @@
+# Data checks on the training tables (schema ml). Tests only, it builds nothing.
+# Run by scripts/ml/pipeline.py; a failure stops dataset building.
+name: voltvault_ml
+version: "1.0.0"
+config-version: 2
+profile: voltvault_ml
+model-paths: ["models"]
+test-paths: ["tests"]

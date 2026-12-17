@@ -24,7 +24,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from apps.api.app.ml import hedonic as H
-from scripts.ml.evaluate_model_p import DATA, REPORT, VERSION
+from scripts.ml.evaluate_model_p import REPORT, VERSION, load
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "apps/api/app/data/model_p.json"
@@ -98,17 +98,17 @@ def parity_fixture():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--data", type=Path, default=DATA)
+    parser.add_argument("--data", type=Path, help="a synthetic file (export_trade_ins --include-synthetic)")
     parser.add_argument("--report", type=Path, default=REPORT)
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args()
-    data = json.loads(args.data.read_text()) if args.data.exists() else {"rows": [], "synthetic": False}
+    data = load(args.data)
     report = json.loads(args.report.read_text())
     if data.get("synthetic") and args.out.resolve() == OUT.resolve():
         raise SystemExit("Refusing to write app parameters from synthetic rows (CLAUDE.md rule 10)")
     model = {
         "version": VERSION, "as_of": date.today().isoformat(), "gate": report["gate"],
-        "target": report["target"], "synthetic": bool(data.get("synthetic")),
+        "target": report["target"], "synthetic": bool(data.get("synthetic")), "dataset_version": data.get("dataset_version"),
     }
     ready = report.get("status") == "evaluated" and (report.get("ship") or {}).get("passes")
     if ready:

@@ -31,12 +31,12 @@ from apps.api.app.ml import metrics
 from scripts import train_health_model as T
 from scripts.ml import evaluate as E
 from scripts.ml import h_common
+from scripts.ml.sources import rwth
 
 DATASETS = ["zenodo-22643868", "bev-commercial-fleets"]
 ROOT = Path(__file__).resolve().parents[2]
 REPORTS = ROOT / "docs/ml/reports"
 PROOFS_MD = ROOT / "docs/finals/PROOFS.md"
-TRAJECTORIES = ROOT / "docs/ml/trajectories.csv"
 SEED = T.SEED
 COMMAND = ".venv/bin/python -m scripts.ml.finals_proofs"
 DEV_NOTE = (
@@ -135,7 +135,7 @@ def learning_curve(rows=None, sizes=SIZES, draws=DRAWS, n_boot=metrics.BOOTSTRAP
 # ---- 2. Pooling on real fleet cars ---------------------------------------------------
 
 
-def load_fleet(path=TRAJECTORIES):
+def load_fleet(path=rwth.TESTS):
     """car -> [(years since the car's first test, health)], in date order."""
     cars = {}
     with path.open(newline="") as fh:

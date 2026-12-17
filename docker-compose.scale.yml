@@ -69,7 +69,9 @@ services:
     ports: ["127.0.0.1:55000:5000"]
 
   airflow:
-    image: apache/airflow:slim-3.1.5-python3.12
+    # The jobs need the app's and the scale profile's packages: deploy/scale/airflow/Dockerfile.
+    image: voltvault-airflow:local
+    build: {context: ., dockerfile: deploy/scale/airflow/Dockerfile}
     profiles: [airflow]
     depends_on: {postgres: {condition: service_healthy}}
     command: standalone
@@ -78,9 +80,26 @@ services:
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW__CORE__DAGS_FOLDER: /opt/voltvault/airflow/dags
       VOLTVAULT_HOME: /opt/voltvault
-      VOLTVAULT_PYTHON: python
+      VOLTVAULT_PYTHON: /opt/jobs/bin/python
+      VOLTVAULT_PY: /opt/jobs/bin/python
+      VOLTVAULT_SCALE_PY: /opt/jobs/bin/python
+      # What the jobs themselves use: the scale profile's own services, never a live address.
+      DATABASE_URL: postgresql+psycopg://voltvault:${SCALE_PG_PASSWORD}@postgres:5432/${AIRFLOW_APP_DB:-voltvault}
+      # A local copy of the training database, for the model jobs. Empty: those jobs fail and say so.
+      ML_DATABASE_URL: ${AIRFLOW_ML_DATABASE_URL:-}
+      DBT_PG_HOST: postgres
+      DBT_PG_DATABASE: ${AIRFLOW_APP_DB:-voltvault}
+      DBT_PG_USER: voltvault
+      DBT_PG_PASSWORD: ${SCALE_PG_PASSWORD}
+      ICEBERG_CATALOG_URI: postgresql+psycopg2://voltvault:${SCALE_PG_PASSWORD}@postgres:5432/iceberg
+      OBJECT_STORE_ENDPOINT: http://minio:9000
+      OBJECT_STORE_URL: /tmp/object-store
+      AWS_ACCESS_KEY_ID: ${SCALE_S3_KEY}
+      AWS_SECRET_ACCESS_KEY: ${SCALE_S3_SECRET}
+      MLFLOW_TRACKING_URI: ${AIRFLOW_MLFLOW_URI:-http://mlflow:5000}
     ports: ["127.0.0.1:58081:8080"]
-    volumes: [".:/opt/voltvault:ro"]
+    # Some jobs write their reports into the repository. AIRFLOW_REPO names a copy to use instead.
+    volumes: ["${AIRFLOW_REPO:-.}:/opt/voltvault"]
 
   model-service:
     build: {context: ., dockerfile: apps/model_service/Dockerfile}

@@ -13,12 +13,15 @@ import json
 
 from sqlalchemy import text
 
+from .. import core_schema
 from ..store import engine, now
 from .schema import scoped
 
 MODES = ("sandbox", "shadow", "write_back", "pilot")
 POSTING_MODES = ("sandbox", "write_back", "pilot")
 DEFAULT_TIMEZONE = "America/Chicago"
+# Holds the synthetic records that the "Tekion data integration" page sends (sample_feed.py).
+SANDBOX_DEALER = "tekion-sandbox"
 FIELDS = (
     "dealer_id", "name", "mode", "enabled", "timezone", "cursors", "created_at", "updated_at",
     "disabled_at", "last_event_at", "last_processed_at", "last_reconcile_at", "last_delivery_at",
@@ -62,7 +65,15 @@ def connect(dealer, name=None, mode="sandbox", timezone=DEFAULT_TIMEZONE):
                 ),
                 {"d": dealer, "n": name or dealer, "m": mode, "tz": timezone, "t": t},
             )
+            _copy_switches(dealer, c)
     return get(dealer)
+
+
+def _copy_switches(dealer, c):
+    """Mode and the kill switch are also on core.dealer while the app writes both."""
+    if core_schema.writing(c):
+        with core_schema.scoped(c, dealer) as t:
+            core_schema.dealer_switches(c, t)
 
 
 def update(dealer, c=None, **fields):
@@ -74,10 +85,16 @@ def update(dealer, c=None, **fields):
     values.update(d=dealer, updated_at=now())
     sql = text(f"UPDATE platform_dealers SET {', '.join(f'{k}=:{k}' for k in fields)}, updated_at=:updated_at WHERE dealer_id=:d")
     if c is not None:
-        c.execute(sql, values)
+        _apply(dealer, c, sql, values, fields)
         return
     with scoped(dealer) as conn:
-        conn.execute(sql, values)
+        _apply(dealer, conn, sql, values, fields)
+
+
+def _apply(dealer, c, sql, values, fields):
+    c.execute(sql, values)
+    if {"mode", "enabled"} & set(fields):
+        _copy_switches(dealer, c)
 
 
 def set_enabled(dealer, enabled, c=None):

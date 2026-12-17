@@ -5,13 +5,16 @@ desk and the agent read. Projection is the only bridge, and it keeps the rules:
 - a vehicle needs the dealer's starting value (ACV) before the app can appraise it;
 - only a diagnostic tool report becomes a confirmed reading;
 - a repair-order note candidate becomes a capture draft that a person must confirm;
-- nothing dated after the assessment date is projected.
+- nothing dated after the assessment date is projected;
+- a recorded pack replacement starts a new pack, so the old pack's readings stop counting.
 """
 
 import re
 
 from sqlalchemy import text
 
+from ..contracts import PackSegment
+from ..measurement import first_swaps, pack_on
 from ..store import all_records, get, now, put, today
 from .apc import KM_PER_MILE
 
@@ -74,8 +77,8 @@ def vehicle(s, dealer, row, source, synthetic=False, ro=None):
     if synthetic:
         v["synthetic"] = True
         v["scenario"] = "APC sandbox (synthetic)"
-    put(s, "visit", v["id"], {"id": v["id"], "vehicle": v["id"], "ro": ro or "Not given", "state": "Inspection open"}, dealer)
     put(s, "vehicle", v["id"], v, dealer)
+    put(s, "visit", v["id"], {"id": v["id"], "vehicle": v["id"], "ro": ro or "Not given", "state": "Inspection open"}, dealer)
     history(s, dealer, row["vin"], synthetic)
     return "created"
 
@@ -85,23 +88,51 @@ def history(s, dealer, vin, synthetic=False):
     created, project the clean history it already has: tool reports and note candidates."""
     c = s.connection()
     visits = {
-        r[0]: r[1]
-        for r in c.execute(text("SELECT ro_id, odometer_km FROM service_visits WHERE dealer_id=:d AND vin=:v"), {"d": dealer, "v": vin})
+        r[0]: dict(r._mapping)
+        for r in c.execute(text("SELECT ro_id, vin, date, odometer_km, pack_replaced FROM service_visits WHERE dealer_id=:d AND vin=:v"), {"d": dealer, "v": vin})
     }
+    swap = first_swaps(visits.values()).get(vin)
+    pack(s, dealer, vin, swap)
     rows = c.execute(
         text("SELECT id, vin, date, value, tool, repair_order_id, state, extractor FROM battery_readings WHERE dealer_id=:d AND vin=:v AND state IN ('confirmed', 'candidate') ORDER BY date"),
         {"d": dealer, "v": vin},
     ).all()
     for r in rows:
         item = dict(zip(("id", "vin", "date", "value", "tool", "repair_order_id", "state", "extractor"), r))
-        km = visits.get(item["repair_order_id"])
+        km = (visits.get(item["repair_order_id"]) or {}).get("odometer_km")
         if item["state"] == "confirmed":
-            reading(s, dealer, item, km, synthetic)
+            reading(s, dealer, item, km, synthetic, swap)
         else:
-            draft(s, dealer, dict(item, ro_date=item["date"]), item["repair_order_id"], "(note kept with the repair order)", km, synthetic)
+            draft(s, dealer, dict(item, ro_date=item["date"]), item["repair_order_id"], "(note kept with the repair order)", km, synthetic, swap)
 
 
-def reading(s, dealer, r, odometer_km, synthetic=False):
+def _segment(when, swap):
+    """The app's pack name for a reading. No replacement on file: the original pack."""
+    return pack_on(when, swap) if swap else "original"
+
+
+def pack(s, dealer, vin, swap):
+    """A repair order says the battery pack was replaced: start the new pack in the app and
+    move readings that were filed under the wrong one."""
+    v = _by_vin(s, dealer, vin) if swap and swap <= str(today()) else None
+    if not v:
+        return
+    event = f"{v['id']}:pack-replaced"
+    if not get(s, "event", event, dealer):
+        put(s, "event", event, {"id": event, "vehicle": v["id"], "date": swap, "type": "Pack replacement", "notes": "From a Tekion repair order. Check the replacement's warranty terms."}, dealer)
+        for name, start, before in (("original", v.get("in_service"), None), ("replacement", swap, "original")):
+            put(s, "pack", f"{v['id']}:{name}", PackSegment(
+                id=f"{v['id']}:{name}", vehicle=v["id"], identifier=name, start_date=start, preceding_segment=before,
+                replacement_evidence=event if before else None).model_dump(), dealer)
+    for r in all_records(s, "reading", dealer):
+        if r["vehicle"] == v["id"] and r.get("provenance") == "Tekion APC tool report" and r["pack"] != _segment(r["date"], swap):
+            put(s, "reading", r["id"], dict(r, pack=_segment(r["date"], swap)), dealer)
+    if v["pack"] != "replacement":
+        v.update(pack="replacement", revision=v["revision"] + 1)
+        put(s, "vehicle", v["id"], v, dealer)
+
+
+def reading(s, dealer, r, odometer_km, synthetic=False, swap=None):
     """A diagnostic tool report on a repair order -> a confirmed reading."""
     v = _by_vin(s, dealer, r["vin"])
     if not v:
@@ -115,7 +146,7 @@ def reading(s, dealer, r, odometer_km, synthetic=False):
     record = {
         "id": rid,
         "vehicle": v["id"],
-        "pack": v["pack"],
+        "pack": _segment(r["date"], swap) if swap else v["pack"],
         "date": r["date"],
         "value": r["value"],
         "raw_value": r["value"],
@@ -145,7 +176,7 @@ def reading(s, dealer, r, odometer_km, synthetic=False):
     return "confirmed"
 
 
-def draft(s, dealer, candidate, ro, note, odometer_km, synthetic=False):
+def draft(s, dealer, candidate, ro, note, odometer_km, synthetic=False, swap=None):
     """A repair-order note candidate -> a capture draft. Not a reading until confirmed."""
     v = _by_vin(s, dealer, candidate["vin"])
     if not v:
@@ -153,6 +184,8 @@ def draft(s, dealer, candidate, ro, note, odometer_km, synthetic=False):
     when = candidate.get("date") or candidate.get("ro_date")
     if not when or when > str(today()):
         return "skipped: no usable date"
+    if swap and _segment(when, swap) != v["pack"]:
+        return "skipped: not clearly the battery now in the car"
     did = "ro-" + _safe(candidate["id"])
     if get(s, "draft", did, dealer):
         return "exists"
@@ -185,7 +218,7 @@ def draft(s, dealer, candidate, ro, note, odometer_km, synthetic=False):
 
 
 def ro_candidates(s, dealer):
-    """Open repair-order candidates for the Tekion sync page."""
+    """Open repair-order candidates for the Tekion data integration page."""
     return sorted(
         (d for d in all_records(s, "draft", dealer) if d.get("origin") == "ro_extraction" and d.get("state") == "draft"),
         key=lambda d: d["created_at"],

@@ -15,6 +15,7 @@ The app works on a database without the new tables, with the flags off or on (`t
 4. Apply `apps/api/migrations/004_battery_network.sql` once, with the owner's connection string:
    `psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f apps/api/migrations/004_battery_network.sql`
    It adds six tables and one role. It changes no existing table, except to give the new role access to `vehicles` and `battery_readings`.
+   This is not Alembic's `0004_core_schema_part_2.py`. If the separate database users are set up later, run the `roles` step after this one. If they already are, run `roles` again.
 
 ## Bucket (Backblaze B2, free plan, no card)
 

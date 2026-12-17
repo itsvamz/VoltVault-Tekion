@@ -44,6 +44,7 @@ the compose file uses Chainguard's build of the same server, pinned by digest.
   only the signalled dealers, commits offsets after the drain, and still drains every
   dealer every 5 minutes. So a lost signal delays an event; it never loses it.
 - **Back:** unset `QUEUE_BACKEND`.
+- **Measured on 17 Dec 2026:** not needed. Postgres stays (see "Load test" below).
 
 ### Storage: raw copy to an Iceberg lakehouse with Trino
 - **Move when:** training queries slow down the app database.
@@ -74,6 +75,12 @@ the compose file uses Chainguard's build of the same server, pinned by digest.
   crontab is generated from it (`python -m scripts.jobs crontab`), and the Airflow DAGs
   are generated from the same list, with sensors for upstream jobs. Every job is
   `python -m scripts.jobs run <job>`, runnable by hand.
+- **The whole chain in one run:** the DAG `voltvault_chain` (started by hand) runs every daily job in
+  order, with three marked slots for the training jobs: `ml_rows`, `ml_datasets` and `ml_training`.
+  To fill one, put its command in `SLOTS` in `scripts/jobs.py`. An empty slot does nothing and says so.
+- **Image:** `deploy/scale/airflow/Dockerfile` adds the packages that the jobs import. Some jobs write
+  reports into the repository, so `AIRFLOW_REPO` can name a copy of it. The model jobs need
+  `AIRFLOW_ML_DATABASE_URL` (a local copy of the training database), and `mlflow_sync` needs the `ml` profile.
 
 ### Model versions: JSON registry to MLflow
 - **Move when:** several models retrained on a schedule.
@@ -111,3 +118,54 @@ Recorded in docs/semifinal/PROGRESS.md (Turn 10). Trino 479 read the Iceberg tab
 pyiceberg wrote, through the same JDBC catalog: 132 rows in 2 partitions (66 each), 132
 distinct event IDs, 6 snapshots. Query:
 `SELECT dealer_id, received_date, count(*), count(DISTINCT event_id) FROM iceberg.voltvault.raw_events GROUP BY 1, 2`.
+
+## Load test: 50 events a second for 10 minutes (17 Dec 2026)
+
+`scripts/scale/replay_events.py` sent 30,000 **synthetic** Tekion events from 24 synthetic dealers
+through the real signed webhook (2 API processes) to 4 real worker processes. The full 10 minutes ran
+on each queue, one after the other.
+
+Machine: Apple M1, 8 cores, 8 GB memory, macOS 26.6. Docker had 3.8 GB. Sender, API, workers,
+Postgres 17.5 and Redpanda 25.3.4 (one broker) all shared it. `WEBHOOK_DRAIN=off`, so the workers did all the work.
+
+| | Postgres | Redpanda |
+| --- | --- | --- |
+| Events stored, of 30,000 sent | 30,000 | 29,999 (1 request lost its connection) |
+| Left unprocessed | 0 | 0 |
+| Processed a second | 49.9 | 48.7 |
+| Waiting for a worker: p50, p95, max | 1.24 s, 2.44 s, 5.39 s | 1.08 s, 2.69 s, 11.03 s |
+| From due to processed: p50, p95, max | 1.25 s, 2.46 s, 5.95 s | 1.34 s, 24.01 s, 102.7 s |
+| Webhook answer: p50, p95, max | 0.01 s, 0.02 s, 2.62 s | 0.01 s, 22.78 s, 101.79 s |
+
+**Postgres wins.** The plan moves to Redpanda only if the Postgres delay passes 5 minutes. The longest
+was 5.39 seconds.
+
+- Redpanda did not shorten the wait, and some webhooks stalled while their signal was sent. The cause is not known: nothing was logged, and one broker on a shared laptop is not a fair test of Redpanda. Before any switch, send the signal outside the webhook request and run this again.
+- An earlier trial showed one webhook held for 60 seconds by the Kafka client. Each of its waits is now capped at 5 seconds (`queue.PUBLISH_SECONDS`).
+- These are numbers for this laptop. Neon adds network time to every call and has not been measured.
+- With the default `WEBHOOK_DRAIN=on`, the webhook also processes events itself, as it does today. The 10-minute run did not cover that.
+
+```bash
+export TEST_DATABASE_URL=postgresql://battery:local-demo-only@localhost:5432/voltvault_test
+.venv-scale/bin/python -m scripts.scale.replay_events --queue postgres --seconds 600
+.venv-scale/bin/python -m scripts.scale.replay_events --queue kafka --kafka localhost:19092 --seconds 600
+```
+
+## Airflow chain on light data (17 Dec 2026)
+
+`voltvault_chain` ran from start to end in Airflow 3.1.5: 14 of 14 tasks passed in 85 seconds. The app
+database held 132 synthetic events from 2 synthetic dealers. The training database was rebuilt
+locally from the open files: 2,742 electric cars, 428 plug-in hybrids and 27 lab-tested cars.
+
+| Task | Result |
+| --- | --- |
+| `reconcile`, `drift`, `learning_loop` | Passed. 198 predictions were saved in the first run |
+| `lakehouse_export` | Passed. 132 rows in 2 partitions |
+| `dbt_build` | Passed. 41 of 41 steps |
+| `nightly_training` | Passed. 0 of 200 real battery tests, so drift is not yet evaluated |
+| `drift_report`, `ro_extraction_eval`, `mlflow_sync` | Passed |
+| `backup`, `retention` | Passed, but did nothing: both are off by default. Tested apart |
+| `ml_rows`, `ml_datasets`, `ml_training` | Empty slots |
+
+Three earlier runs failed and led to fixes: Airflow's `asyncpg` driver and `alembic` were missing
+from the image, and the model jobs had no training database or MLflow server.
