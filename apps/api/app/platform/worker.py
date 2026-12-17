@@ -317,6 +317,16 @@ def claim(dealer, worker_id, limit=10):
         return [dict(zip(FIELDS, (as_iso(x) for x in r))) for r in rows]
 
 
+def release(dealer, events):
+    """Hand back claimed events this run has no time for. They were not tried, so it does not count."""
+    with scoped(dealer) as c:
+        for ev in events:
+            c.execute(
+                text("UPDATE raw_events SET status='pending', claimed_by=NULL, attempts=attempts-1 WHERE id=:i AND dealer_id=:d AND status='processing'"),
+                {"i": ev["id"], "d": dealer},
+            )
+
+
 def finish(c, dealer, ev, outcome):
     c.execute(
         text("UPDATE raw_events SET status=:s, processed_at=:t, outcome=:o, claimed_by=NULL WHERE id=:i AND dealer_id=:d"),
@@ -387,7 +397,10 @@ def drain(dealer=None, limit=200, seconds=None, batch=10, worker_id=None):
             events = claim(d, worker_id, min(batch, limit - done))
             if not events:
                 break
-            for ev in events:
+            for n, ev in enumerate(events):
+                if n and deadline is not None and time.monotonic() >= deadline:
+                    release(d, events[n:])
+                    break
                 outcome = handle(d, ev)
                 counts[outcome["status"]] = counts.get(outcome["status"], 0) + 1
                 done += 1

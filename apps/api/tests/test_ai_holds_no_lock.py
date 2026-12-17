@@ -8,7 +8,7 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event
+from sqlalchemy import event, text
 
 from apps.api.app import assistant
 from apps.api.app.agent import explain
@@ -108,3 +108,17 @@ def test_the_appraisal_agent_holds_nothing_while_the_model_writes(thinking, monk
 def test_a_note_read_inside_a_transaction_never_asks_the_model(monkeypatch):
     monkeypatch.setattr(ro_extract, "llm_extract", lambda *a: pytest.fail("asked the model"))
     assert ro_extract.by_rules("SOH 91% on GM MDI 2")["value"] == 91
+
+
+def test_a_slow_model_cannot_stretch_the_run_past_its_time(monkeypatch):
+    monkeypatch.setattr(sample_feed, "DRAIN_SECONDS", 0.5)
+    monkeypatch.setattr(ro_extract, "llm_extract", lambda note, llm: time.sleep(0.2) or ro_extract.rules(note))
+    c = staff()
+    started = time.monotonic()
+    first = c.post("/api/integrations/apc/sample-feed", json={}).json()["run"]
+    assert time.monotonic() - started < 4 and first["waiting"] > 0 and first["rejected"] == 0
+    # The rest waits as never tried, and sending again finishes it.
+    with engine.connect() as db:
+        assert {r[0] for r in db.execute(text("SELECT attempts FROM raw_events WHERE dealer_id=:d AND status='pending'"), {"d": sample_feed.DEALER})} == {0}
+    monkeypatch.setattr(sample_feed, "DRAIN_SECONDS", 35)
+    assert c.post("/api/integrations/apc/sample-feed", json={}).json()["run"]["waiting"] == 0
