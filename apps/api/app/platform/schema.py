@@ -77,13 +77,11 @@ ADDED = {
     "battery_readings": {"method": METHOD, "pack": PACK},
     "service_visits": {"pack_replaced": FLAG},
 }
-# Run once, when the column is first added to a table that already holds rows.
-BACKFILL = {
-    ("battery_readings", "method"): "UPDATE battery_readings SET method='bms_estimate' WHERE kind='diagnostic_test'",
-}
 
 
 def _add_columns(c):
+    """New columns only. Rows already stored keep the default: an old tool report says
+    'unknown', which is never a label, until manual_migrations reading-methods is run."""
     from sqlalchemy import inspect
 
     insp = inspect(c)
@@ -94,8 +92,6 @@ def _add_columns(c):
         for name, kind in cols.items():
             if name not in have:
                 c.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {kind}"))
-                if (table, name) in BACKFILL:
-                    c.execute(text(BACKFILL[table, name]))
 
 
 def migrate():
@@ -124,7 +120,6 @@ def migrate():
     if engine.dialect.name == "postgresql":
         _setup_role()
 
-
 def _setup_role():
     """Create the non-owner role the policies bind. Needs CREATEROLE; without it, the
     policies still exist but bind only connections that are not the table owner."""
@@ -145,10 +140,8 @@ def _setup_role():
         log.warning("Row-level security role %s not available: %s", ROLE, type(e).__name__)
         _rls["available"] = False
 
-
 def rls_enforced():
     return engine.dialect.name == "postgresql" and _rls["available"]
-
 
 def scope(c, dealer):
     """Bind a transaction to one dealer: SET LOCAL app.dealer and, on PostgreSQL with the
@@ -157,7 +150,6 @@ def scope(c, dealer):
         c.execute(text("SELECT set_config('app.dealer', :d, true)"), {"d": dealer})
         if _rls["available"]:
             c.execute(text(f"SET LOCAL ROLE {ROLE}"))
-
 
 @contextmanager
 def scoped(dealer, write=True):
@@ -168,7 +160,6 @@ def scoped(dealer, write=True):
             serialize_write(c, dealer=dealer)
         scope(c, dealer)
         yield c
-
 
 def purge(dealer):
     """Delete a dealer's platform rows (demo reset). Deletion requests use

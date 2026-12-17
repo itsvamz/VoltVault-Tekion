@@ -186,3 +186,15 @@ nothing is lost. Before switching on again, repeat step 2.
 
 If `CORE_WRITES` is on but the tables are missing, the app keeps running on `records` and logs
 an error.
+
+## Learning loop (plan step 8, off by default)
+
+`LEARNING_LOOP=on` starts saving predictions and their outcomes as new records. It needs no
+migration. Schedule `scripts.jobs run learning_loop` once a day with the same setting.
+**Switch back:** remove the setting. Saved rows stay and nothing reads them.
+
+## Start-up and manual changes
+
+Start-up only adds tables, columns, indexes and policies. Anything that changes stored data is
+run by hand with `python -m scripts.platform.manual_migrations <step>`. It says what would
+change, and changes it only with `--yes`. Back up first. Both of us must agree before it runs on the live database.

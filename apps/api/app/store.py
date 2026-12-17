@@ -2,7 +2,7 @@ import os
 import re
 import json
 from datetime import date, timedelta, datetime, timezone
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 from pathlib import Path
@@ -97,14 +97,16 @@ def today():
     )
 
 
+RECORDS = "(kind VARCHAR(40) NOT NULL, id VARCHAR(100) NOT NULL, dealer VARCHAR(40) NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(kind,id,dealer))"
+
+
 def migrate():
+    """Start-up only adds: tables and indexes. Anything that changes or moves what is already
+    there is run by hand (scripts/platform/manual_migrations.py)."""
     with engine.begin() as c:
         serialize_write(c, SEED_WAIT)
-        c.execute(
-            text(
-                "CREATE TABLE IF NOT EXISTS records (kind VARCHAR(40) NOT NULL, id VARCHAR(100) NOT NULL, dealer VARCHAR(40) NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(kind,id))"
-            )
-        )
+        fresh = not inspect(c).has_table("records")
+        c.execute(text("CREATE TABLE IF NOT EXISTS records " + RECORDS))
         c.execute(
             text("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)")
         )
@@ -113,16 +115,10 @@ def migrate():
                 "INSERT INTO schema_migrations(version) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version=1)"
             )
         )
-        if not c.execute(text("SELECT version FROM schema_migrations WHERE version=2")).scalar():
-            c.execute(
-                text(
-                    "CREATE TABLE records_v2 (kind VARCHAR(40) NOT NULL, id VARCHAR(100) NOT NULL, dealer VARCHAR(40) NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(kind,id,dealer))"
-                )
-            )
-            c.execute(text("INSERT INTO records_v2 SELECT kind,id,dealer,payload FROM records"))
-            c.execute(text("DROP TABLE records"))
-            c.execute(text("ALTER TABLE records_v2 RENAME TO records"))
-            c.execute(text("INSERT INTO schema_migrations(version) VALUES (2)"))
+        if fresh:
+            c.execute(text("INSERT INTO schema_migrations(version) SELECT 2 WHERE NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version=2)"))
+        elif inspect(c).get_pk_constraint("records")["constrained_columns"] != ["kind", "id", "dealer"]:
+            raise RuntimeError("This database is from before dealers were kept apart. Run `python -m scripts.platform.manual_migrations record-keys --yes` first")
         c.execute(
             text(
                 "CREATE TABLE IF NOT EXISTS public_tokens (token VARCHAR(100) PRIMARY KEY, dealer VARCHAR(40) NOT NULL, report_id VARCHAR(100) NOT NULL)"
@@ -133,14 +129,6 @@ def migrate():
                 'CREATE TABLE IF NOT EXISTS rate_limits (client VARCHAR(100) NOT NULL, "window" BIGINT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(client,"window"))'
             )
         )
-        for row in c.execute(
-            text("SELECT id,dealer,payload FROM records WHERE kind='report'")
-        ).all():
-            payload = json.loads(row[2])
-            c.execute(
-                text("INSERT INTO public_tokens VALUES (:t,:d,:r) ON CONFLICT(token) DO NOTHING"),
-                {"t": payload["token"], "d": row[1], "r": row[0]},
-            )
         c.execute(
             text(
                 "INSERT INTO schema_migrations(version) SELECT 3 WHERE NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version=3)"

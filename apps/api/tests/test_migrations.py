@@ -12,6 +12,7 @@ from sqlalchemy.pool import NullPool
 
 from apps.api.app.platform import schema
 from apps.api.app.store import engine
+from scripts.platform import manual_migrations
 
 IGNORED = {"alembic_version"}
 
@@ -88,14 +89,19 @@ def test_the_baseline_is_only_removed_from_an_empty_database(empty):
     assert set(inspect(empty).get_table_names()) <= IGNORED
 
 
-def test_the_app_upgrade_marks_old_tool_reports_too(empty):
-    """Production adds the columns at start-up; the result must match the migration."""
+def test_start_up_adds_the_columns_and_the_manual_step_marks_old_tool_reports(empty):
+    """Start-up adds columns and leaves stored rows alone. The manual step then gives the same
+    result as the migration."""
     alembic(empty, command.upgrade, "0001_baseline")
     with empty.begin() as c:
         c.execute(text("INSERT INTO battery_readings (id, vin, kind, state, dealer_id, source, received_at) VALUES ('r1', 'V', 'diagnostic_test', 'confirmed', 'd', 't', 't')"))
         schema._add_columns(c)
-        c.execute(text("UPDATE battery_readings SET method='independent_test'"))
-        schema._add_columns(c)  # a later start does not touch the rows again
-        assert c.execute(text("SELECT method FROM battery_readings")).scalar() == "independent_test"
+        schema._add_columns(c)  # a later start changes nothing
+        assert c.execute(text("SELECT method FROM battery_readings")).scalar() == "unknown"
+    assert manual_migrations.run("reading-methods", eng=empty) == "1 tool reports without a method"
+    for left in (1, 0):
+        assert manual_migrations.run("reading-methods", True, empty).startswith(str(left))
+    with empty.connect() as c:
+        assert c.execute(text("SELECT method FROM battery_readings")).scalar() == "bms_estimate"
     alembic(empty, command.upgrade, "head")
     assert shape(empty)["battery_readings"] == shape(engine)["battery_readings"]

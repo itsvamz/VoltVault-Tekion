@@ -4,7 +4,8 @@
 
 1. Drift: for every dealer in the app database, compare Model H's predictions with the
    real confirmed diagnostic and independent tests (apps/api/app/ml/drift.py). Synthetic
-   demo readings are reported separately as a pipeline test and never alert.
+   demo readings are reported separately as a pipeline test and never alert. With
+   LEARNING_LOOP=on an alert also marks Model H for retraining (retrain_marks).
 2. Evaluation: re-run the evaluation report for the models in use and rebuild the model
    registry, so the held-out numbers stay reproducible.
 3. Repair-order extraction: re-run the extraction evaluation on the labelled note set
@@ -34,7 +35,8 @@ IN_USE = ["linear", "linear_reading"]
 
 
 def run_drift():
-    from apps.api.app.ml.drift import drift
+    from apps.api.app import switches
+    from apps.api.app.ml.drift import drift, mark
     from apps.api.app.store import all_records, dealers, engine
 
     results = {}
@@ -47,6 +49,9 @@ def run_drift():
                 vehicles,
                 all_records(s, "reading", dealer),
             )
+            if switches.learning():
+                results[dealer]["marked_for_retraining"] = mark(s, dealer, results[dealer])
+        s.commit()
     return results
 
 

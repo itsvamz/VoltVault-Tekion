@@ -25,6 +25,8 @@ JOBS = {
                  "Backfill one dealer from APC now (manual trigger with a dealer)", []),
     "reconcile": ("0 7 * * *", [PY, "-m", "scripts.platform.worker", "--once"],
                   "Nightly reconcile window; each dealer runs off-peak in its own time zone (pull.run_due)", []),
+    "learning_loop": ("10 8 * * *", [PY, "-m", "scripts.platform.learning"],
+                      "Save each car's prediction and match older ones to later tests and deals (LEARNING_LOOP=on)", ["reconcile"]),
     "lakehouse_export": ("30 7 * * *", [SCALE, "-m", "scripts.platform.lakehouse_export", "--days", "2"],
                          "Copy raw events into the Iceberg table (scale profile)", ["reconcile"]),
     "dbt_build": ("45 7 * * *", [SCALE, "-m", "scripts.scale.dbt_build"],

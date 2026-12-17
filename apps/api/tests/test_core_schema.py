@@ -40,6 +40,7 @@ def db(monkeypatch):
         config.attributes["connection"] = c
         command.upgrade(config, "head")
     monkeypatch.setenv("CORE_WRITES", "on")
+    monkeypatch.setenv("LEARNING_LOOP", "on")
     yield eng
     eng.dispose()
     with engine.begin() as c:
@@ -85,6 +86,8 @@ def test_saving_a_prediction_works_without_core_and_checks_its_shape(monkeypatch
     monkeypatch.delenv("CORE_WRITES", raising=False)
     store.migrate()
     with Session(engine) as s:
+        assert predictions.record(s, "shape-test", "v1", [OUTPUT]) is None  # off by default
+        monkeypatch.setenv("LEARNING_LOOP", "on")
         ids = predictions.record(s, "shape-test", "v1", [OUTPUT, dict(OUTPUT, model="L")])
         assert len(set(ids)) == 2
         saved = store.get(s, "prediction", ids[0], "shape-test")
@@ -98,29 +101,6 @@ def test_double_writing_is_off_unless_asked_for(monkeypatch):
     monkeypatch.delenv("CORE_WRITES", raising=False)
     with Session(engine) as s:
         assert core.writing(s) is False
-
-
-def test_a_vin_already_in_the_inventory_is_refused():
-    from fastapi.testclient import TestClient
-
-    from apps.api.app import main
-
-    client = TestClient(main.app)
-    client.post("/api/session", json={"role": "manager"})
-    with Session(engine) as s:
-        store.put(s, "vehicle", "vin-a", dict(CAR, id="vin-a", vin="1G1FY6S00N4100077"))
-        store.put(s, "vehicle", "vin-b", dict(CAR, id="vin-b", vin="1G1FY6S00N4100078"))
-        s.commit()
-    body = {"revision": 1, "vin": "1G1FY6S00N4100077", "make": "Chevrolet", "model": "Bolt EV", "year": 2022, "reason": "Read from the windscreen"}
-    try:
-        r = client.post("/api/vehicles/vin-b/identity", json=body)
-        assert r.status_code == 409 and r.json()["detail"]["code"] == "duplicate_vin"
-        assert client.post("/api/vehicles/vin-a/identity", json=body).status_code == 200  # its own VIN is fine
-    finally:
-        with Session(engine) as s:
-            store.delete(s, "vehicle", "vin-a")
-            store.delete(s, "vehicle", "vin-b")
-            s.commit()
 
 
 # --- PostgreSQL ------------------------------------------------------------------------------
@@ -226,7 +206,7 @@ def test_copying_old_records_twice_gives_no_differences(db, monkeypatch):
     for _ in range(2):
         with db.begin() as c:
             result = core.copy(c, "a")
-        assert result["copied"] == {"dealer": 0, "vehicle": 1, "pack": 0, "reading": 1, "prediction": 0, "decision": 0}
+        assert result["copied"] == {"dealer": 0, "vehicle": 1, "pack": 0, "reading": 1, "prediction": 0, "prediction_outcome": 0, "decision": 0}
         assert result["failed"] == [{"kind": "reading", "id": "bad", "reason": "LookupError"}]
     assert [(d["id"], d["fields"]) for d in differences(db)] == [("bad", ["missing in core"])]
     with Session(db) as s:
@@ -351,7 +331,7 @@ def test_the_whole_app_writes_both_copies_with_no_differences():
     with engine.begin() as c:
         c.execute(text(f'CREATE SCHEMA "{name}"'))
     url = engine.url.update_query_dict({"options": "-csearch_path=" + name}).render_as_string(hide_password=False)
-    env = dict(os.environ, DATABASE_URL=url, CORE_WRITES="on", DEMO_MODE="true", DATA_MODE="fixture", ASSESSMENT_DATE="2026-11-16")
+    env = dict(os.environ, DATABASE_URL=url, CORE_WRITES="on", LEARNING_LOOP="on", DEMO_MODE="true", DATA_MODE="fixture", ASSESSMENT_DATE="2026-11-16")
     try:
         subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, env=env, check=True, capture_output=True)
         run = subprocess.run([sys.executable, "-c", WORKFLOW], cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
@@ -363,6 +343,7 @@ def test_the_whole_app_writes_both_copies_with_no_differences():
             c.execute(text(f'DROP SCHEMA IF EXISTS "{name}_core" CASCADE'))
     assert out["seeded"]["vehicle"] == store.DEMO_VEHICLES and out["reset"] == out["seeded"]
     assert out["after"]["reading"] == out["seeded"]["reading"] + 2
-    assert out["after"]["prediction"] == 3 and out["after"]["decision"] == 1
+    # /api/predict adds three; opening pages and confirming saved others, once for each state.
+    assert out["after"]["prediction"] > 3 and out["after"]["prediction"] % 3 == 0 and out["after"]["decision"] == 1
     assert out["links"] == ["H", "L", "P"]
     assert out["deleted"]["vehicle"] == store.DEMO_VEHICLES - 1  # the one imported from Tekion

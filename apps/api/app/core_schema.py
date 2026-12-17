@@ -30,9 +30,8 @@ log = logging.getLogger("voltvault.core")
 ROLE = "voltvault_dealer"
 KM_PER_MILE = 1.609344
 # Parents first: the order a copy must follow.
-KINDS = ("dealer", "vehicle", "pack", "reading", "prediction", "decision")
-TABLE = {"dealer": "dealer", "vehicle": "vehicle", "pack": "battery_pack", "reading": "battery_reading", "prediction": "prediction", "decision": "appraisal"}
-ADD_ONLY = ("prediction", "decision")
+KINDS = ("dealer", "vehicle", "pack", "reading", "prediction", "prediction_outcome", "decision")
+TABLE = {"dealer": "dealer", "vehicle": "vehicle", "pack": "battery_pack", "reading": "battery_reading", "prediction": "prediction", "prediction_outcome": "prediction_outcome", "decision": "appraisal"}
 JSON_COLUMNS = ("extra", "inputs", "snapshot")
 _found = WeakKeyDictionary()
 
@@ -181,10 +180,11 @@ FIELDS = {
         "inputs": ("inputs", _same, _same), "estimate": ("estimate", *NUMBER), "low": ("low", *NUMBER), "high": ("high", *NUMBER),
         "coverage": ("coverage", *NUMBER), "predicted_at": ("predicted_at", *INSTANT),
     },
+    "prediction_outcome": {"actual": ("actual", *NUMBER), "method": ("method", *TEXT), "observed_at": ("observed_at", *MIDNIGHT)},
     "decision": {"base": ("base", *MONEY), "accepted": ("accepted", *MONEY), "reason": ("reason", *TEXT), "actor": ("approver", *TEXT), "at": ("decided_at", *INSTANT)},
 }
 # Facts kept in another table, or as a link, rather than in the row's own columns.
-ELSEWHERE = {"dealer": ("id",), "vehicle": ("id", "base", "pack"), "pack": ("id", "vehicle"), "reading": ("id", "vehicle", "pack"), "prediction": ("id", "vehicle"), "decision": ("id", "vehicle")}
+ELSEWHERE = {"dealer": ("id",), "vehicle": ("id", "base", "pack"), "pack": ("id", "vehicle"), "reading": ("id", "vehicle", "pack"), "prediction": ("id", "vehicle"), "prediction_outcome": ("id", "vehicle", "prediction"), "decision": ("id", "vehicle")}
 
 
 def split(kind, record):
@@ -222,6 +222,8 @@ def derived(kind, record, vehicle_synthetic=False):
         return {"is_original": record["identifier"] == "original", "synthetic": vehicle_synthetic}
     if kind == "reading":
         return {"method": app_method(record), "odometer_km": _km(record.get("miles")), "synthetic": _synthetic(record, vehicle_synthetic)}
+    if kind == "prediction_outcome":
+        return {"synthetic": bool(record.get("synthetic"))}
     if kind == "decision":
         low, high = (record.get("recommendation") or {}).get("interval") or (None, None)
         money = [None if x is None else _money(x) for x in (low, high)]
@@ -360,6 +362,17 @@ def _put_prediction(t, id, record, synthetic):
     t.insert("prediction", dict(_row(t, "prediction", id, record, synthetic), vehicle_id=key(t.dealer, "vehicle", record["vehicle"])))
 
 
+def _put_outcome(t, id, record, synthetic):
+    prediction = key(t.dealer, "prediction", record["prediction"])
+    if t.run("SELECT 1 FROM {core}.prediction WHERE dealer_id=:dealer_id AND id=:i", i=prediction).first() is None:
+        # Saved while double writing was off: copy it now, as a car is.
+        payload = t.run("SELECT payload FROM records WHERE kind='prediction' AND id=:r AND dealer=:dealer_id", r=record["prediction"]).scalar()
+        if payload is None:
+            raise LookupError("This outcome belongs to a prediction that is not on file")
+        _put_prediction(t, record["prediction"], json.loads(payload), synthetic)
+    t.insert("prediction_outcome", dict(_row(t, "prediction_outcome", id, record, synthetic), prediction_id=prediction))
+
+
 def _put_decision(t, id, record, synthetic):
     vehicle = key(t.dealer, "vehicle", record["vehicle"])
     row = dict(_row(t, "decision", id, record, synthetic), vehicle_id=vehicle, currency=_currency(t), source="voltvault")
@@ -370,7 +383,7 @@ def _put_decision(t, id, record, synthetic):
         t.insert("appraisal_prediction", {"id": key(t.dealer, "appraisal-prediction", [id, p["model"]]), "appraisal_id": row["id"], "prediction_id": prediction, "synthetic": synthetic})
 
 
-WRITERS = {"pack": _put_pack, "reading": _put_reading, "prediction": _put_prediction, "decision": _put_decision}
+WRITERS = {"pack": _put_pack, "reading": _put_reading, "prediction": _put_prediction, "prediction_outcome": _put_outcome, "decision": _put_decision}
 
 
 def behind(decision):
@@ -419,6 +432,7 @@ READ = {
         "LEFT JOIN {core}.battery_pack p ON p.dealer_id=x.dealer_id AND p.vehicle_id=x.id AND p.active"
     ),
     "reading": "SELECT x.*, v.record_id AS vehicle_record, p.name AS pack_name FROM {core}.battery_reading x JOIN {core}.vehicle v ON v.id=x.vehicle_id JOIN {core}.battery_pack p ON p.id=x.pack_id",
+    "prediction_outcome": "SELECT x.*, v.record_id AS vehicle_record, p.record_id AS prediction_record FROM {core}.prediction_outcome x JOIN {core}.prediction p ON p.id=x.prediction_id JOIN {core}.vehicle v ON v.id=p.vehicle_id",
 }
 
 
@@ -431,8 +445,10 @@ def rows(t, kind):
 def rebuild(kind, row):
     """The record as the app wrote it, from its `core` row."""
     out = {"id": row["record_id"]}
-    if kind in ("pack", "reading", "prediction", "decision"):
+    if kind in ("pack", "reading", "prediction", "prediction_outcome", "decision"):
         out["vehicle"] = row["vehicle_record"]
+    if kind == "prediction_outcome":
+        out["prediction"] = row["prediction_record"]
     if kind in ("vehicle", "reading") and row["pack_name"] is not None:
         out["pack"] = row["pack_name"]
     if kind == "vehicle" and row["base_amount"] is not None:

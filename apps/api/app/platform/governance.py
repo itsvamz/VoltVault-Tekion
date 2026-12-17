@@ -2,7 +2,9 @@
 
 Consent decides training: a dealer's clean rows feed a pooled model only with an active
 `pooled_training` consent, and the dealer's own calibration only with `own_use`.
-Training scripts read clean rows through `training_rows()` and nothing else.
+Training scripts read clean rows through `training_rows()` and nothing else. With
+LEARNING_LOOP=on those rows include measured tests that staff entered in the app
+(platform/staff_tests.py), under the same consent.
 
 A dealer leaving has every platform row deleted (raw events, clean tables, errors,
 alerts, shadow comparisons, consent, the connection) plus the app records that came from
@@ -16,6 +18,8 @@ import uuid
 from sqlalchemy import text
 
 from ..store import delete, engine, now, serialize_write
+from .. import switches
+from . import staff_tests
 from .schema import CLEAN, TABLES, scoped
 
 SCOPES = ("own_use", "pooled_training")
@@ -65,10 +69,17 @@ def training_rows(table, scope="pooled_training", dealer=None):
     for d in [dealer] if dealer else _dealer_ids():
         if scope not in scopes(d):
             continue
-        with scoped(d, write=False) as c:
-            result = c.execute(text(f"SELECT * FROM {table} WHERE dealer_id=:d"), {"d": d})
-            out.extend(dict(r._mapping) for r in result)
+        rows = dealer_rows(table, d)
+        out += rows + (staff_tests.rows(table, d, rows) if switches.learning() else [])
     return out
+
+
+def dealer_rows(table, dealer):
+    """One dealer's clean rows, for the app's own use. Training goes through training_rows."""
+    if table not in CLEAN:
+        raise ValueError("Not a clean data table")
+    with scoped(dealer, write=False) as c:
+        return [dict(r._mapping) for r in c.execute(text(f"SELECT * FROM {table} WHERE dealer_id=:d"), {"d": dealer})]
 
 
 def delete_dealer(dealer, requested_by):

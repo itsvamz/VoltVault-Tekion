@@ -32,7 +32,7 @@ from sqlalchemy.exc import OperationalError
 from .security import staff_summary
 from .adapters.local_dms import LocalDMSAdapter
 from .adapters import tekion
-from . import calibration, realworld, registry
+from . import calibration, core_schema, predictions, realworld, registry, switches
 from .ml import model_p
 from .adapters.files import images, normalize as normalize_image
 from .contracts import PublicReport, SourceRecord
@@ -386,7 +386,7 @@ def _fleet_plan(a, s):
         base = detail(s, v, a)
         mine = [e for e in events if e["vehicle"] == v["id"]]
         items.append(circularity.plan(v, base["readings"], base["assessment"], mine, today()))
-    summary = circularity.fleet(items, today())
+    summary = circularity.fleet(items, today(), by_decision=switches.learning())
     return dict(summary, items=items)
 
 
@@ -395,6 +395,7 @@ def one(id: str, a=Depends(actor), s=Depends(db)):
     v = vehicle(s, id, a)
     base = detail(s, v, a)
     events = [e for e in all_records(s, "event", a["dealer"]) if e["vehicle"] == id]
+    predictions.save_shown(s, v, a["dealer"])
     result = dict(
         base,
         packs=[p for p in all_records(s, "pack", a["dealer"]) if p["vehicle"] == id],
@@ -587,6 +588,8 @@ def confirm(id: str, a=Depends(actor), s=Depends(db)):
         }
     v["revision"] += 1
     put(s, "vehicle", v["id"], v, a["dealer"])
+    predictions.match(s, a["dealer"], v["id"])
+    predictions.save_shown(s, v, a["dealer"])
     h = assessment(s, v, a)
     put(s, "assessment", uid(), h, a["dealer"])
     audit(
@@ -747,6 +750,7 @@ def decide(id: str, b: Decision, a=Depends(actor), s=Depends(db)):
         "actor": a["role"],
         "at": now(),
     }
+    predictions.save_shown(s, v, a["dealer"])
     v["decision_revision"] = v.get("decision_revision", 0) + 1
     put(s, "vehicle", id, v, a["dealer"])
     put(s, "decision", d["id"], d, a["dealer"])
@@ -1577,7 +1581,8 @@ def resolve_identity(id: str, b: IdentityInput, a=Depends(actor), s=Depends(db))
     v = vehicle(s, id, a)
     if b.revision != v["revision"]:
         fail("stale", "Vehicle changed. Reload before resolving identity.", 409)
-    if any(o["vin"] == b.vin and o["id"] != id for o in all_records(s, "vehicle", a["dealer"])):
+    # Schema `core` allows one car per VIN at a dealer. Without it, nothing changes here.
+    if core_schema.writing(s) and any(o["vin"] == b.vin and o["id"] != id for o in all_records(s, "vehicle", a["dealer"])):
         fail("duplicate_vin", "Another vehicle in your inventory already has this VIN", 409)
     before = {k: v.get(k) for k in ["vin", "make", "model", "year", "trim"]}
     v.update(b.model_dump(exclude={"revision", "reason"}))
