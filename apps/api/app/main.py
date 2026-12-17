@@ -1327,6 +1327,7 @@ def chat(body: ChatInput, request: Request, a=Depends(actor), s=Depends(db, scop
         if body.vehicle
         else assistant.fleet_facts(_fleet_plan(a, s))
     )
+    s.commit()  # the model may take seconds to answer: hold no transaction meanwhile
     try:
         text = assistant.reply(
             [m.model_dump() for m in body.messages],

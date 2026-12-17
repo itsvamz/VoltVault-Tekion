@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from .. import health_model, registry
 from ..domain import assess
 from ..ml.model_l import in_use
-from ..store import all_records, engine, get, serialize_write, today
+from ..store import all_records, engine, get, today
 
 HOW = {
     "model_h": "measured_health",
@@ -75,7 +75,7 @@ def decode_vin(dealer: str, vehicle_id: str) -> dict:
     from ..adapters import public_data
 
     with Session(engine) as s:
-        serialize_write(s)
+        # No write lock: this waits on NHTSA, and only the lookup cache is written.
         v = _vehicle(s, dealer, vehicle_id)
         r = public_data.vin(s, v["vin"], v["year"])
         s.commit()
@@ -133,6 +133,7 @@ def read_screen(dealer: str, reading_id: str) -> dict:
         if result is None:
             try:
                 with images.local_file(s, att["id"], dealer) as path:
+                    s.commit()  # reading a photo takes seconds: hold no transaction meanwhile
                     result = extract(path)
             except FileNotFoundError:
                 result = {"status": "unavailable", "message": "Attachment image not found"}
