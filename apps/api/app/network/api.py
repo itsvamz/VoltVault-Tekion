@@ -1,5 +1,5 @@
 """Battery Network routes of the main API. Each answers 404 until its flag is on, so with the flags
-off nothing here exists for a caller. No DuckDB and no bucket here: those belong to api/ingest/."""
+off nothing here exists for a caller. No DuckDB and no bucket here: those belong to deploy/ingest/."""
 
 import json
 from datetime import date

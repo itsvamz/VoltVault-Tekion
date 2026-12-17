@@ -1,40 +1,29 @@
 # Turning on the Battery Network in production
 
-Merging changes nothing for users: every flag is off. Do the steps below only when both of you agree. Nothing here has been done yet.
+Merging changes nothing for users: every flag is off. The website can run two of the three parts. **Data Drop (the bulk connector) runs on a laptop for now**, see the last section.
 
-## Before
+## Network estimate
 
-1. Merge the pull request. Check that the site works as before, with no new menu items.
-2. In Neon, make a branch of the production database. That is the backup.
-3. **Both agree** to the database change.
+1. In Vercel set `FEATURE_COHORT_MODEL=on` for Production and redeploy. It needs no database change and no bucket.
+2. Sign in as manager. There is a Network page, and a car's page has a Network estimate card. EV-2505 keeps its range and offer.
 
-## Database
+## Shared ledger
 
+3. Make a Neon branch of the production database: that is the backup. **Both owners agree** to the change.
 4. Apply `apps/api/migrations/004_battery_network.sql` once, with the owner's connection string:
    `psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f apps/api/migrations/004_battery_network.sql`
-   It adds six tables and one role. It changes no existing table, except to give the new role access to `vehicles` and `battery_readings`.
-
-## Bucket (Backblaze B2, free plan, no card)
-
-5. Make a private bucket and an application key that can only use that bucket.
-6. Add a CORS rule on the bucket: origin `https://volt-vault-tekion.vercel.app`, operation `s3_put`, allowed header `*`. Without it the browser upload fails. The sample button does not need it.
-7. Put the samples in the bucket from your own machine: `network_50k.csv.gz`, its `.manifest.csv` and `network_50k.drift.csv`, under `battery-network/samples/`.
-
-## Vercel settings (names only, never in Git)
-
-8. Set `B2_ENDPOINT`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `LEDGER_SALT` (`openssl rand -hex 32`, keep a copy: a new salt breaks every link in the ledger).
-9. Set `FEATURE_COHORT_MODEL=on` first. It needs no database or bucket. Then `FEATURE_BATTERY_LEDGER=on`, then `FEATURE_BULK_CONNECTOR=on`. Redeploy after each.
-
-## Check
-
-10. Deployment page: two Python functions, `api/index.py` and `api/ingest/index.py`. **This is the first time the second one runs on Vercel, so check it first.** Look for its size and its 300 s limit.
-11. `GET /api/health` answers as before.
-12. Sign in as manager, open Data Drop, use the sample. Expect 50,000 rows in, and 322 of 330 planted faults caught.
-13. Open EV-2505. The health range and the offer are the same as before.
-14. Run `scripts/smoke_deploy.py` without `--write`.
+   It adds six tables and one role, and gives the role access to `vehicles` and `battery_readings`. It changes no existing table.
+5. Set `LEDGER_SALT` (`openssl rand -hex 32`, keep a copy: a new salt breaks every link in the ledger) and `FEATURE_BATTERY_LEDGER=on`. Redeploy.
+6. Run `scripts/smoke_deploy.py` without `--write`.
 
 ## Roll back
 
 - **Fast:** remove the flag and redeploy. The pages and routes are gone, and the tables are left unused.
 - **Code:** use Vercel's instant rollback.
 - **Data:** the new tables can be dropped. Sample dealers' rows in `vehicles` and `battery_readings` have `source = 'bulk_export'` and `synthetic = 1`. The demo reset removes them too.
+
+## Data Drop
+
+Run it on a laptop: "Turn it on locally" in [BATTERY_NETWORK.md](BATTERY_NETWORK.md).
+
+To host it, give `deploy/ingest/` a Vercel project or worker of its own. It cannot join the website's project: two Python functions with different requirements break the deployment. It also needs a private Backblaze bucket with a CORS rule (origin of the website, operation `s3_put`, header `*`), the `B2_` settings, the samples under `battery-network/samples/`, and a rewrite of `/api/ingest/*` to it.
