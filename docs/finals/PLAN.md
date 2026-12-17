@@ -13,7 +13,7 @@
 | --- | --- | --- | --- |
 | pytest, SQLite | 316 | 0 | 3 |
 | pytest, PostgreSQL 17.5 | 317 | 0 | 2 |
-| Playwright | 19 | 0 | 0 |
+| Playwright | 19 | 0 | 1 |
 
 ## Data on disk
 
@@ -26,7 +26,7 @@
 | --- | --- |
 | Contract | `docs/finals/SCHEMA.md`, `apps/api/app/network/contracts.py`, `contract.sql`, `apps/api/migrations/004_battery_network.sql` |
 | Synthetic network | `scripts/synth/tekion_network.py` |
-| Bulk connector | `api/ingest/` (its own Vercel function and requirements), `apps/api/app/network/ingest.py`, `storage.py`, `runs.py`, `apps/api/app/adapters/tekion_bulk.py` |
+| Bulk connector | `api/ingest/` (its own Vercel function and requirements), `apps/api/app/network/ingest.py`, `storage.py`, `ingest_api.py`, `apps/api/app/adapters/tekion_bulk.py` |
 | Ledger | `apps/api/app/network/ledger.py` |
 | Cohort model | `apps/api/app/ml/cohort.py`, `scripts/ml/train_cohort.py`, `apps/api/app/data/cohort_model.json` |
 | Proofs | `scripts/ml/finals_proofs.py`, `docs/finals/PROOFS.md` |

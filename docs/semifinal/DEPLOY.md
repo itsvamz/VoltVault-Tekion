@@ -152,3 +152,7 @@ MLflow, ONNX model service, Evidently) runs beside the app, never inside the Ver
 function. Each swap is a configuration change; leaving the variables unset keeps the pilot
 path. Variables: `.env.example` (Turn 10 scale block). How to start it and when to flip
 each part: `docs/scale.md`.
+
+## Battery Network (finals, optional)
+
+Off by default. Settings: `FEATURE_BULK_CONNECTOR`, `FEATURE_BATTERY_LEDGER`, `FEATURE_COHORT_MODEL`, `LEDGER_SALT`, `B2_ENDPOINT`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, and optionally `B2_REGION`, `NETWORK_STORE_DIR`, `INGEST_MEMORY`, `INGEST_THREADS`. The steps are in `docs/finals/DEPLOY_CHECKLIST.md`.
