@@ -1,0 +1,321 @@
+{
+ "model": "Car value",
+ "version": "car-value-v1",
+ "dataset": {
+  "version": "adverts-ev-0413e4fd4295",
+  "rows": 8264,
+  "used": 8262,
+  "registered_after_the_advert": 2
+ },
+ "target": "asking price in euros, learned as its logarithm",
+ "unit": "points of log price times 100, close to percent",
+ "method": "5-fold cross-validation repeated 3 times; every score is on cars the fold never saw",
+ "cross_validation": {
+  "regression": {
+   "cars": 8262,
+   "rows": 24786,
+   "mean_abs_error": 12.328,
+   "mean_abs_error_ci": [
+    12.018,
+    12.647
+   ],
+   "coverage": 0.8,
+   "coverage_ci": [
+    0.792,
+    0.809
+   ],
+   "mean_width": 36.9,
+   "mean_width_ci": [
+    36.886,
+    36.913
+   ],
+   "by_age_group": [
+    {
+     "from_years": 0,
+     "cars": 5477,
+     "rows": 16431,
+     "mean_abs_error": 12.017,
+     "mean_abs_error_ci": [
+      11.65,
+      12.455
+     ],
+     "coverage": 0.814,
+     "coverage_ci": [
+      0.804,
+      0.824
+     ],
+     "mean_width": 36.904,
+     "mean_width_ci": [
+      36.888,
+      36.921
+     ]
+    },
+    {
+     "from_years": 3,
+     "cars": 1128,
+     "rows": 3384,
+     "mean_abs_error": 11.621,
+     "mean_abs_error_ci": [
+      11.016,
+      12.245
+     ],
+     "coverage": 0.81,
+     "coverage_ci": [
+      0.787,
+      0.83
+     ],
+     "mean_width": 36.922,
+     "mean_width_ci": [
+      36.884,
+      36.959
+     ]
+    },
+    {
+     "from_years": 4,
+     "cars": 749,
+     "rows": 2247,
+     "mean_abs_error": 12.475,
+     "mean_abs_error_ci": [
+      11.663,
+      13.337
+     ],
+     "coverage": 0.789,
+     "coverage_ci": [
+      0.761,
+      0.816
+     ],
+     "mean_width": 36.909,
+     "mean_width_ci": [
+      36.863,
+      36.953
+     ]
+    },
+    {
+     "from_years": 5,
+     "cars": 711,
+     "rows": 2133,
+     "mean_abs_error": 13.402,
+     "mean_abs_error_ci": [
+      12.556,
+      14.232
+     ],
+     "coverage": 0.747,
+     "coverage_ci": [
+      0.716,
+      0.777
+     ],
+     "mean_width": 36.855,
+     "mean_width_ci": [
+      36.807,
+      36.905
+     ]
+    },
+    {
+     "from_years": 7,
+     "cars": 197,
+     "rows": 591,
+     "mean_abs_error": 20.599,
+     "mean_abs_error_ci": [
+      17.526,
+      23.936
+     ],
+     "coverage": 0.611,
+     "coverage_ci": [
+      0.553,
+      0.673
+     ],
+     "mean_width": 36.793,
+     "mean_width_ci": [
+      36.705,
+      36.87
+     ]
+    }
+   ]
+  },
+  "lightgbm": {
+   "cars": 8262,
+   "rows": 24786,
+   "mean_abs_error": 10.573,
+   "mean_abs_error_ci": [
+    10.319,
+    10.845
+   ],
+   "coverage": 0.799,
+   "coverage_ci": [
+    0.791,
+    0.806
+   ],
+   "mean_width": 33.228,
+   "mean_width_ci": [
+    32.96,
+    33.505
+   ],
+   "by_age_group": [
+    {
+     "from_years": 0,
+     "cars": 5477,
+     "rows": 16431,
+     "mean_abs_error": 10.376,
+     "mean_abs_error_ci": [
+      10.084,
+      10.68
+     ],
+     "coverage": 0.8,
+     "coverage_ci": [
+      0.791,
+      0.81
+     ],
+     "mean_width": 32.691,
+     "mean_width_ci": [
+      32.362,
+      33.017
+     ]
+    },
+    {
+     "from_years": 3,
+     "cars": 1128,
+     "rows": 3384,
+     "mean_abs_error": 9.28,
+     "mean_abs_error_ci": [
+      8.743,
+      9.85
+     ],
+     "coverage": 0.797,
+     "coverage_ci": [
+      0.777,
+      0.818
+     ],
+     "mean_width": 29.044,
+     "mean_width_ci": [
+      28.468,
+      29.66
+     ]
+    },
+    {
+     "from_years": 4,
+     "cars": 749,
+     "rows": 2247,
+     "mean_abs_error": 10.439,
+     "mean_abs_error_ci": [
+      9.692,
+      11.281
+     ],
+     "coverage": 0.803,
+     "coverage_ci": [
+      0.78,
+      0.828
+     ],
+     "mean_width": 33.264,
+     "mean_width_ci": [
+      32.468,
+      34.102
+     ]
+    },
+    {
+     "from_years": 5,
+     "cars": 711,
+     "rows": 2133,
+     "mean_abs_error": 11.804,
+     "mean_abs_error_ci": [
+      11.04,
+      12.609
+     ],
+     "coverage": 0.787,
+     "coverage_ci": [
+      0.76,
+      0.813
+     ],
+     "mean_width": 36.307,
+     "mean_width_ci": [
+      35.516,
+      37.149
+     ]
+    },
+    {
+     "from_years": 7,
+     "cars": 197,
+     "rows": 591,
+     "mean_abs_error": 19.518,
+     "mean_abs_error_ci": [
+      16.659,
+      22.523
+     ],
+     "coverage": 0.8,
+     "coverage_ci": [
+      0.751,
+      0.848
+     ],
+     "mean_width": 60.856,
+     "mean_width_ci": [
+      57.775,
+      64.088
+     ]
+    }
+   ],
+   "improvement": {
+    "improvement": 1.755,
+    "ci": [
+     1.54,
+     1.997
+    ]
+   }
+  }
+ },
+ "plain": {
+  "regression": {
+   "all": {
+    "cars": 8262,
+    "median_error_percent": 9.0,
+    "within_10_percent": 0.544
+   },
+   "2023 Germany": {
+    "cars": 4680,
+    "median_error_percent": 8.9,
+    "within_10_percent": 0.552
+   },
+   "2025 Europe": {
+    "cars": 3582,
+    "median_error_percent": 9.3,
+    "within_10_percent": 0.534
+   }
+  },
+  "lightgbm": {
+   "all": {
+    "cars": 8262,
+    "median_error_percent": 7.4,
+    "within_10_percent": 0.624
+   },
+   "2023 Germany": {
+    "cars": 4680,
+    "median_error_percent": 8.0,
+    "within_10_percent": 0.597
+   },
+   "2025 Europe": {
+    "cars": 3582,
+    "median_error_percent": 6.7,
+    "within_10_percent": 0.661
+   }
+  }
+ },
+ "learned_2023_tested_2025": {
+  "cars": 801,
+  "coverage": 0.367,
+  "median_gap_percent": 22.3
+ },
+ "rule": "rule-9",
+ "passes": false,
+ "reasons": [
+  "Average error 10.573 is at least 5% below 12.328",
+  "The improvement's 95% interval [1.54, 1.997] excludes zero",
+  "The range is no wider",
+  "Coverage is lower overall (0.799 vs 0.8)",
+  "Coverage is lower in age 0+ (5477 cars): 0.8 vs 0.814",
+  "Coverage is lower in age 3+ (1128 cars): 0.797 vs 0.81"
+ ],
+ "limits": [
+  "Asking prices, not sale or trade-in prices",
+  "Two moments only: June 2023 (Germany) and November 2025 (seven countries)",
+  "The 2025 file is mostly Porsche, Audi, BMW and Mercedes-Benz",
+  "No US cars"
+ ]
+}

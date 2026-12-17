@@ -9,6 +9,7 @@ schedule are defined once. Each job is an ordinary command that also runs by han
 """
 
 import argparse
+import os
 import shlex
 import subprocess
 import sys
@@ -16,6 +17,8 @@ import sys
 PY = ".venv/bin/python"
 ML = ".venv-ml/bin/python"
 SCALE = ".venv-scale/bin/python"
+# Another interpreter for each, for a container that has its own (deploy/scale/airflow).
+INTERPRETERS = {PY: "VOLTVAULT_PY", ML: "VOLTVAULT_ML_PY", SCALE: "VOLTVAULT_SCALE_PY"}
 
 # name: schedule (cron, UTC), command, what it does, what must succeed before it (Airflow)
 JOBS = {
@@ -25,8 +28,16 @@ JOBS = {
                  "Backfill one dealer from APC now (manual trigger with a dealer)", []),
     "reconcile": ("0 7 * * *", [PY, "-m", "scripts.platform.worker", "--once"],
                   "Nightly reconcile window; each dealer runs off-peak in its own time zone (pull.run_due)", []),
+    "learning_loop": ("10 8 * * *", [PY, "-m", "scripts.platform.learning"],
+                      "Save each car's prediction and match older ones to later tests and deals (LEARNING_LOOP=on)", ["reconcile"]),
     "lakehouse_export": ("30 7 * * *", [SCALE, "-m", "scripts.platform.lakehouse_export", "--days", "2"],
                          "Copy raw events into the Iceberg table (scale profile)", ["reconcile"]),
+    "backup": ("40 8 * * *", [PY, "-m", "scripts.platform.backup", "run"],
+               "Encrypted database backup to the private bucket (BACKUPS=on)", ["reconcile"]),
+    "retention": ("50 8 * * *", [PY, "-m", "scripts.platform.retention"],
+                  "Archive and delete raw events after 90 days, delete access logs after a year (RETENTION=on)", ["backup"]),
+    "delete_dealer": (None, [PY, "-m", "scripts.platform.delete_dealer", "--dealer", "{dealer}", "--no-lakehouse"],
+                      "Count what a leaving dealer has here; the deletion itself is run by hand (docs/runbook.md)", []),
     "dbt_build": ("45 7 * * *", [SCALE, "-m", "scripts.scale.dbt_build"],
                   "Build and test the dbt clean models (scale profile)", ["reconcile"]),
     "drift": ("15 8 * * *", [PY, "-m", "scripts.ml.nightly", "--skip-eval"],
@@ -42,8 +53,26 @@ JOBS = {
 }
 
 
+# SLOTS FOR VAMIKA: the training jobs, with their place in the chain. Each holds a step that does
+# nothing until its command is filled in: name: (command or None, what goes here, after).
+SLOTS = {
+    "ml_rows": (None, "Read the consented rows from the app database (scripts.ml.pipeline tekion)", ["learning_loop"]),
+    "ml_datasets": (None, "Check and build the dataset versions (scripts.ml.pipeline check, build)", ["ml_rows"]),
+    "ml_training": (None, "Train the challengers and score them on held-out real data", ["ml_datasets", "drift"]),
+}
+
+
 def command(name, **params):
-    return [part.format(**params) for part in JOBS[name][1]]
+    if name in SLOTS:
+        return SLOTS[name][0] or [sys.executable, "-c", f"print('Slot for a training job, not filled yet: {name}')"]
+    first, *rest = JOBS[name][1]
+    return [os.getenv(INTERPRETERS[first], "").strip() or first, *(part.format(**params) for part in rest)]
+
+
+def chain():
+    """The daily jobs and the slots as one graph: {name: what must succeed before it}."""
+    daily = {name: after for name, (schedule, _, _, after) in JOBS.items() if schedule and name != "worker_pass"}
+    return {**daily, **{name: after for name, (_, _, after) in SLOTS.items()}}
 
 
 def crontab(root="/srv/voltvault"):
@@ -63,11 +92,13 @@ def main(argv=None):
     if args.action == "list":
         for name, (schedule, cmd, what, after) in JOBS.items():
             print(f"{name:20} {schedule or 'manual':14} {what}")
+        for name, (cmd, what, after) in SLOTS.items():
+            print(f"{name:20} {'in the chain' if cmd else 'empty slot':14} {what}")
         return 0
     if args.action == "crontab":
         print(crontab(), end="")
         return 0
-    if args.job not in JOBS:
+    if args.job not in JOBS and args.job not in SLOTS:
         ap.error(f"unknown job {args.job}")
     cmd = command(args.job, dealer=args.dealer or "")
     print("+", shlex.join(cmd), flush=True)

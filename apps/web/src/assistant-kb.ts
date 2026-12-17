@@ -75,7 +75,7 @@ export const HELP: HelpEntry[] = [
   },
   {
     q: "How is the appraisal or trade-in offer calculated? battery adjustment price",
-    a: "The battery adjustment is (this pack's forecast health in 3 years minus a typical car of the same age and mileage) times the value of one point of health. One point is worth 1% of the pack's cost (nominal kWh times the dealer's $/kWh), or the dealer's calibrated rate once its own EV sales support one. The dealer policy caps the adjustment. A manager records the final decision, with a reason when review is needed.",
+    a: "The battery adjustment compares this pack with a typical car of the same age and mileage over the next 3 years. It has two parts: the capacity lost, down to 70%, times the value of one point of health; and the chance of falling below 70% without warranty cover, times the cost of a new pack. One point is worth 1% of the pack's cost (nominal kWh times the dealer's $/kWh), or the dealer's calibrated rate once its own EV sales support one. The dealer policy caps the adjustment. A manager records the final decision, with a reason when review is needed.",
   },
   {
     q: "How do I share a buyer report? QR code PDF link",

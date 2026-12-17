@@ -23,6 +23,7 @@ The detail behind the short version in the [README](../README.md). Accuracy figu
 |---|---|---|---|---|
 | Quantile LightGBM, no reading | 2.05 (2.17) | 6.8 | 80.8% (81.2%) | Coverage lower overall and in 4 age groups |
 | Quantile LightGBM + reading | 1.30 (1.59) | 4.2 | 80.2% (80.4%) | Coverage lower overall and in 3 age groups |
+| LightGBM + reading under 7 years, linear from 7 | 1.36 (1.59) | 4.3 | 80.0% (80.4%) | Coverage lower overall and in 2 age groups |
 | Hierarchical Bayesian (PyMC), no reading | 2.13 (2.17) | 8.5 | 87.0% | Under 5% better; range wider |
 | Hierarchical Bayesian + reading | 1.53 (1.59) | 6.0 | 90.0% | Under 5% better; range wider; 7+ yrs lower |
 | Reading correction per pack band | 1.51 (1.59) | 4.8 | 80.6% | Coverage lower at 3–5 yrs |
@@ -32,9 +33,24 @@ The data has no make or model, so the Bayesian hierarchy is fleet, powertrain (B
 
 Limits: the cars are European and anonymised (no make or model), mostly under 8 years and 160,000 km. Estimates outside that range are flagged. The model describes a typical EV of a given age and mileage, not a specific model.
 
-Data: Zuvala, Bucsuhazy, Kadula & Dedek (2026), *State of Health of used EVs in Czechia, Slovakia and Poland: Aviloo test and BMS values*, Zenodo, [doi:10.5281/zenodo.22643868](https://doi.org/10.5281/zenodo.22643868), CC BY 4.0. The processed subset (age, odometer, both health values) is in `apps/api/app/data/used_ev_soh_cz_sk_pl.csv`.
+Data: Zuvala, Bucsuhazy, Kadula & Dedek (2026), *State of Health of used EVs in Czechia, Slovakia and Poland: Aviloo test and BMS values*, Zenodo, [doi:10.5281/zenodo.22643868](https://doi.org/10.5281/zenodo.22643868), CC BY 4.0. The cars are in the training database (`docs/ml/README.md`), loaded from the published file. The app holds only the stored results of the checks (`realworld_validation.json`).
 
 **On the demo fleet.** `GET /api/forecast/backtest` (shown on the Sources page) hides each pack's latest reading, refits on earlier readings only, and checks whether the hidden reading falls inside the 80% range. On the synthetic demo fleet (27 packs with three or more reading dates, run on 14 Dec 2026 with the demo clock at both 16 Nov and 17 Dec 2026): 85% coverage (target 80%) and a 1.9-point average error. The four misses are the three seeded "conflicting reading" cases the evidence engine flags and the heavy DC fast-charging Kia EV6, whose latest reading fell faster than its history predicted. This is a method check, not field validation.
+
+## The price rule
+
+The battery adjustment compares this pack with a typical car of the same age and mileage over the next 3 years:
+
+- **Capacity lost, down to 70%,** × the value of one health point (pack kWh × replacement cost per kWh ÷ 100).
+- **The chance of falling below 70% without warranty cover** × what a new pack costs beyond that lost capacity. So the two parts together never exceed the price of one pack. Only a warranty verified for this car counts as cover.
+
+A rate learned from real sales (below) already contains the replacement risk, so nothing is added to it. The dealer's cap still applies, and the appraisal also shows the figure without the cap.
+
+**Replacement cost.** We found no manufacturer price for these packs, and published estimates for one model differ by two to three times. So the default stays BNEF's $108 per kWh, labelled as a lower bound, until the dealer enters a quote with its source.
+
+## Prediction API
+
+`POST /api/predict` with `{"vehicle_id": "..."}` returns health, remaining life and price for one car, each with its range, model version and inputs. The numbers are the ones on the car's page. Only managers get the price.
 
 ## Market-calibrated pricing
 
@@ -50,6 +66,17 @@ Each per-model replacement cost the dealer enters stores its source, such as a d
 
 `./scripts/ml/run_model_p.sh` runs export, evaluation (latest 3 months held out), training and the registry in one command. **Today: Model P: 0 of 300 measured trade-ins**, so it is not fitted and the pricing rule stays in use. The appraisal desk, the AI appraisal and the Tekion card say which one applied and why. Synthetic sandbox deals exercise the pipeline in tests but never count.
 
+**Car value from adverts (data plan step 10). Tested, not used.** The manager still enters the car's starting value. Two open files hold 369,461 car adverts from AutoScout24 (Germany, June 2023; seven European countries, November 2025). 8,262 used electric cars were used. Scores are from 5-fold cross-validation repeated 3 times, on cars the model had not seen:
+
+| Method | Median price error | Adverts within 10% | 80% range holds |
+|---|---|---|---|
+| Plain regression (statsmodels) | 9.0% | 54.4% | 80.0% |
+| Quantile LightGBM | 7.4% | 62.4% | 79.9% |
+
+LightGBM has the lower error and the narrower range, but its range holds slightly less often, mainly for cars under 4 years, so it fails rule 9 and is not shown. Two more reasons to keep the manager's value: these are European asking prices, not US trade-in values, and they age fast. A model trained on the 2023 adverts prices the November 2025 German adverts 22.3% too high at the median (801 cars), and its range holds for only 36.7% of them. Report: `docs/ml/reports/car_value.json`.
+
+**What sellers ask for battery capacity.** Nine models are sold with two or more pack sizes (538 adverts). Inside one model, 1% more capacity goes with 0.36% more price (90% interval 0.25 to 0.53), about €202 per kWh (€144 to €300). Part of that is the better trim that often comes with the bigger pack. The app's $108 per kWh stays what it says it is: a lower bound. Only 61 adverts state a battery health, too few to learn from. Report: `docs/ml/reports/pack_value.json`.
+
 ## Remaining usable life
 
 The appraisal and buyer report also project how long the pack is expected to stay above **80% (retail confidence)** and **70% (warranty floor reference)**, with a mileage range from the observed annual mileage. The times come from the Bayesian forecast, which weighs the pack's confirmed readings against what its age and mileage predict. The pack's own slope appears only as an "observed trend" line, once its readings span at least 2 years with no conflicts. Without a current reading it says "insufficient evidence". A dealer-only 90% pricing reference appears solely in the manager appraisal, never in the buyer report or PDF. It is an illustrative estimate, not a failure prediction or warranty determination.
@@ -60,10 +87,11 @@ The appraisal and buyer report also project how long the pack is expected to sta
 |---|---|---|---|
 | Bayesian line (in use) | 4.38 pts | 4 of 9 (18.9–73.3%) | 5.9 pts |
 | Kalman filter, noise learned with OKF (challenger) | 5.43 pts | 7 of 9 (45.3–93.7%) | 17.3 pts |
+| Version 2: wear rate learned from 1,645 used EVs (challenger) | 3.26 pts | 7 of 9 (45.3–93.7%) | 12.9 pts |
 | Fleet-average slope | 4.96 pts | 7 of 9 (45.3–93.7%) | 14.2 pts |
 | Per-car straight line | 7.33 pts | 7 of 9 (45.3–93.7%) | 23.1 pts |
 
-The Kalman filter did not pass the selection rule, so the Bayesian line stays in use. Nine cars cannot support a model change (rule 9 and the small-group rule), so the forecast is unchanged. **Watch item:** its ranges may be too narrow on real repeat tests; this is re-checked when the drift monitor has 200 real diagnostic tests, and widening them needs a plan change. No car fell below 80%, so years-to-80% could not be checked. Details: `docs/ml/reports/model_l.json`; trajectories and the label rule: `docs/ml/trajectories.md`.
+Neither version passed the selection rule, so the Bayesian line stays in use. Version 2 has the lowest error and the best interval score (17.3 against 27.1 for the line; lower is better), but its range is wider and the improvement's 95% interval (−0.15 to 2.46 points) includes zero. Nine cars cannot support a model change (rule 9 and the small-group rule), so the forecast is unchanged. **Watch item:** its ranges may be too narrow on real repeat tests; this is re-checked when the drift monitor has 200 real diagnostic tests, and widening them needs a plan change. No car fell below 80%, so years-to-80% could not be checked. Details: `docs/ml/reports/model_l.json`; trajectories and the label rule: `docs/ml/trajectories.md`.
 
 ## Models used (all optional; numbers never come from an LLM)
 

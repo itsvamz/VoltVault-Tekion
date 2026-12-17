@@ -1435,9 +1435,15 @@ main {
   border-bottom: 0;
   padding-top: 6px;
 }
+.tbl th.num,
 .tbl td.num {
   text-align: right;
+  padding-right: 24px;
   font-variant-numeric: tabular-nums;
+}
+.line-note {
+  display: block;
+  color: var(--muted);
 }
 .tbl .t-gauge {
   width: min(100%, 220px);
@@ -4207,7 +4213,7 @@ main .card > .badge {
 }
 .forecast-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 12px;
 }
@@ -6053,6 +6059,10 @@ main .search input {
 .life-rows > div + div,
 .forecast-grid > div + div {
   border-left: 1px solid var(--line);
+}
+.forecast-grid > div:nth-child(3n + 1) {
+  border-left: 0;
+  padding-left: 0;
 }
 @media (max-width: 700px) {
   .life-rows > div + div,
@@ -9233,5 +9243,23 @@ a.tp-chip:focus-visible {
   .tp-site-hero .tp-tab {
     padding: 14px 16px;
     gap: 10px;
+  }
+}
+
+/* Vehicle tables: the pack name starts under its heading. */
+.tbl .prod-chip {
+  padding-left: 0;
+}
+
+/* The Ask AI button floats at the bottom right: the last control on a page can scroll clear of it. */
+@media (min-width: 901px) {
+  .ws-main main {
+    padding-bottom: 96px;
+  }
+}
+@media (max-width: 560px) {
+  .tbl th.num,
+  .tbl td.num {
+    padding-right: 12px;
   }
 }

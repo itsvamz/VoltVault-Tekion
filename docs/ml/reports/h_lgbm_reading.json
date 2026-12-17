@@ -5,8 +5,10 @@
  "in_use": "linear_reading",
  "dataset": {
   "id": "zenodo-22643868",
+  "version": "health-bev-6c39779101dc",
   "rows": 2742,
-  "grouping": "one row per car"
+  "grouping": "one row per car",
+  "also_trained_on": {}
  },
  "seed": 20261204,
  "bootstrap": 1000,

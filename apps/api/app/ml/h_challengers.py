@@ -26,8 +26,7 @@ def age_group(age, edges=GROUPS):
 
 
 def features(age_years, km_10k, band, reg_year, bms=None):
-    x = [float(age_years), float(km_10k), float(band), float(reg_year)]
-    return x if bms is None else x + [float(bms)]
+    return [float(x) for x in (age_years, km_10k, band, reg_year, bms) if x is not None]
 
 
 # --- quantile LightGBM ------------------------------------------------------------------
@@ -38,6 +37,21 @@ def lgbm_band(params, x):
     lo, mid, hi = sorted(m.get("base", 0.0) + predict_trees(m, x) for m in params["models"])
     w = params["conformal"][age_group(x[0], params.get("groups", GROUPS))]
     return lo - w, mid, hi + w
+
+
+NODE = ("split_feature", "threshold", "missing_type", "default_left")
+
+
+def compact(params):
+    """The same trees with only what the walker reads, to keep the shipped file small."""
+
+    def node(n):
+        if "leaf_value" in n:
+            return {"leaf_value": n["leaf_value"]}
+        return {**{k: n[k] for k in NODE if k in n}, "left_child": node(n["left_child"]), "right_child": node(n["right_child"])}
+
+    models = [{"base": m.get("base", 0.0), "tree_info": [{"tree_structure": node(t["tree_structure"])} for t in m["tree_info"]]} for m in params["models"]]
+    return dict(params, models=models)
 
 
 # --- hierarchical Bayesian --------------------------------------------------------------

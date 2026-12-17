@@ -51,8 +51,8 @@ EV-2501 is a synthetic 2019 Nissan Leaf with 75,200 miles and four readings. The
 | How healthy is it? | **69 to 75%** from its own readings. Combined with the health model: 73.3%, likely 71 to 76% |
 | How long will it last? | Already below 80%. Reaches 70% in about **1 year** (4 to 22 months) |
 | How does it compare? | Forecast at 63.3% in 3 years, against 83.7% for a typical car of its age and mileage |
-| What is that worth? | **-$989 to -$765**. One health point is $43: a 40 kWh pack × $108 per kWh ÷ 100 |
-| What should we offer? | **$8,811 to $9,035**, from a $9,800 starting appraisal |
+| What is that worth? | **-$1,500**, the dealer's cap. Without the cap it would be about -$3,350: lost capacity at $43 a point, plus a near-certain drop below 70% with no verified warranty |
+| What should we offer? | **$8,300**, from a $9,800 starting appraisal |
 | What happens to the pack? | Plan a second-life route |
 
 ![One vehicle: health from readings on the left, the offer on the right](docs/images/vehicle.jpg)
@@ -67,14 +67,14 @@ The health model is built on 2,742 real used EVs from Czechia, Slovakia and Pola
 | **Health model, no reading** | **2.22 points** | 81% |
 | **Health model plus the car's own reading** | **1.69 points** | 77% |
 
-- **Simple models win unless a complex one proves better.** Gradient boosting, LightGBM and hierarchical Bayesian models were tested against a [rule set in advance](docs/TECH_PLAN.md). None passed, so the simpler model stays.
+- **Simple models win unless a complex one proves better.** Gradient boosting, LightGBM, hierarchical Bayesian and hybrid models were tested against a [rule set in advance](docs/TECH_PLAN.md). None passed, so the simpler model stays.
 - **No number comes from a language model.** The AI appraisal agent (LangGraph) runs the models, drafts an explanation, then stops until a manager decides. If no AI service is connected, it uses a template.
 - **Every calculated figure explains itself.** "How?" buttons show the meaning, the method, the data and the limits.
 
 **What we don't know yet**
 
 - Remaining life has been tested on only 9 real cars with repeat tests. Average error was 4.38 points and 4 of 9 results fell inside the 80% range, so its ranges may be too narrow. A newer model had a higher error (5.43), so we did not switch.
-- The training data is European and has no make or model. US testing needs 200 diagnostic tests and has 0 so far.
+- The training data is European and has no make or model. US testing needs 200 independent or measured battery tests and has 0 so far. The car's own BMS value does not count.
 - The trade-in price model needs 300 measured trade-ins and has 0, so offers use the visible pricing rule above.
 
 Full results, including every model that lost: [docs/models.md](docs/models.md).
@@ -131,7 +131,7 @@ flowchart LR
 
 **Privacy:** the server removes internal prices, override reasons and attachments before sales sees a record. Buyer reports are fixed snapshots with a masked VIN.
 
-**Quality:** 315 backend and 20 browser tests passed on 16 Dec 2026, including automated accessibility checks. Four backend tests were skipped because they need extra services or data files. Security scans are in [docs/security](docs/security/README.md); an outside penetration test has not been done.
+**Quality:** 520 backend and 23 browser tests passed on 17 Dec 2026, including automated accessibility checks. Another 86 backend tests were skipped on that machine because they need PostgreSQL or other services; GitHub Actions runs the PostgreSQL ones. Security scans are in [docs/security](docs/security/README.md); an outside penetration test has not been done.
 
 ## Run it locally
 

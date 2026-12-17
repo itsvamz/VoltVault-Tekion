@@ -35,7 +35,7 @@ export type Drift = {
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-/** Sources: Model H compared with real confirmed diagnostic tests only (manager only). */
+/** Sources: Model H compared with real confirmed battery tests only (manager only). */
 export function ModelHealth({ api }: { api: Api }) {
   const q = useQuery({
     queryKey: ["ml-drift"],
@@ -65,7 +65,8 @@ export function ModelHealth({ api }: { api: Api }) {
       </p>
       <p className="muted small">
         Model H's estimate from age and mileage, compared with each real
-        confirmed diagnostic or independent test (latest {d.window} count).
+        confirmed battery test (latest {d.window} count). The car's own BMS
+        value is not a test.
       </p>
       {d.status !== "no_data" && (
         <div className="backtest-figures">

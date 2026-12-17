@@ -45,3 +45,12 @@
 {% macro vv_is_ev(fuel) -%}
   (upper({{ fuel }}) in ('ELECTRIC', 'BEV', 'EV', 'BATTERY_ELECTRIC'))
 {%- endmacro %}
+
+{# measurement.is_pack_replacement over the repair order's operations: 1 or 0. #}
+{% macro vv_pack_replaced(data) -%}
+  (case when exists (
+     select 1 from jsonb_array_elements(coalesce({{ data }} -> 'operations', '[]'::jsonb)) as op
+     where trim(regexp_replace(lower(coalesce(op ->> 'description', '')), '[^a-z0-9]+', ' ', 'g'))
+       ~ '^((replaced?|swap|swapped|exchanged?)( the)? (high voltage|hv|traction|drive|ev) battery( pack)?|(high voltage|hv|traction|drive|ev) battery( pack)? (replacement|replaced|swap|swapped|exchanged?))$'
+   ) then 1 else 0 end)
+{%- endmacro %}

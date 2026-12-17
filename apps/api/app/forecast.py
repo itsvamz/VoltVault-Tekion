@@ -9,9 +9,12 @@ Pure Python (2x2 closed form) so the API keeps zero numeric dependencies.
 """
 
 from datetime import date, timedelta
+from math import erf
 from statistics import median
 
+from . import registry
 from .domain import ALLOWANCE
+from .measurement import app_method, is_label
 
 METHOD = "bayes-v1"
 PRIOR = {
@@ -32,7 +35,12 @@ CONFLICT_NOISE = 3.0
 CONFLICT_WARNINGS = {"Same-day readings disagree materially", "Unexplained change needs review"}
 Z = 1.2816  # two-sided 80% interval
 HORIZON_MONTHS = 240
+# However sure a model is about one day, the trend behind it is never taken as exact.
+MIN_TREND_SD = 0.5
 THRESHOLDS = (80, 70)
+# From this pack age the training data is thin (111 of 2,742 cars), so a BMS value is not enough.
+MEASURED_TEST_FROM_YEARS = 7
+CHANCE_MONTHS = range(12, 121, 12)
 
 
 def _age_anchor(vehicle, events, first_reading):
@@ -61,6 +69,29 @@ def _band(mean, cov, t, noise=0.0):
 
 def _clamp(x):
     return max(0.0, min(100.0, x))
+
+
+def _prior_sd(prior, t):
+    """Spread of the prior's trend at age t, before any reading."""
+    return (prior["start_sd"] ** 2 + 2 * t * prior.get("cov", 0.0) + (t * prior["slope_sd"]) ** 2) ** 0.5
+
+
+def _equivalent(prior, t, band):
+    """The one observation at age t that turns the prior into `band` there.
+
+    The hybrid health model already weighs age, mileage and the reading together. Adding its
+    answer on top of the prior would count all three twice. So its answer is written as the
+    reading that would have moved the prior exactly that far. The range is what was calibrated,
+    and it often reaches further up than down, so its middle is used, not the model's median.
+    None if the band is no sharper than the prior: then the plain reading is used."""
+    lo, _, hi = band
+    mid = (lo + hi) / 2
+    want = max(((hi - lo) / (2 * Z)) ** 2 - MODEL_NOISE**2, MIN_TREND_SD**2)
+    have = _prior_sd(prior, t) ** 2
+    if want >= have:
+        return None
+    sigma2 = 1 / (1 / want - 1 / have)
+    return sigma2 * (mid / want - (prior["start"] + prior["slope"] * t) / have), sigma2
 
 
 def fit(vehicle, readings, assessment, events, today):
@@ -99,9 +130,24 @@ def fit(vehicle, readings, assessment, events, today):
         values = [r["value"] - bias if learned and r["source"] == "OEM dashboard" else r["value"] for r in rs]
         obs.append((_years(date.fromisoformat(d), anchor), median(values), sigma2, d))
 
-    p0a, p0b = 1 / prior["start_sd"] ** 2, 1 / prior["slope_sd"] ** 2
-    l11, l12, l22 = p0a, 0.0, p0b
-    e1, e2 = p0a * prior["start"], p0b * prior["slope"]
+    # The latest BMS reading goes through the hybrid health model when that model is in use.
+    bms = [d for d, rs in by_date.items() if all(app_method(r) == "bms_estimate" for r in rs)]
+    health = "line"
+    if learned and bms:
+        d = max(bms)
+        i = next(i for i, o in enumerate(obs) if o[3] == d)
+        miles = next((r["miles"] for r in by_date[d] if isinstance(r.get("miles"), (int, float)) and not isinstance(r["miles"], bool)), None)
+        band = health_model.with_reading(vehicle, obs[i][0], miles, median(r["value"] for r in by_date[d]))
+        same = band and _equivalent(prior, obs[i][0], band)
+        if same:
+            obs[i] = (obs[i][0], same[0], same[1] + noise**2 - MODEL_NOISE**2, d)
+            health = "hybrid"
+
+    s11, s12, s22 = prior["start_sd"] ** 2, prior.get("cov", 0.0), prior["slope_sd"] ** 2
+    det = s11 * s22 - s12 * s12
+    l11, l12, l22 = s22 / det, -s12 / det, s11 / det
+    e1 = l11 * prior["start"] + l12 * prior["slope"]
+    e2 = l12 * prior["start"] + l22 * prior["slope"]
     for t, y, s2, _ in obs:
         w = 1 / s2
         l11 += w
@@ -115,8 +161,14 @@ def fit(vehicle, readings, assessment, events, today):
     return {
         "anchor": anchor, "basis": basis, "conflicts": conflicts, "noise": noise, "obs": obs,
         "precision": (l11, l12, l22), "info": (e1, e2), "mean": mean, "cov": cov,
-        "now": _years(today, anchor), "prior": prior, "domain": domain,
+        "now": _years(today, anchor), "prior": prior, "domain": domain, "health": health,
+        "shown": {d: median(r["value"] for r in rs) for d, rs in by_date.items()},
     }
+
+
+def needs_measured_test(f, readings, eligible):
+    """An older pack with no measured capacity test among the readings used."""
+    return f["now"] >= MEASURED_TEST_FROM_YEARS and not any(is_label(app_method(r)) for r in readings if r["id"] in eligible)
 
 
 def forecast(vehicle, readings, assessment, events, today):
@@ -134,7 +186,7 @@ def forecast(vehicle, readings, assessment, events, today):
     # Evidence weight compares trend uncertainty only; the scatter floor never shrinks.
     trend_sd = _band(mean, cov, now)[1]
     prior = f["prior"]
-    prior_sd = (prior["start_sd"] ** 2 + (now * prior["slope_sd"]) ** 2) ** 0.5
+    prior_sd = _prior_sd(prior, now)
 
     def interval(m, s):
         return [round(_clamp(m - Z * s)), round(_clamp(m + Z * s))]
@@ -180,6 +232,7 @@ def forecast(vehicle, readings, assessment, events, today):
         "warnings": conflicts,
         "age_years": round(now, 1),
         "age_basis": basis,
+        "needs_measured_test": needs_measured_test(f, readings, set(assessment.get("input_ids") or [])),
         "estimate": round(_clamp(est), 1),
         "interval": interval(est, sd),
         "coverage": 0.8,
@@ -189,9 +242,11 @@ def forecast(vehicle, readings, assessment, events, today):
         "annual_loss_interval": [round(-mean[1] - Z * slope_sd, 2), round(-mean[1] + Z * slope_sd, 2)],
         "projections": projections,
         "thresholds": thresholds,
+        "chances": chances(f),
+        "life_test": registry.life_test(),
         "now_age": round(now, 2),
         "curve": curve,
-        "observations": [{"age": round(t, 2), "value": y, "date": d} for t, y, _, d in obs],
+        "observations": [{"age": round(t, 2), "value": y if f["health"] == "line" else f["shown"][d], "date": d} for t, y, _, d in obs],
         "prior": {k: v for k, v in prior.items() if k != "estimate_now"},
         "model_estimate": prior.get("estimate_now"),
         "domain": f["domain"],
@@ -218,6 +273,24 @@ def crossings(f, levels):
                     hits[key] = month
         out[level] = hits
     return out
+
+
+def chance_below(f, level, months):
+    """Chance that health has fallen below `level` by each of `months` from today. It never goes
+    down again later: a pack that has fallen below stays below."""
+    worst, out = 0.0, {}
+    for month in range(max(months) + 1):
+        m, s = _band(f["mean"], f["cov"], f["now"] + month / 12, f["noise"])
+        worst = max(worst, 0.5 * (1 + erf((level - m) / (s * 2**0.5))))
+        if month in months:
+            out[month] = worst
+    return out
+
+
+def chances(f, levels=THRESHOLDS, months=CHANCE_MONTHS):
+    """Chance of staying above each level, by month."""
+    below = {level: chance_below(f, level, months) for level in levels}
+    return [{"months": m, "above": {str(level): round(1 - below[level][m], 3) for level in levels}} for m in months]
 
 
 def life_inputs(f, levels):

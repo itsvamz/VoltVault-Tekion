@@ -12,7 +12,7 @@ The script is `docs/demo-script.md`. Production is https://volt-vault-tekion.ver
 3. Open https://volt-vault-tekion.vercel.app/api/health and check:
    - `"persistent": true`. If it says false, readings will not survive between requests: switch to Fallback A.
    - `"commit"` is the commit you merged to `main`.
-   - `"as_of": "2026-11-16"`.
+   - `"as_of": "2026-12-17"`.
 4. Open the landing page and click **Launch demo** once to warm the server.
 5. Rehearse the technician step on EV-2505 only if you then reset again (step 2). One rehearsal also caches the Tesseract.js engine in the browser, which **Read in browser** downloads on first use.
 6. On the laptop, have the three files from `data/seed/` ready in a folder you can reach from the file picker: `demo-ev2505-vin.png`, `demo-ev2505-charge.png` and `demo-ev2505-health.png`.

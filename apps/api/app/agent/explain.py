@@ -28,7 +28,10 @@ Write at most 90 words of plain text, no markdown, no lists, no em dashes.
 Use only the facts in TOOL OUTPUTS. Copy every number exactly as it appears there. Do not
 compute, round, convert or add any number of your own (no sums, differences, percentages or unit conversions).
 Say which figures are ranges. If the car is outside the model's training range, say the fleet prior is used.
-Say that remaining life comes from the forecast because Model L is not shipped yet. Say the price comes from
+Say that remaining life comes from Model L if the life output's "applied" is "model_l", otherwise from the
+forecast because Model L is not shipped yet. If the price output has a "replacement" with a nonzero "amount", say the
+chance of falling below that health without warranty cover. If "uncapped" is set, say the dealer cap limits the
+adjustment. If "needs_measured_test" is true, ask for a measured capacity test. Say the price comes from
 Model P if the price output's "applied" is "model_p", otherwise from the dealer pricing rule because Model P
 is not shipped yet. The manager approves the offer; do not say it is final."""
 
@@ -148,6 +151,8 @@ def strip_reasoning(text):
 _FIELD_NAMES = re.compile(r"\bmodel_p\b|\bmodel_l\b|\"applied\"|\binside_training_range\b|\bprice_model\b", re.I)
 _SAYS_MODEL_P_PRICED = re.compile(r"(?:price|offer)[^.]*\b(?:comes|come|is|are)\s+(?:from|by)\s+model p\b|\bmodel p\b[^.]*\b(?:sets|set|priced|prices)\b", re.I)
 _SAYS_RULE_PRICED = re.compile(r"(?:dealer )?pricing rule because model p is not shipped", re.I)
+_SAYS_MODEL_L = re.compile(r"\b(?:life|years)\b[^.]*\b(?:comes|come|is|are)\s+(?:from|by)\s+model l\b", re.I)
+_SAYS_LINE = re.compile(r"because model l is not shipped", re.I)
 _SAYS_FLEET_PRIOR = re.compile(r"\bfleet prior\b[^.]*\b(?:is|was|are)\s+used\b|\buses? the fleet prior\b", re.I)
 
 
@@ -161,6 +166,11 @@ def contradictions(text, facts):
         out.append("it says Model P set the price, but the pricing rule did")
     if applied == "model_p" and _SAYS_RULE_PRICED.search(text):
         out.append("it says the pricing rule set the price, but Model P did")
+    learned = (facts.get("life") or {}).get("applied") == "model_l"
+    if not learned and _SAYS_MODEL_L.search(text):
+        out.append("it says Model L set the remaining life, but the forecast did")
+    if learned and _SAYS_LINE.search(text):
+        out.append("it says Model L is not shipped, but Model L set the remaining life")
     if (facts.get("health") or {}).get("inside_training_range") is not False and _SAYS_FLEET_PRIOR.search(text):
         out.append("it says the fleet prior is used, but the car is inside the model's training range")
     return out
@@ -210,13 +220,26 @@ def template(facts):
         parts.append(f"Forecast reaches {ahead['percent']:g}% health in {lo} to {hi} years{more}.")
     elif life.get("status") and not below:
         parts.append(f"Remaining life: {life['reason']}.")
-    parts.append("Life comes from the Bayesian forecast because Model L is not shipped yet.")
+    if life.get("applied") == "model_l":
+        parts.append("Life comes from Model L.")
+    else:
+        parts.append("Life comes from the Bayesian forecast because Model L is not shipped yet.")
+    if h.get("needs_measured_test"):
+        parts.append("The pack is old enough that a measured capacity test is needed before relying on this.")
     if p.get("interval"):
         adj = p.get("adjustment") or [0, 0]
         parts.append(
             f"Starting value {_money(p['starting_value'])}; battery adjustment {_range(adj, _money)} "
             f"({p['range_level']}% range); suggested offer {_range(p['interval'], _money)}."
         )
+        risk = p.get("replacement") or {}
+        if risk.get("amount"):
+            parts.append(
+                f"Chance of falling below {risk['below_percent_health']}% health within {p['horizon_years']} years without warranty cover: "
+                f"{risk['chance_percent']}%, against {risk['typical_chance_percent']}% for a typical car."
+            )
+        if p.get("uncapped"):
+            parts.append("The dealer cap limits the battery adjustment.")
         if p.get("applied") == "model_p":
             parts.append("The price comes from Model P, learned from measured trade-ins.")
         else:

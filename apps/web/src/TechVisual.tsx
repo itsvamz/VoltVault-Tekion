@@ -8,6 +8,7 @@ import {
   Hourglass,
   Search,
   Send,
+  ShieldOff,
   UserCheck,
 } from "lucide-react";
 import * as F from "./facts";
@@ -186,6 +187,7 @@ function PriceVisual() {
         steps={[
           [BatteryCharging, "This car's battery", "Health in 3 years"],
           [Car, "A typical car", "Same age and mileage"],
+          [ShieldOff, "Risk of a new pack", "Only if no warranty pays"],
           [BadgeDollarSign, "The difference", "Turned into dollars"],
         ]}
       />

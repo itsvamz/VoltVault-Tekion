@@ -24,10 +24,13 @@ from functools import lru_cache
 from pathlib import Path
 
 from .circularity import capacity
+from .ml import h_challengers
+from .ml import model_l
 
 MODEL_FILE = Path(__file__).parent / "data" / "health_model.json"
 KM_PER_MILE = 1.609344
 Z80 = 1.2816
+HYBRID_FILE = Path(__file__).parent / "data" / "h_hybrid.json"
 START_SD = 1.0  # new packs measure close to the model's intercept (see the age-0 band)
 MIN_SLOPE_SD = 0.3
 
@@ -114,17 +117,31 @@ def car_prior(vehicle, age_years):
     slope = b_age + b_km * km_per_year / 10000
     # Match the prior's predicted spread today to the model's calibrated band:
     # var_now = start_sd^2 + t^2 * slope_sd^2 + scatter^2 (scatter added in forecast.fit).
-    from .forecast import MODEL_NOISE
+    from .forecast import MIN_TREND_SD, MODEL_NOISE
 
     sd_now = est["half_width"] / Z80
     slope_sd = max(MIN_SLOPE_SD, max(sd_now**2 - START_SD**2 - MODEL_NOISE**2, 0.0) ** 0.5 / max(t, 1.0))
+    start_sd, cov = START_SD, 0.0
+    life = model_l.in_use()
+    if life:
+        # Model L version 2: how much wear differs between cars is learned, not worked back from
+        # today's range. Today's range stays the health model's. A car that is below average today
+        # has probably worn faster, so health and wear rate are correlated, and the future widens.
+        wear = life["wear"]
+        slope_sd = wear["bands"][band]["wear_sd"] if band is not None else max(b["wear_sd"] for b in wear["bands"])
+        today_sd = max(sd_now**2 - MODEL_NOISE**2, MIN_TREND_SD**2) ** 0.5
+        spread = age_years * slope_sd
+        both = spread / (spread**2 + wear["start_sd"] ** 2) ** 0.5 * today_sd * slope_sd
+        start_sd = (today_sd**2 - 2 * age_years * both + spread**2) ** 0.5
+        cov = both - age_years * slope_sd**2
     test = m["test_results"]
     return {
         "kind": "health_model",
         "start": round(start, 3),
-        "start_sd": START_SD,
+        "start_sd": start_sd,
         "slope": round(slope, 3),
-        "slope_sd": round(slope_sd, 3),
+        "slope_sd": slope_sd if life else round(slope_sd, 3),
+        "cov": cov,
         "km_per_year": round(km_per_year),
         "estimate_now": est,
         "source": (
@@ -141,3 +158,23 @@ def reading_correction():
     """Learned bias and noise of a car's own BMS (dashboard) reading."""
     r = model()["reading_model"]
     return r["bias"], r["noise_sd"]
+
+
+@lru_cache(maxsize=1)
+def hybrid():
+    """The model that reads age, mileage, pack size and the BMS reading together, or None.
+    The file exists only while that model passes the selection rule (scripts/ml/train_h_hybrid.py)."""
+    return json.loads(HYBRID_FILE.read_text()) if HYBRID_FILE.exists() else None
+
+
+def with_reading(vehicle, age_years, miles, reading):
+    """(low, mid, high) of the 80% range for a car with a BMS reading, on the day it was read.
+    None when that model is not in use or does not apply: an unknown input, a replaced pack, an
+    old car, or a car outside the training range."""
+    p = hybrid()
+    band = _band_index(vehicle)
+    if not p or None in (age_years, miles, band) or vehicle.get("pack") == "replacement" or age_years >= p["switch_years"]:
+        return None
+    if not estimate(age_years, miles, vehicle)["inside_training_range"]:
+        return None
+    return h_challengers.lgbm_band(p, h_challengers.features(age_years, miles * KM_PER_MILE / 10000, band, None, reading))

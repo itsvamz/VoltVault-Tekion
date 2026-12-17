@@ -139,6 +139,6 @@ def run_due(at=None, client=None, sleep=time.sleep):
     """Scheduled reconcile for every dealer whose off-peak window is open."""
     out = {}
     for d in dealers.all_dealers():
-        if due(d, at):
+        if d["dealer_id"] != dealers.SANDBOX_DEALER and due(d, at):  # the page's own synthetic dealer is not in APC
             out[d["dealer_id"]] = pull(d["dealer_id"], client=client, sleep=sleep)
     return out

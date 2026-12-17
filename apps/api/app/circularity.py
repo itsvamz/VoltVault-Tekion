@@ -249,7 +249,9 @@ def _pipeline(items, start_year):
     return rows
 
 
-def fleet(items, today):
+def fleet(items, today, by_decision=False):
+    """`by_decision` puts the packs whose route a test is most likely to change first. A pack
+    with no known age has no route yet, so its test always decides."""
     planned = [i for i in items if i.get("route")]
     counts = {k: sum(1 for i in planned if i["confident"] and i["route"] == k) for k in ROUTES}
     counts["measure_first"] = sum(1 for i in items if i["status"] == "measure")
@@ -257,7 +259,11 @@ def fleet(items, today):
     in_use = [i for i in items if i.get("kwh_in_use") and i.get("route") in ("keep", "disclose")]
     queue = sorted(
         (i for i in items if i["status"] == "measure"),
-        key=lambda i: (-(i["value_of_reading"]), i["id"]),
+        key=lambda i: (
+            -(1.0 if i["route_change_chance"] is None else i["route_change_chance"]) if by_decision else 0,
+            -(i["value_of_reading"]),
+            i["id"],
+        ),
     )[:5]
     summary = {
         "method": METHOD,

@@ -1,6 +1,6 @@
 """Train VoltVault's battery-health model on real used EVs. Pure Python, no dependencies.
 
-    .venv/bin/python -m scripts.train_health_model
+    ML_DATABASE_URL=... .venv/bin/python -m scripts.train_health_model
 
 Data: 2,742 battery-electric cars tested at resale in Czechia, Slovakia and Poland
 (Zuvala, Bucsuhazy, Kadula & Dedek, 2026, Zenodo 10.5281/zenodo.22643868, CC BY 4.0).
@@ -24,17 +24,15 @@ Method
 Writes apps/api/app/data/health_model.json.
 """
 
-import csv
 import json
 import math
 import random
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # Licence register: docs/data-licences.md (checked by apps/api/tests/test_data_licences.py).
 DATASETS = ["zenodo-22643868"]
-DATA = ROOT / "apps/api/app/data/used_ev_soh_cz_sk_pl.csv"
 OUT = ROOT / "apps/api/app/data/health_model.json"
 
 BANDS = {"<40 kWh": 0, "40-59 kWh": 1, "60-79 kWh": 2, "80+ kWh": 3}
@@ -55,23 +53,35 @@ PRIOR_START, PRIOR_START_SD, PRIOR_SLOPE, PRIOR_SLOPE_SD, MODEL_NOISE = 100.0, 3
 Z80 = 1.2816
 
 
-def load():
-    rows = []
-    with DATA.open(newline="") as fh:
-        for r in csv.DictReader(fh):
-            if not r["odometer_km"]:
-                continue
-            rows.append(
-                {
-                    "x": [int(r["age_days"]) / 365.25, int(r["odometer_km"]) / 10000, BANDS[r["capacity_band"]]],
-                    "y": float(r["independent_soh"]),
-                    "bms": float(r["bms_soh"]),
-                    # Registration year, derived as (test date - age); it equals the original
-                    # file's rok_registrace for 2,627 of 2,742 cars (Turn 9). Not a feature of
-                    # the shipped linear model.
-                    "reg_year": (date.fromisoformat(r["test_date"]) - timedelta(days=int(r["age_days"]))).year,
-                }
-            )
+class Rows(list):
+    """Training rows plus the dataset version they came from."""
+
+    version = None
+
+
+def as_rows(records):
+    """ml.health_test records in the form the models use."""
+    out = Rows()
+    for r in records:
+        # Registration year, derived as (test date - age); it equals the original file's
+        # rok_registrace for 2,627 of 2,742 cars (Turn 9). Not a feature of the linear model.
+        days = r["extra"]["age_days"]
+        out.append({
+            "x": [days / 365.25, r["odometer_km"] / 10000, BANDS[r["pack_band"]]],
+            "y": r["measured_health"], "bms": r["bms_health"],
+            "reg_year": (r["test_date"] - timedelta(days=days)).year,
+        })
+    return out
+
+
+def load(version=None):
+    """The 2,742 battery-electric cars from the training database (ML_DATABASE_URL), in the
+    fixed order of the current dataset version, or of the version named."""
+    from scripts.ml import datasets
+
+    used, records = datasets.load("health-bev", version)
+    rows = as_rows(records)
+    rows.version = used
     return rows
 
 
@@ -336,13 +346,13 @@ def main():
     }
 
     # ---- Selection rule, decided before looking at which one wins ----
-    g, lin = no_reading["gradient_boosting"], no_reading["linear"]
+    gbm_score, lin_score = no_reading["gradient_boosting"], no_reading["linear"]
     groups_gbm, groups_lin = by_group(test, gbm_band), by_group(test, lin_band)
     clearly_better = (
-        g["coverage"] >= 0.78
+        gbm_score["coverage"] >= 0.78
         and min(x["coverage"] for x in groups_gbm) >= min(x["coverage"] for x in groups_lin)
-        and g["mean_abs_error"] <= 0.95 * lin["mean_abs_error"]
-        and g["mean_width"] <= 0.95 * lin["mean_width"]
+        and gbm_score["mean_abs_error"] <= 0.95 * lin_score["mean_abs_error"]
+        and gbm_score["mean_width"] <= 0.95 * lin_score["mean_width"]
     )
     chosen = "gradient_boosting" if clearly_better else "linear"
     band = gbm_band if clearly_better else lin_band
@@ -386,6 +396,7 @@ def main():
     xs = [r["x"] for r in train_all]
     out = {
         "method": "health-model-v1",
+        "dataset_version": rows.version,
         "chosen": chosen,
         "selection_reason": reason,
         "features": FEATURES,

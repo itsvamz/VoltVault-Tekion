@@ -15,6 +15,9 @@ test("technology page shows the plan with live registry status", async ({
   await expect(page.getByTestId("visual-H")).toContainText("81 in 100");
   await page.getByRole("tab", { name: /trade-in/ }).click();
   await expect(page.getByTestId("visual-P")).toContainText("$70");
+  await expect(
+    page.getByText("7.4% median price error", { exact: true }),
+  ).toBeVisible();
   await page.getByRole("tab", { name: /agent/ }).click();
   await expect(page.getByTestId("visual-agent").locator("li")).toHaveCount(8);
   await page.getByRole("tab", { name: /Remaining life/ }).click();
@@ -27,7 +30,7 @@ test("technology page shows the plan with live registry status", async ({
   );
   await expect(h).toContainText("95% CI");
   await expect(page.getByText("Tested, not used", { exact: true })).toHaveCount(
-    7,
+    8,
   );
   // Turn 7: Model L is tested on labelled fleet cars; the in-use line and the Kalman
   // challenger both show those held-out numbers, and the knee track says why it did not run.
@@ -52,6 +55,10 @@ test("technology page shows the plan with live registry status", async ({
   );
   await expect(page.getByTestId("life-watch")).toContainText(
     "200 real diagnostic tests",
+  );
+  // Every tested model is listed, also the ones that lost (TECH_PLAN rule 12).
+  await expect(page.getByTestId("held-out-L-v2")).toContainText(
+    "7 of 9 hidden tests inside the 80% range",
   );
   await expect(page.getByTestId("held-out-L-knee")).toContainText(
     "licence is not cleared",
@@ -84,7 +91,7 @@ test("sources shows model health on real tests only and N of 300 sales", async (
   await page.goto("/settings/sources");
   const card = page.getByTestId("model-health");
   await expect(page.getByTestId("model-health-headline")).toHaveText(
-    "Monitoring ready: 0 of 200 real diagnostic tests",
+    "Monitoring ready: 0 of 200 real battery tests",
   );
   await expect(card.locator(".warning")).toHaveCount(0);
   await expect(card.locator(".backtest-figures")).toHaveCount(0);

@@ -22,7 +22,7 @@ from apps.api.app.ml.metrics import wilson
 ROOT = Path(__file__).resolve().parents[2]
 REPORTS = ROOT / "docs/ml/reports"
 NO_READING = ["h_lgbm", "h_bayes"]
-WITH_READING = ["h_lgbm_reading", "h_bayes_reading", "reading_by_band", "reading_by_age"]
+WITH_READING = ["h_hybrid_reading", "h_lgbm_reading", "h_bayes_reading", "reading_by_band", "reading_by_age"]
 YOUNG = (0, 3)
 CLOSED_AT = 0.78
 

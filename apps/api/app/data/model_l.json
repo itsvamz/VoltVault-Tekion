@@ -1,11 +1,12 @@
 {
  "version": "model-l-v1",
- "as_of": "2026-12-15",
+ "as_of": "2026-12-17",
  "status": "challenger",
  "labelled_vehicles": 9,
  "datasets": [
   "bev-commercial-fleets"
  ],
+ "dataset_version": "life-rwth-6870633f5192",
  "note": "Noise learned from 9 labelled vehicles",
  "health_unit": "% of the best tested pack of the same model in the training data",
  "rate_prior": {

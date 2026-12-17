@@ -26,14 +26,26 @@ ROOT = Path(__file__).resolve().parents[2]
 COLUMNS = {
     "vehicles": ("dealer_id", "vin", "stock", "year", "make", "model", "trim", "pack_kwh", "chemistry", "in_service", "odometer_km", "acv",
                  "fuel_type", "status", "modified_at"),
-    "service_visits": ("dealer_id", "ro_id", "vin", "date", "op_codes", "battery_result", "odometer_km", "modified_at"),
+    "service_visits": ("dealer_id", "ro_id", "vin", "date", "op_codes", "battery_result", "odometer_km", "pack_replaced", "modified_at"),
     "battery_readings": ("dealer_id", "id", "vin", "date", "value", "unit", "kind", "measurement", "tool", "confirmed_by", "repair_order_id",
-                         "state", "modified_at"),
+                         "state", "method", "pack", "modified_at"),
     "deals": ("dealer_id", "deal_id", "vin", "date", "deal_type", "trade_vin", "trade_acv", "trade_allowance", "recon_cost", "trade_odometer_km",
-              "trade_year", "trade_make", "trade_model", "disposal_price", "sale_price", "modified_at"),
+              "trade_year", "trade_make", "trade_model", "trade_fuel_type", "disposal_price", "sale_price", "modified_at"),
     "odometer_events": ("dealer_id", "id", "vin", "date", "km", "modified_at"),
 }
 FILTER = {"battery_readings": "kind = 'diagnostic_test'"}
+
+
+def replace_some_packs(data):
+    """The sandbox has no pack replacements, so turn the middle repair order of every car with
+    three visits into one. Its readings then fall before, on and after the replacement."""
+    for d in data["dealers"]:
+        by_vin = {}
+        for ro in d["repair_orders"]:
+            by_vin.setdefault(ro["vin"], []).append(ro)
+        for ros in by_vin.values():
+            if len(ros) == 3:
+                sorted(ros, key=lambda r: r["closedDate"])[1]["operations"].append({"opCode": "EVBAT09", "description": "HV battery pack - replaced"})
 
 
 def load_sandbox(dealer_ids=("parity-a", "parity-b")):
@@ -46,7 +58,9 @@ def load_sandbox(dealer_ids=("parity-a", "parity-b")):
 
     store.migrate()
     schema.migrate()
-    sbx.state.reset(gen.generate(dealers=[(d, d, "America/Chicago") for d in dealer_ids]))
+    data = gen.generate(dealers=[(d, d, "America/Chicago") for d in dealer_ids])
+    replace_some_packs(data)
+    sbx.state.reset(data)
     sbx.state.sleep = lambda s: None
     sbx.state.rate_limit = 1000
     os.environ.setdefault("TEKION_APC_BASE_URL", "http://sandbox")

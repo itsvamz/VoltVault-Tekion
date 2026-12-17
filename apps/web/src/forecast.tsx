@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { percent } from "./core";
 import { How } from "./explain";
 import {
   Area,
@@ -25,6 +26,9 @@ export type Forecast = {
   status: "updated" | "prior_only" | "unavailable";
   reason: string;
   warnings?: string[];
+  needs_measured_test?: boolean;
+  chances?: { months: number; above: Record<string, number> }[];
+  life_test?: { cars: number; inside: number; label: string } | null;
   age_years?: number;
   age_basis?: string;
   estimate?: number;
@@ -89,6 +93,8 @@ export function ForecastCard({ f }: { f: Forecast }) {
     (_, i) => floor + i * 5,
   );
   const eighty = f.thresholds?.find((t) => t.percent === 80);
+  const above = (months: number, level: number) =>
+    percent(f.chances?.find((c) => c.months === months)?.above[level] ?? 0);
 
   return (
     <section className="card forecast-card" aria-labelledby="forecast-title">
@@ -108,6 +114,13 @@ export function ForecastCard({ f }: { f: Forecast }) {
           {f.domain && !f.domain.inside && f.status === "updated" && (
             <p className="forecast-model-only" data-testid="domain-guard">
               {f.domain.message}.
+            </p>
+          )}
+          {f.needs_measured_test && (
+            <p className="forecast-model-only" data-testid="measured-test">
+              This pack is 7 or more years old, and few cars that old were in
+              the training data. Ask for a measured capacity test before relying
+              on this number.
             </p>
           )}
           {f.status === "updated" && f.model_estimate && (
@@ -245,6 +258,15 @@ export function ForecastCard({ f }: { f: Forecast }) {
             <span>{crossing(eighty).range}</span>
           </div>
         )}
+        {f.chances && (
+          <div data-testid="life-chance">
+            <small>Chance above 80% in 3 years</small>
+            <strong>{above(36, 80)}</strong>
+            <span>
+              {above(60, 80)} in 5 years; above 70% then: {above(60, 70)}
+            </span>
+          </div>
+        )}
         <div>
           <small>Capacity loss</small>
           <strong>{f.annual_loss}%/yr</strong>
@@ -286,6 +308,13 @@ export function ForecastCard({ f }: { f: Forecast }) {
             {f.prior.source}
           </a>
         </p>
+        {f.life_test && (
+          <p data-testid="life-test">
+            Years and chances are a guide, not a promise. On {f.life_test.label}
+            , {f.life_test.inside} of {f.life_test.cars} hidden tests fell
+            inside the 80% range.
+          </p>
+        )}
         <p className="muted">{f.disclaimer}</p>
       </details>
     </section>

@@ -37,7 +37,7 @@ TREND_MIN_SPAN_DAYS = 730
 TREND_MIN_DATES = 2
 LIFE_DISCLAIMER = (
     "Projection from the Bayesian forecast, which weighs this pack's confirmed readings against "
-    "the expected ageing of a car of its age and mileage. Not yet validated on real repeat tests. "
+    "the expected ageing of a car of its age and mileage. Tested on only 9 cars with real repeat tests. "
     "It is an illustrative estimate, not a failure prediction, remaining-life guarantee or "
     "manufacturer determination. Thresholds are serviceability references, not warranty "
     "eligibility tests."
@@ -299,22 +299,28 @@ def appraisal(assessment, base, included, policy=None, pricing=None):
             "reason": "Obtain more evidence",
         }
     if pricing:
-        points = [x - pricing["typical_at_horizon"] for x in pricing["health_at_horizon"]]
+        risk = pricing.get("replacement")
+        floor = risk["below"] if risk else 0
+        extra = risk["amount"] if risk else 0
+        points = [max(x, floor) - max(pricing["typical_at_horizon"], floor) for x in pricing["health_at_horizon"]]
         rate = pricing["per_point"]
     else:
         points = [x - policy["reference_health"] for x in assessment["interval"]]
-        rate = policy["dollars_per_point"]
+        rate, extra = policy["dollars_per_point"], 0
     adj = (
         [0, 0]
         if included == "yes"
-        else [round(max(-policy["cap"], min(policy["cap"], x * rate))) for x in points]
+        else [round(max(-policy["cap"], min(policy["cap"], x * rate + extra))) for x in points]
     )
+    uncapped = [round(x * rate + extra) for x in points]
     reserve = (
         0 if included == "yes" else policy["reserve"] if assessment["quality"] == "limited" else 0
     )
     return {
         "interval": [max(0, round(base + x - reserve)) for x in adj],
         "adjustment": adj,
+        # What the battery would move the offer by if the dealer had set no cap.
+        "uncapped": uncapped if included != "yes" and uncapped != adj else None,
         "reserve": reserve,
         "pricing": pricing if included != "yes" else None,
         "reason": "Battery already included; no additional adjustment or reserve"

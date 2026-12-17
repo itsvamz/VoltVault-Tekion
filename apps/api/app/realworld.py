@@ -11,9 +11,12 @@ Three checks, all deterministic:
   "OEM dashboard" reading and ask how often its 80% range holds the Aviloo result.
 * Fleet prior alone: with no reading, how often the prior's range holds the result.
 * Ageing rate: least-squares loss per year in this sample, against the prior's 2.3.
+
+The cars stay in the training database. scripts/ml/build_realworld.py runs `checks` on them
+and stores the results, which is all the app needs.
 """
 
-import csv
+import json
 import math
 from functools import lru_cache
 from pathlib import Path
@@ -22,7 +25,7 @@ from statistics import mean, median
 from .domain import ALLOWANCE
 from .forecast import MODEL_NOISE, PRIOR, Z
 
-DATA = Path(__file__).parent / "data" / "used_ev_soh_cz_sk_pl.csv"
+DATA = Path(__file__).parent / "data" / "realworld_validation.json"
 SOURCE = {
     "label": "Zuvala, Bucsuhazy, Kadula & Dedek (2026), State of Health of used EVs in Czechia, "
     "Slovakia and Poland: Aviloo test and BMS values. Zenodo, CC BY 4.0",
@@ -32,18 +35,9 @@ SOURCE = {
 METHOD = "realworld-v1"
 
 
-def load():
-    with DATA.open(newline="") as fh:
-        return [
-            {
-                "years": int(r["age_days"]) / 365.25,
-                "independent": float(r["independent_soh"]),
-                "bms": float(r["bms_soh"]),
-                "km": int(r["odometer_km"]) if r["odometer_km"] else None,
-                "capacity": r["capacity_band"],
-            }
-            for r in csv.DictReader(fh)
-        ]
+def inputs():
+    """What the stored checks depend on. If one changes, run the script again."""
+    return {"method": METHOD, "prior": PRIOR, "model_noise": MODEL_NOISE, "allowance": ALLOWANCE["OEM dashboard"], "z": Z}
 
 
 def _one_reading(t, y, allowance):
@@ -69,9 +63,8 @@ def _pct(values, q):
     return s[min(len(s) - 1, int(q * len(s)))]
 
 
-@lru_cache(maxsize=1)
-def validation():
-    cars = load()
+def checks(cars):
+    """cars: [{"years", "independent", "bms"}]"""
     n = len(cars)
 
     allowance = ALLOWANCE["OEM dashboard"]
@@ -108,6 +101,38 @@ def validation():
                 }
             )
 
+    return {
+        "cars": n,
+        "median_age_years": round(median(ts), 1),
+        "dashboard_to_independent": {
+            "coverage": round(hits / n, 3),
+            "target": 0.8,
+            "mean_abs_error": round(mean(errors), 2),
+            "allowance": allowance,
+        },
+        "prior_only": {"coverage": round(prior_hits / n, 3), "target": 0.8},
+        "ageing": {
+            "loss_per_year": round(-slope, 2),
+            "ci95": [round(-slope - 1.96 * se, 2), round(-slope + 1.96 * se, 2)],
+            "prior_loss_per_year": -PRIOR["slope"],
+        },
+        "bms_gap": {
+            "mean": round(mean(gap), 2),
+            "within_3_points": round(sum(abs(g) <= 3 for g in gap) / n, 3),
+            "p10": round(_pct(gap, 0.1), 1),
+            "p90": round(_pct(gap, 0.9), 1),
+        },
+        "curve": curve,
+    }
+
+
+@lru_cache(maxsize=1)
+def stored():
+    return json.loads(DATA.read_text())
+
+
+@lru_cache(maxsize=1)
+def validation():
     from . import health_model
 
     m = health_model.model()
@@ -134,27 +159,7 @@ def validation():
     return {
         "method": METHOD,
         "health_model": model_summary,
-        "cars": n,
-        "median_age_years": round(median(ts), 1),
-        "dashboard_to_independent": {
-            "coverage": round(hits / n, 3),
-            "target": 0.8,
-            "mean_abs_error": round(mean(errors), 2),
-            "allowance": allowance,
-        },
-        "prior_only": {"coverage": round(prior_hits / n, 3), "target": 0.8},
-        "ageing": {
-            "loss_per_year": round(-slope, 2),
-            "ci95": [round(-slope - 1.96 * se, 2), round(-slope + 1.96 * se, 2)],
-            "prior_loss_per_year": -PRIOR["slope"],
-        },
-        "bms_gap": {
-            "mean": round(mean(gap), 2),
-            "within_3_points": round(sum(abs(g) <= 3 for g in gap) / n, 3),
-            "p10": round(_pct(gap, 0.1), 1),
-            "p90": round(_pct(gap, 0.9), 1),
-        },
-        "curve": curve,
+        **stored()["checks"],
         "source": SOURCE,
         "note": "Scores come from test cars held out of training. The cars are European resale "
         "tests, anonymised (no make or model), so the model speaks for a typical EV of a given "

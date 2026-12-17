@@ -37,10 +37,10 @@ export const EXPLAIN = {
   model_drift: {
     title: "Model health",
     means:
-      "Whether Model H still predicts real diagnostic tests as well as it did when tested.",
-    how: "For each real confirmed diagnostic or independent test, Model H's estimate from age and mileage at that date. Over the latest 200 tests: the share inside its 80% range and the average error. Alerts below 75% coverage or above 120% of the reference error.",
+      "Whether Model H still predicts real battery tests as well as it did when tested.",
+    how: "For each real confirmed battery test (an independent test or a measured capacity, not the car's own BMS value), Model H's estimate from age and mileage at that date. Over the latest 200 tests: the share inside its 80% range and the average error. Alerts below 75% coverage or above 120% of the reference error.",
     data:
-      "This dealer's confirmed diagnostic tests with real provenance; demo and synthetic readings are left out. The reference is the " +
+      "This dealer's confirmed battery tests with real provenance; demo and synthetic readings are left out. The reference is the " +
       F.HELD_OUT_LABEL +
       " until a locked US test exists.",
     accuracy:
@@ -55,7 +55,7 @@ export const EXPLAIN = {
     how: "A LangGraph workflow: gather the record and readings, read any saved screen photo, call Model H, the life forecast and the pricing rule, draft the explanation, then pause. Approve writes the decision and the Tekion outbox entry. Edit or reject goes back to pricing with your reason. With no confirmed reading it adds a capture task instead.",
     data: "This dealer's vehicle record, confirmed readings and pricing policy. A language model, if one is configured, sees only the tool outputs.",
     accuracy:
-      "The agent computes no numbers. Every number in the explanation must match a tool output, or the fixed template is used. Model L and Model P are not shipped yet, so life and price come from the forecast and the pricing rule.",
+      "The agent computes no numbers. Every number in the explanation must match a tool output, or the fixed template is used. The run says which method gave the life and the price: today the forecast and the pricing rule.",
     code: "agent/graph.py, agent/tools.py, agent/explain.py",
     shown: "Appraisal desk, dashboard",
   },
@@ -66,14 +66,14 @@ export const EXPLAIN = {
     how: "When the Bayesian forecast's 80% range reaches each level. The forecast weighs this pack's readings against what its age and mileage predict, so a few noisy readings cannot swing it. The pack's own slope is shown only as an observed trend, once its readings span 2 years with no conflicts. Miles come from the car's observed annual mileage.",
     data: "This vehicle's confirmed readings and odometer, and the health model's expected ageing for its age and mileage.",
     accuracy:
-      "Not yet evaluated on real repeat tests. A straight-line forecast; real packs can age faster late in life, so treat long horizons as indicative. Model L (Turn 7) replaces it once it beats this on held-out vehicles.",
+      "Tested on 9 cars with repeat capacity tests; the result is under 'How this forecast works' on the vehicle page. Nine cars cannot prove accuracy. Real packs can age faster late in life, so treat long horizons as a guide. A newer version, with wear rates learned from used EVs, waits until it passes the selection rule.",
     code: "forecast.py · crossings(), domain.py · remaining_life()",
     shown: "Vehicle page, buyer report",
   },
   battery_adjustment: {
     title: "Battery adjustment",
     means: "How much this battery moves the offer compared with a typical one.",
-    how: "(This pack's forecast health in 3 years, 90% range − a typical car of the same age and mileage) × value of one health point, capped by dealer policy. The typical line already reflects mileage, so no separate mileage discount is applied. Thin evidence widens the range.",
+    how: "Two parts, each compared with a typical car of the same age and mileage: capacity lost in 3 years (90% range, down to 70%) × value of one health point, and the chance of falling below 70% without warranty cover × the cost of a new pack. Capped by dealer policy. Thin evidence widens the range.",
     data: "Health model forecast as a 90% range; pack kWh (EPA); pack replacement cost per kWh from dealer policy (BNEF's $108/kWh pack price is a lower bound) or the dealer's own sales.",
     accuracy:
       "Not yet evaluated on trade-ins. Uses dealer policy until 300 measured sales are imported and calibrated.",

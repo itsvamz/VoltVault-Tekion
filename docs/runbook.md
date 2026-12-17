@@ -1,13 +1,13 @@
 # Runbook: Tekion data platform
 
-One section per failure in TECH_PLAN "Reliability", plus the alerts the "Tekion sync"
+One section per failure in TECH_PLAN "Reliability", plus the alerts the "Tekion data integration"
 page raises. Alerts open when a threshold is crossed and clear themselves when it no
 longer is. With `ALERT_EMAIL` and `SMTP_HOST` set, each new alert is emailed once.
 
 Where to look:
 - **Metrics:** `GET /api/metrics` with `Authorization: Bearer $METRICS_TOKEN` (Prometheus text). Alert rules: `deploy/monitoring/alerts.yml`.
 - **Logs:** one JSON line per request with `request_id`, route, status and time in ms. Give support the `X-Request-ID` from the failing response.
-- **Tekion sync page** (manager): delay, unmapped list, outbox, alerts, mode, switch.
+- **Tekion data integration page** (manager): delay, unmapped list, outbox, alerts, mode, switch.
 - **All dealers at once** (support): `DATABASE_URL=... .venv/bin/python -m scripts.platform.worker status`.
 - **Raw events:** table `raw_events` (`status`: pending, processing, done, dropped, stale, error; `outcome` says why).
 
@@ -49,7 +49,7 @@ What happens: it goes to the dealer's unmapped list with the reason (missing VIN
 fuel type, unknown event type, missing modified time, and so on). It is never guessed.
 
 Steps:
-1. Read the reason on the Tekion sync page.
+1. Read the reason on the Tekion data integration page.
 2. A data problem at the dealer (for example no VIN): ask the dealer to fix it in Tekion. The next update or reconcile brings the record in.
 3. A new or changed Tekion field: change `apps/api/app/platform/apc.py` only, add a test, deploy. Then re-send the event or reconcile.
 
@@ -80,7 +80,7 @@ Steps:
 ## A bad model release
 
 What happens: every offer, decision and outbox payload records the model versions that
-produced it. The Tekion sync page shows the versions in use.
+produced it. The Tekion data integration page shows the versions in use.
 
 Steps:
 1. Roll back the model files (`apps/api/app/*.json`, the registry) with one revert commit and redeploy.
@@ -107,8 +107,61 @@ Steps:
 
 ## A dealer leaves (deletion request)
 
-`POST /api/integrations/apc/delete-dealer-data` with `{"confirm": "<dealer id>"}` (the
-dealer's manager). It deletes the dealer's platform rows and the app records that came
-from Tekion. It writes a receipt (counts only) to `platform_deletions` and marks H, L and
-P for retraining at the next cycle if the dealer had pooled consent. Open marks:
-`governance.retrain_marks()`.
+One job removes everything: records and `core`, public report links, agent runs with their
+checkpoints, the Tekion tables, photos (database and bucket), the raw-event archive and the
+Iceberg copy. It cannot be undone. On the live database it needs a yes from both of us.
+
+1. Count first. This changes nothing:
+   `python -m scripts.platform.delete_dealer --dealer <id> --no-lakehouse`
+2. Delete: add `--by "<who asked>" --yes`.
+3. Keep the receipt it prints. It is also in `platform_deletions`, with counts only.
+
+- If the Iceberg copy is in use, set `ICEBERG_CATALOG_URI` and its storage settings, and run the job with `.venv-scale/bin/python` without `--no-lakehouse`. Old snapshots of the table go too, for every dealer.
+- The same `B2_` and `OBJECT_STORE_URL` settings as the app must be set. The job stops before the database if storage cannot be reached. Run it again.
+- It marks H, L and P in `retrain_marks` if the dealer had pooled consent, and the dealer's calibration.
+- **Backups** cannot be edited. The receipt's `backups_expire` is the day the last one with this dealer is gone.
+
+The dealer's manager can also send `POST /api/integrations/apc/delete-dealer-data` with
+`{"confirm": "<dealer id>"}`. That removes only the Tekion data and the records that came from it.
+
+## Restore a backup
+
+A backup is one encrypted file in the private bucket. You need `BACKUP_KEY` and the `B2_` settings
+from the password manager, and `pg_restore` of the same version as the database or newer.
+
+1. `python -m scripts.platform.backup list` and pick the newest from before the problem.
+2. Create a **new, empty** database. Never restore over the live one; the script refuses it.
+3. `RESTORE_DATABASE_URL='<new database, direct address>' python -m scripts.platform.backup restore backups/<name>.vvb`
+4. Start the app on the new database, with `PUBLIC_BASE_URL` set to its address, and run `python scripts/smoke_deploy.py <address> --write --reset`. All 13 checks must pass. `--write` and `--reset` change demo data, so use them on a copy, not on a database that is about to go live. There, run it without them.
+5. Delete again every dealer whose `platform_deletions.at` in the old database is later than the backup. If the old database is gone, use the receipts you kept.
+6. If separate database users are in use, run `python -m scripts.platform.manual_migrations roles --yes` on the new database.
+7. Point `DATABASE_URL` at it and redeploy. Both of us must say yes.
+
+Photos in the bucket are not in the backup. They are still in the bucket.
+
+No `pg_dump` on this computer? Use the one in a local Docker database:
+
+```sh
+export PG_DUMP='docker compose exec -T -e PGPASSWORD db pg_dump'
+export PG_RESTORE='docker compose exec -T -e PGPASSWORD db pg_restore'
+```
+
+## The nightly backup fails
+
+`scripts.platform.backup run` exits 1 and says why.
+- **`would pass its limit`**: the bucket holds too much. Nothing was uploaded and no old backup was removed. Lower `BACKUP_KEEP_DAYS`, or raise `B2_MAX_BYTES` within the free plan.
+- **`row-level security`**: the database user may not read every dealer's rows. Use the owner, or a user with `BYPASSRLS`.
+- **`could not be read back`**: do not trust that file. Run it again.
+
+## Data is kept too long, or a retention run fails
+
+With `RETENTION=on`, the daily job copies raw events older than `RAW_EVENT_DAYS` (90) to
+`OBJECT_STORE_URL`, checks the copy, then deletes them. Access logs go after `ACCESS_LOG_DAYS`
+(365). A day with a waiting event is left for the next run. If the copy does not hold every event,
+nothing from that day is deleted and the job stops with an error.
+
+## A database user is refused something
+
+Each part of the system has its own user (`apps/api/app/platform/roles.py` lists the rights).
+After a migration that adds a table, run `manual_migrations roles --yes` again. To go back, run
+`roles-undo --yes` and use the old `DATABASE_URL`.

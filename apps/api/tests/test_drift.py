@@ -10,9 +10,9 @@ client = TestClient(app)
 CAR = {"id": "v", "year": 2022, "in_service": "2022-01-01", "pack": "original", "make": "Chevrolet", "model": "Bolt EV"}
 
 
-def diag(value, i=0, source="OEM diagnostic tool", **kw):
+def diag(value, i=0, source="Independent test", **kw):
     return {"id": f"r{i}", "vehicle": "v", "state": "confirmed", "measurement": "health", "basis": "usable capacity",
-            "source": source, "pack": "original", "date": f"2026-0{1 + i % 9}-15", "miles": 20000, "value": value, **kw}
+            "source": source, "method": "Measured usable energy", "pack": "original", "date": f"2026-0{1 + i % 9}-15", "miles": 20000, "value": value, **kw}
 
 
 def expected():
@@ -27,7 +27,7 @@ def test_on_target_readings_raise_no_alert():
     assert r["status"] == "ok" and r["alerts"] == []
     assert r["readings"] == 5 and r["coverage"] == 1.0
     assert "5 real confirmed tests so far" in r["note"]
-    assert r["headline"] == "Monitoring ready: 5 of 200 real diagnostic tests"
+    assert r["headline"] == "Monitoring ready: 5 of 200 real battery tests"
     assert r["pipeline_test"] is None
 
 
@@ -47,6 +47,9 @@ def test_only_confirmed_independent_tests_on_the_original_pack_count():
         diag(e["estimate"], 2, state="draft"),
         diag(e["estimate"], 3, pack="replacement"),
         diag(e["estimate"], 4, measurement="charge"),
+        diag(e["estimate"], 5, source="OEM diagnostic tool", method="BMS capacity estimate"),
+        diag(e["estimate"], 6, method="BMS capacity estimate"),
+        diag(e["estimate"], 7, method="unknown"),
     ]
     r = D.drift([CAR], ignored)
     assert r["readings"] == 0 and r["status"] == "no_data"
@@ -72,7 +75,7 @@ def test_synthetic_readings_never_count_or_alert():
     r = D.drift([CAR, demo_car], synthetic)
     assert r["readings"] == 0 and r["status"] == "no_data"
     assert r["coverage"] is None and r["alerts"] == []
-    assert r["headline"] == "Monitoring ready: 0 of 200 real diagnostic tests"
+    assert r["headline"] == "Monitoring ready: 0 of 200 real battery tests"
     assert "no coverage figure and no alert" in r["note"]
     p = r["pipeline_test"]
     assert p["readings"] == 5 and p["would_flag"] and "not model performance" in p["note"]
@@ -93,7 +96,7 @@ def test_endpoint_is_manager_only_and_demo_store_has_no_real_tests():
     client.post("/api/session", json={"role": "manager"})
     r = client.get("/api/ml/drift").json()
     assert r["readings"] == 0 and r["alerts"] == [] and r["coverage"] is None
-    assert r["headline"] == "Monitoring ready: 0 of 200 real diagnostic tests"
+    assert r["headline"] == "Monitoring ready: 0 of 200 real battery tests"
     assert r["reference"]["label"].startswith("549 held-out cars from Czechia, Slovakia and Poland")
     assert r["pipeline_test"]["readings"] > 0
     assert "not model performance" in r["pipeline_test"]["note"]

@@ -46,7 +46,7 @@ Coverage by age group, 80% target:
 - **The ranges miss their target in three places.** With a reading, coverage is 77% overall and 71–73% for cars under 4 years. Without a reading, the 5–7 year group is at 74%.
 - **Small groups are noise.** With 24 cars, a coverage figure is uncertain by about ±15 points. The 7+ year numbers prove nothing yet.
 - **Not validated on US cars.** The data comes from Czechia, Slovakia and Poland.
-- **The label has its own error.** The target is an Aviloo battery test, not a teardown, so its error is a floor on the accuracy we can prove.
+- **The label has its own error.** The target is an Aviloo battery test, not a teardown, so its error is a floor on the accuracy we can prove. Aviloo sells a full-discharge test (PREMIUM) and a three-minute one (FLASH) that it rates at about ±3% against the full test. The Zenodo record does not say which produced these labels (checked 17 Dec 2026), so assume the label error may be that large until the authors answer.
 - **The test cars are no longer untouched.** These 549 cars were used to choose linear over gradient boosting, so they now count as development data. The clean test is the US set (rule 6).
 - **The data is thin on features.** Our processed copy has six columns: test date, age, odometer, battery test result, BMS reading and capacity band. It has no make, model, chemistry or climate.
 
@@ -73,7 +73,11 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
 
 **Data**
 1. **Independent target.** Train on a measured capacity test or a real sale price, never on the car's own BMS number. A BMS reading is an input, with learned bias and noise.
-2. **Split by car.** No car appears in more than one split. Data from a car's repeat visits stays together.
+   - Every reading carries a method: `independent_test`, `measured_capacity`, `bms_estimate` or `unknown` (`apps/api/app/measurement.py`). Only the first two can be a label, count towards the 200 US tests, or make a trade-in "measured".
+   - A dealer tool report counts as `bms_estimate` until Tekion's documentation says how the tool works. Most tools repeat the car's own BMS value.
+   - Only tests on the original pack count. A test after a pack replacement says nothing about the car's age, so it is left out.
+   - A row uses only facts dated on or before its test or sale. Mileage comes from the test's own record, else the latest value in the 90 days before.
+2. **Split by car.** No car appears in more than one split. Data from a car's repeat visits stays together, also when the visits are at different dealers: a car is known by one keyed hash of its VIN (`CAR_KEY_SECRET`).
 3. **Licences checked before use.** Record each dataset's licence in `docs/data-licences.md`. Non-commercial data (CC BY-NC) is for research only and never trains a shipped model.
 4. **Training domain stored.** Every model stores its training range: ages, mileage, markets, models. Outside that range, the app falls back to the prior and says so.
 
@@ -82,7 +86,7 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
 5. **Repeat cross-validation, grouped by car**, for development: 5 folds × 3 repeats. Every metric is reported with a 95% bootstrap confidence interval.
 6. **A locked final test set, opened once per release.** It is never used to choose between models.
    - The Zenodo test split (seed `20261204`) has already been used to choose a model, so it now counts as development data.
-   - The locked set is the first 200+ US cars with diagnostic tests from Tekion service.
+   - The locked set is the first 200+ US cars with an independent or measured capacity test (rule 1) from Tekion service.
    - Each later quarter's new tested cars form the next locked set.
 7. **External validation before any claim to US dealers**: at least 200 US cars with diagnostic capacity tests from Tekion service. That's enough to know coverage within about ±6 points.
 8. **Baselines in every report**: the fleet-average curve, age bins, linear regression and the model in use.
@@ -91,13 +95,21 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
    - its range is no wider;
    - coverage is no lower overall, and no lower in any age group with 100+ test cars;
    - smaller age groups are reported with confidence intervals, and none may drop by more than 5 points.
+
+   **Proposed replacement (17 Dec 2026), in force only once both team members agree.** The scripts still apply the rule above.
+   - Average error at least 5% lower, and the confidence interval of the improvement excludes zero.
+   - Range no wider.
+   - Coverage within 3 points of the target overall, and within 5 points in every age group with 100+ test cars.
+   - Model L is judged on coverage and interval score instead of average error, because its known fault is ranges that are too narrow.
+
+   Why: the rule above rejects a better model for any loss of coverage, even 0.2 points, which is smaller than the chance variation between two test samples. The target is what the range promises, so closeness to the target is the fairer test. It must be agreed before step 3 scores any model with it.
 10. **Coverage target by use.** Health and life displays use 80% ranges. Pricing uses **90% ranges**, because money decisions care about the low tail. Report coverage overall and per age group.
 
 **Honesty**
 
 11. **Held-out numbers only.** The UI's "How?" panels and the Sources page quote held-out results, never training accuracy. Until the US locked test exists, they quote the European development test and label it as such ("549 held-out cars from Czechia, Slovakia and Poland").
 12. **Failures are reported.** A model that loses the selection rule is still listed in the results, as gradient boosting is today.
-13. **Tests stay green.** All 316 backend tests and 19 browser tests pass (after Turn 10, 15 Dec 2026, SQLite; skipped there: the PostgreSQL-only row-level security test, the ONNX parity test and the Redpanda round trip, which need the scale environment, and the OCR journey). On PostgreSQL 16: 317 passed, 2 skipped (ONNX, Redpanda), and both of those passed in the scale environment:
+13. **Tests stay green.** All 520 backend tests and 23 browser tests pass (release check, 17 Dec 2026, SQLite; 86 skipped there because they need PostgreSQL, a training database, a storage server or the scale environment). The training-database tests pass on a throwaway Neon database, and GitHub runs the suite on SQLite and on PostgreSQL 16:
 
     ```
     .venv/bin/python -m pytest -q apps/api/tests
@@ -152,6 +164,12 @@ Yes, but each part arrives at a different speed. Engineering isn't the hard part
 - the challenger passes rule 9 against the linear baseline;
 - the 0–4 year with-reading coverage gap is closed or explained;
 - US validation (rule 7) is done before accuracy is quoted to dealers.
+
+**Next version (approved plan, step 3).** One model reads age, mileage, pack band and the BMS reading together, instead of a correction added afterwards: quantile LightGBM under 7 years, the model in use from 7 years (`scripts/ml/train_h_hybrid.py`).
+- **No registration year.** With the age, it gives away the test date, and all the tests were done in about two years. Moving it on by one year cut the coverage of a model that uses it from 81.7% to 73.3% (`docs/ml/reports/h_app_path.json`).
+- **In the app,** the forecast takes over the model's range as one observation that moves the prior exactly that far, so age, mileage and the reading are never counted twice.
+- **Judged by rule 9, it stays a challenger.** In cross-validation its error is 14% lower (1.363 against 1.587) and its range narrower, but its coverage is 80.0% against 80.4%. The app switches to it only when a training run passes the rule in force.
+- **From 7 years** the forecast asks for a measured capacity test when the car has none, because only 111 of the 2,742 cars are that old.
 
 ## Model L: remaining life
 
@@ -208,6 +226,13 @@ Only 9 vehicles have real capacity tests today, so Model L's noise settings rest
 
 **Watch item (decided 15 Dec 2026):** the forecast's ranges may be too narrow on real repeat tests. On the RWTH held-out test (9 cars, 2014 to 2016 European fleet; `docs/ml/reports/model_l.json`), the forecast in use put 4 of 9 hidden tests inside its 80% range (95% Wilson interval 18.9% to 73.3%); Model L put 7 of 9 (45.3% to 93.7%). Nine cars cannot support a model change (rule 9 and the small-group rule), so nothing changes now. Re-check when the drift monitor has 200 real diagnostic tests. Widening the ranges needs a plan change recorded here.
 
+**Version 2 (approved plan, step 4, 17 Dec 2026).** Same two-state filter, with these changes:
+- It starts from Model H's estimate and range. Health today and wear rate are correlated: a car below average today has probably worn faster.
+- The wear rate and how much it differs between cars come from a PyMC regression on the 1,645 training cars by pack band (`scripts/ml/train_wear_rate.py`): 0.4 to 0.7 points a year, against 5.34 from 9 cars in version 1.
+- Only the test noise is learned from the 9 repeat-test cars. Each car's wear rate is held constant, because in version 1 leaving one car out moved the learned wander from 0.002 to 57.
+- Result on the 9 cars: error 3.26 against 4.38 for the line, 7 of 9 hidden tests inside the range against 4, interval score 17.3 against 27.1. It fails rule 9: the range is wider (12.9 against 5.9) and the improvement's interval includes zero. So the line stays in use.
+- The chance of staying above 80% and 70% by month is in the app now, from the method in use, with its 4 of 9 result beside it.
+
 ## Model P: fair trade-in price
 
 **Output:** the value of one health point for this car, the battery adjustment and a 90% offer range.
@@ -225,7 +250,7 @@ Only 9 vehicles have real capacity tests today, so Model L's noise settings rest
 | --- | --- |
 | ACV at trade-in, wholesale disposal price, retail price, reconditioning cost, dates | Tekion deal and inventory records |
 | Year, make, model, trim, mileage, region | Tekion record, VIN decode |
-| Measured health at trade-in | VoltVault reading on that car (Model H's estimate with its range when there is no reading) |
+| Measured health at trade-in | An independent or measured capacity test on that car in the 90 days up to the trade, never after it (Model H's estimate with its range when there is no reading) |
 | Pack kWh | EPA |
 
 **Model:**
@@ -249,6 +274,12 @@ Only 9 vehicles have real capacity tests today, so Model L's noise settings rest
 - Value of one point = pack kWh × replacement cost per kWh ÷ 100.
 - Use the **retail replacement cost** per kWh, not BNEF's $108/kWh pack price, which understates what a buyer would pay. Source replacement cost per model from dealer service quotes.
 
+**The rule in use since step 5 (17 Dec 2026, `forecast-pricing-v3`).** Battery adjustment = value of lost capacity + (chance of falling below 70% within 3 years and outside warranty × pack replacement cost), minus the same for a typical car.
+- The same loss is never priced twice: capacity counts only down to 70%, and the risk term is the pack cost beyond that. A rate learned from real sales gets no risk term.
+- The chance comes from the life method in use. Only a warranty verified for the car counts, up to its time, mileage and capacity floor.
+- Replacement cost: no manufacturer price was found for the packs in the app, and published estimates for one model differ by two to three times. The $108 per kWh default stays, labelled a lower bound, until a dealer enters a quote with its source.
+- Decisions saved under the earlier rule still recompute with that rule.
+
 **How it's tested:**
 - Hold out the latest 3 months of trade-ins (a time split).
 - Check that the health coefficient's sign and size stay stable across splits.
@@ -262,6 +293,10 @@ Only 9 vehicles have real capacity tests today, so Model L's noise settings rest
 **Avoid double counting.** The "typical car" line is already specific to the car's mileage. Do not apply a separate mileage discount for battery wear.
 
 **Status (Turn 8, 15 Dec 2026):** the pipeline runs end to end (`scripts/ml/run_model_p.sh`) on consented Tekion trade-ins in the clean tables. Model P: 0 of 300 measured trade-ins, so it is not fitted and the rule stays in use. The 300/50 thresholds gate both the market calibration and Model P.
+
+**Car value reference (data plan step 10, 17 Dec 2026): tested, not shown.** LightGBM quantiles on the log of the asking price, against a statsmodels regression, on used-EV adverts (dataset `adverts-ev`). It would only ever be a reference beside the manager's own starting value, never an input to an offer. It is judged by rule 9 with the regression in the place of the model in use. It fails on coverage, so nothing is shown. Before a later version is shown it also needs prices from the dealer's own country and a recent date: prices learned in 2023 were 22.3% too high in 2025.
+
+**Battery value from adverts: the one retry is done.** The first try used the range each advert states and found nothing. The retry compares pack sizes inside one model and finds 0.36% more price for 1% more capacity (90% interval 0.25 to 0.53). It is evidence that the $108 per kWh rule is a lower bound. It does not change the rule, because it measures new-pack size, asking prices and partly the trim, not capacity lost with age.
 
 ## Appraisal agent: LangChain and LangGraph
 
@@ -386,11 +421,24 @@ Each source maps into these tables. Every row carries `dealer_id`, `source`, `re
 | --- | --- | --- |
 | `vehicles` | VIN, year, make, model, trim, pack kWh, chemistry, in-service date | All three models |
 | `odometer_events` | VIN, date, km, source | H, L |
-| `battery_readings` | VIN, date, value, kind (BMS, diagnostic test, photo OCR), confirmed by, repair order ID | H (labels from diagnostic tests only), L |
-| `service_visits` | Dealer, repair order ID, VIN, date, operation codes, extracted battery result | H, L |
+| `battery_readings` | VIN, date, value, kind (tool report, technician note), method, pack, confirmed by, repair order ID | H (labels by method only, rule 1), L |
+| `service_visits` | Dealer, repair order ID, VIN, date, operation codes, pack replaced, extracted battery result | H, L |
 | `deals` | Dealer, deal ID, VIN, date, trade-in ACV, trade allowance, reconditioning cost, disposal price, retail or wholesale | P |
 | `appraisals` | Appraisal ID, VIN, model versions, inputs, offer range, approver, outcome | P labels, audit |
 | `data_consent` | Dealer, scope (own use, pooled training), signed date | Training filters |
+
+A row is checked against `platform/contracts.py` before it is stored. A row that fails goes to the dealer's error list with the reason. Schema changes are Alembic migrations in `apps/api/migrations/versions/`.
+
+### Where data lives (approved plan, built in steps 2 to 12)
+
+| Data | Home | Rule |
+| --- | --- | --- |
+| Dealer records | App database (Postgres) | The system of record. Training has no access to it; consented rows are exported |
+| Training rows | A separate ML database: one health-test table and one price table for open data and Tekion data alike | Every model names the dataset version it was trained on |
+| Original files, photos, backups | Private object storage, filed by checksum | A dataset is never rebuilt from a file on someone's laptop |
+| Full listing history | Iceberg tables on the same object storage | Only used-EV rows go to Postgres |
+
+Built so far (step 2, 17 Dec 2026): the ML database (Neon, schema `ml`), the originals in Backblaze B2, dataset versions with checksums, and run tracking in MLflow on the same database. Training scripts read dataset versions only. Step 10 (17 Dec 2026) added the full listing tables in Iceberg, with their catalog in the ML database (schema `lake`). The app tables, photos and backups come in steps 7 to 12 (`docs/semifinal/PROGRESS_MODELS.md`).
 
 ### Battery results inside repair orders
 

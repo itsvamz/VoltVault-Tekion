@@ -54,7 +54,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Last full run (15 Dec 2026, after Turn 10): 316 backend tests passed on SQLite, with 3 skipped: the row-level security test (PostgreSQL only) and the ONNX parity and Redpanda tests (scale environment only). On PostgreSQL 16, 317 passed and 2 skipped (ONNX, Redpanda); both passed in the scale environment. 18 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider); the WebKit mobile journey passed. On 16 Dec 2026, after the Technology page rework: 315 backend tests passed on SQLite with 4 skipped (the same three, plus the Zenodo check, whose raw file was not on that machine), and 20 browser tests passed, including photo OCR. The landing page counts 335: 316 backend and the 19 browser tests that run without a local OCR provider.
+Last full run (15 Dec 2026, after Turn 10): 316 backend tests passed on SQLite, with 3 skipped: the row-level security test (PostgreSQL only) and the ONNX parity and Redpanda tests (scale environment only). On PostgreSQL 16, 317 passed and 2 skipped (ONNX, Redpanda); both passed in the scale environment. 18 browser journeys passed in Chromium and 1 was skipped (the photo OCR journey, which needs a local OCR provider); the WebKit mobile journey passed. On 16 Dec 2026, after the Technology page rework: 315 backend tests passed on SQLite with 4 skipped (the same three, plus the Zenodo check, whose raw file was not on that machine), and 20 browser tests passed, including photo OCR. On 17 Dec 2026, after data plan step 1: 344 backend tests passed on SQLite with the same 4 skipped, 345 passed on PostgreSQL 16 with 3 skipped (ONNX, Redpanda, Zenodo), and 20 browser tests passed. Later on 17 Dec 2026, after steps 2 to 6 and 10: 426 backend tests passed on SQLite with 11 skipped (9 need a training database or numpy, one needs PostgreSQL, one needs Redpanda), and 20 browser tests passed. At the release check that evening, with steps 7 to 9, 11 and 12 merged: 520 backend tests passed on SQLite with 86 skipped (most need PostgreSQL), and 23 browser tests passed. The landing page counts 543: 520 backend and 23 browser tests. The same checks run in GitHub Actions (`.github/workflows/ci.yml`) on SQLite and PostgreSQL 16 once the branch is pushed.
 
 Landing-page product screenshots come from the real app: `node --experimental-strip-types scripts/capture_screenshots.ts [vehicle-id]` starts the e2e server, captures the dashboard and a vehicle appraisal at 1440 px, and prints the pin positions for `PREVIEWS` in `main.tsx`.
 
@@ -110,7 +110,7 @@ The database role needs CREATE SCHEMA permission. Tests never use the working DA
   MLflow and an ONNX Runtime model service, each switched on by configuration while the
   pilot stays the default. `docker-compose.scale.yml` starts it in stages; `docs/scale.md`
   says when and how to flip each part. dbt rebuilt the clean tables identically to the
-  Python worker on all 5 tables (28 dbt tests).
+  Python worker on all 5 tables (32 dbt tests).
 - **Security:** `docs/security/README.md` has the scan results (pip-audit, npm audit,
   bandit, semgrep, schemathesis) and the fixes, including the FastAPI 0.168 / Starlette
   1.x upgrade. Secrets and rotation: `docs/security/secrets.md`. The external pen test

@@ -41,6 +41,7 @@ import "@fontsource/ibm-plex-sans/500.css";
 import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./style.css";
+import "./TekionSync.css";
 import { qc, api, date, ErrorBox, Loading } from "./core";
 import * as F from "./facts";
 import {
@@ -180,7 +181,7 @@ function App() {
     { p: "/settings/sources", t: "Sources", Icon: Settings },
     { p: "/technology", t: "Technology", Icon: Cpu },
     ...(session.data.role === "manager"
-      ? [{ p: "/tekion-sync", t: "Tekion sync", Icon: Plug }]
+      ? [{ p: "/tekion-sync", t: "Tekion data integration", Icon: Plug }]
       : []),
   ];
   return (
@@ -304,7 +305,7 @@ const ROLES = [
     icon: Users,
     title: "Sales associate",
     blurb:
-      "Show a buyer the evidence — sanitized summaries and published reports only.",
+      "Show a buyer the evidence: sanitized summaries and published reports only.",
     can: [
       "Read-only vehicle view",
       "Published buyer reports",
@@ -760,7 +761,7 @@ function Landing({ sessionExpired }: { sessionExpired?: boolean }) {
 
       {sessionExpired && (
         <div className="lp-alert" role="status">
-          Session expired — sign back in to continue.
+          Session expired. Sign back in to continue.
         </div>
       )}
 
@@ -1255,7 +1256,7 @@ function Login({
           <h2 className="login-card-title">Select your role</h2>
           {sessionExpired && (
             <div className="error" role="status" style={{ marginBottom: 12 }}>
-              Session expired — your draft is saved locally.
+              Session expired. Your draft is saved locally.
             </div>
           )}
           <div className="login-roles">

@@ -5,8 +5,10 @@ A starting appraisal (book or market value for the year, model and mileage) alre
 assumes a typical battery for a car of that age. So the battery adjustment prices only
 the difference between this pack and a typical one:
 
-    adjustment = (this pack's health in N years - a typical pack's health at the same
-                  vehicle age) x value of one point of capacity
+    cost of a pack = capacity lost, down to 70%, x value of one point
+                   + chance of falling below 70% within N years without warranty cover
+                     x what a new pack costs beyond that lost capacity
+    adjustment     = cost of a typical pack at the same vehicle age - cost of this pack
 
 * This pack's health in N years comes from the Bayesian forecast (fleet prior updated by
   this pack's confirmed readings), as a 90% range, so thin evidence gives a wide offer.
@@ -17,17 +19,26 @@ the difference between this pack and a typical one:
   (kWh) x the dealer's pack replacement cost per kWh, with an optional per-model
   override. BNEF's pack price is a lower bound on what a buyer would pay.
 
+* The same loss is never priced twice: below 70% the pack is priced as replaced, so capacity
+  stops counting there. A rate learned from real sales already contains the replacement risk,
+  so nothing is added to it.
+* Only a verified warranty counts as cover. The chance comes from the life model in use.
+
 Pure Python and deterministic. An illustrative dealer policy, not a market valuation.
 """
 
 from datetime import date
 
 from .circularity import HORIZON_YEARS, capacity
-from .forecast import PRIOR, _band
+from .forecast import MODEL_NOISE, PRIOR, _band, chance_below
+from .warranty import coverage
 
-METHOD = "forecast-pricing-v2"
+METHOD = "forecast-pricing-v3"
+BEFORE_RISK = "forecast-pricing-v2"  # decisions saved with this version had no replacement term
+REPLACE_BELOW = 70  # % health: the warranty floor reference (domain.LIFE_REFERENCES)
 Z90 = 1.645  # two-sided 90% range for pricing (TECH_PLAN rule 10)
 PRICING_COVERAGE = 0.9
+PACK_COST_USD = 108
 PACK_COST_SOURCE = {
     "label": "BloombergNEF 2025 battery price survey: $108/kWh global average pack price",
     "url": "https://about.bnef.com/insights/clean-transport/lithium-ion-battery-pack-prices-fall-to-108-per-kilowatt-hour",
@@ -63,7 +74,44 @@ def pack_cost_with_source(vehicle, policy):
     return float(policy["pack_cost_per_kwh"]), False, None
 
 
-def battery_pricing(vehicle, fit, policy, today, calibration=None, model_p=None, price_model=None):
+def covered_months(vehicle, age, today):
+    """(months of the next N years the battery warranty still runs, its capacity floor). (0, None)
+    unless the rule, the owner's eligibility and the dates are all verified."""
+    c = coverage(vehicle, today)
+    if c["status"] != "Coverage headroom" or not c["rule"].get("capacity_threshold"):
+        return 0, None
+    months = c["time_remaining"] / 30.4375
+    per_month = (vehicle.get("miles") or 0) / max(age, 0.5) / 12
+    if per_month:
+        months = min(months, c["miles_remaining"] / per_month)
+    return min(int(months), 12 * HORIZON_YEARS), c["rule"]["capacity_threshold"]
+
+
+def replacement(vehicle, fit, line, age, per_point, kwh_cost, today):
+    """What the chance of an uncovered pack replacement adds, against a typical car."""
+    horizon = 12 * HORIZON_YEARS
+    months, floor = covered_months(vehicle, age, today)
+    cov = line.get("cov", 0.0)
+    typical = {"mean": (line["start"], line["slope"]), "cov": [[line["start_sd"] ** 2, cov], [cov, line["slope_sd"] ** 2]], "now": age, "noise": MODEL_NOISE}
+
+    def uncovered(f):
+        below = chance_below(f, REPLACE_BELOW, [horizon])[horizon]
+        paid = chance_below(f, floor, [months])[months] if months else 0.0
+        return max(0.0, below - paid)
+
+    chance, usual = uncovered(fit), uncovered(typical)
+    beyond = kwh_cost - (100 - REPLACE_BELOW) * per_point  # capacity lost down to 70% is priced already
+    return {
+        "below": REPLACE_BELOW,
+        "chance": round(chance, 3),
+        "typical_chance": round(usual, 3),
+        "pack_cost": round(kwh_cost),
+        "warranty_months": months,
+        "amount": round((usual - chance) * beyond),
+    }
+
+
+def battery_pricing(vehicle, fit, policy, today, calibration=None, model_p=None, price_model=None, method=METHOD):
     """Inputs for appraisal(); None when the policy or the evidence cannot support it.
 
     Model P (ml/model_p.py), when `model_p` holds parameters that are in use, prices one
@@ -84,6 +132,7 @@ def battery_pricing(vehicle, fit, policy, today, calibration=None, model_p=None,
         return None
     cap = capacity(vehicle)
     source = PACK_COST_SOURCE
+    pack = None
     if use_p and vehicle.get("year"):
         r = mp.row(vehicle, today, fit["mean"][0] + fit["mean"][1] * fit["now"])
         per_point = mp.value_per_point(use_p, r)
@@ -97,8 +146,11 @@ def battery_pricing(vehicle, fit, policy, today, calibration=None, model_p=None,
     elif cap:
         kwh = (cap[0] + cap[1]) / 2
         cost, override, cost_source = pack_cost_with_source(vehicle, policy)
-        per_point = kwh * cost / 100
-        basis = f"{kwh:g} kWh nominal pack x ${cost:g}/kWh" + (f" (dealer override for this model; source: {cost_source})" if override else "")
+        pack = kwh * cost
+        per_point = pack / 100
+        basis = f"{kwh:g} kWh nominal pack x ${cost:g}/kWh" + (
+            f" (dealer override for this model; source: {cost_source})" if override
+            else ", a lower bound on what a buyer would pay" if cost == PACK_COST_USD and method != BEFORE_RISK else "")
     else:
         per_point = policy["dollars_per_point"]
         basis = "pack size unknown, so the flat policy rate applies"
@@ -107,8 +159,10 @@ def battery_pricing(vehicle, fit, policy, today, calibration=None, model_p=None,
     # this age and mileage; otherwise the fleet average for the age.
     line = fit.get("prior") or PRIOR
     typical = line["start"] + line["slope"] * (age + HORIZON_YEARS)
+    risk = replacement(vehicle, fit, line, age, per_point, pack, today) if pack and method != BEFORE_RISK else None
     return {
-        "method": METHOD,
+        "method": method,
+        "replacement": risk,
         "horizon_years": HORIZON_YEARS,
         "health_at_horizon": [round(mean - Z90 * sd, 1), round(mean + Z90 * sd, 1)],
         "coverage": PRICING_COVERAGE,

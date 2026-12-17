@@ -1,0 +1,84 @@
+{
+ "version": "model-l-v2",
+ "as_of": "2026-12-17",
+ "status": "challenger",
+ "datasets": [
+  "bev-commercial-fleets",
+  "zenodo-22643868"
+ ],
+ "dataset_versions": [
+  "life-rwth-6870633f5192",
+  "health-bev-6c39779101dc"
+ ],
+ "labelled_vehicles": 9,
+ "wear": {
+  "version": "wear-rate-v1",
+  "train_cars": 1645,
+  "bands": [
+   {
+    "start": 98.7624,
+    "wear": -0.6672,
+    "wear_sd": 0.6978,
+    "wear_sd_90": [
+     0.638,
+     0.762
+    ],
+    "km_per_year": 11936,
+    "train_cars": 231
+   },
+   {
+    "start": 98.9755,
+    "wear": -0.6745,
+    "wear_sd": 0.4602,
+    "wear_sd_90": [
+     0.41,
+     0.509
+    ],
+    "km_per_year": 15252,
+    "train_cars": 442
+   },
+   {
+    "start": 99.041,
+    "wear": -0.5691,
+    "wear_sd": 0.586,
+    "wear_sd_90": [
+     0.547,
+     0.624
+    ],
+    "km_per_year": 20653,
+    "train_cars": 736
+   },
+   {
+    "start": 99.0819,
+    "wear": -0.6234,
+    "wear_sd": 0.3922,
+    "wear_sd_90": [
+     0.325,
+     0.459
+    ],
+    "km_per_year": 21758,
+    "train_cars": 236
+   }
+  ],
+  "per_10k_km": -0.4487,
+  "start_sd": 1.4244
+ },
+ "process_noise": [
+  [
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0
+  ]
+ ],
+ "capacity_test_sd": 4.388,
+ "fit": {
+  "nll_per_reading": 3.1694,
+  "transitions": 18,
+  "steps": 151,
+  "converged": true
+ },
+ "note": "Wear rate learned from 1,645 used EVs measured once each; tested on 9 cars with repeat tests"
+}
