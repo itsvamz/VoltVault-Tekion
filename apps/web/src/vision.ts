@@ -80,7 +80,14 @@ export async function readInBrowser(
   onProgress?: (fraction: number) => void,
 ): Promise<{ text: string; confidence: number }> {
   const { createWorker } = await import("tesseract.js");
+  // VITE_OCR_BASE: a folder with the reader's files, so photos can be read without internet.
+  const base = import.meta.env.VITE_OCR_BASE;
   const worker = await createWorker("eng", undefined, {
+    ...(base && {
+      workerPath: `${location.origin}${base}/worker.min.js`,
+      corePath: `${location.origin}${base}`,
+      langPath: `${location.origin}${base}`,
+    }),
     logger: (m: { status: string; progress: number }) => {
       if (m.status === "recognizing text") onProgress?.(m.progress);
     },

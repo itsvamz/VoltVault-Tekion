@@ -336,8 +336,10 @@ def process(dealer, run, bucket=None, as_of=None):
         try:
             path = Path(folder) / ("export" + suffix(row["object_key"]))
             try:
-                if bucket.size(row["object_key"]) > storage.max_upload():
-                    raise Stop("too_big", f"The file is over {storage.max_upload() // 1_000_000} MB. Split it by year")
+                # Our own samples are placed by the team, so the smaller demo limit is not for them.
+                limit = storage.MAX_UPLOAD_BYTES if row["object_key"].startswith(SAMPLE_PREFIX) else storage.max_upload()
+                if bucket.size(row["object_key"]) > limit:
+                    raise Stop("too_big", f"The file is over {limit // 1_000_000} MB. Split it by year")
                 bucket.get(row["object_key"], path)
             except (FileNotFoundError, TypeError):
                 raise Stop("not_found", "The file did not arrive in the bucket. Upload it again") from None

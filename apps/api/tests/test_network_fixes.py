@@ -110,6 +110,13 @@ def test_the_demo_takes_small_files_and_a_fixed_number_a_day(dealer, monkeypatch
     monkeypatch.setattr(ingest_api, "UPLOADS_A_DAY", 2)
     codes = [c.post("/api/ingest/start", json={"filename": "a.csv", "size": 10}).status_code for _ in range(2)]
     assert codes == [200, 429]  # the fixture's file was the first
+    # The team's own sample may be bigger than a visitor's file.
+    monkeypatch.setattr(storage, "DEMO_UPLOAD_BYTES", 5)
+    for place, code in ((f"uploads/{dealer}/", "too_big"), (ingest.SAMPLE_PREFIX, "repeat")):
+        key = place + "again.csv"
+        storage.Local().put(key, storage.Local().path(f"uploads/{dealer}/x.csv"))
+        done = ingest.process(dealer, ingest.create(dealer, key, "again.csv"), storage.Local())
+        assert code in (done["status"], (done["report"].get("problem") or {}).get("code"))
     monkeypatch.setenv("DEMO_MODE", "false")
     assert storage.max_upload() == storage.MAX_UPLOAD_BYTES and c.post("/api/ingest/start", json={"filename": "a.csv", "size": 10}).status_code == 200
 
