@@ -1,13 +1,13 @@
 # Runbook: Tekion data platform
 
-One section per failure in TECH_PLAN "Reliability", plus the alerts the "Tekion sync"
+One section per failure in TECH_PLAN "Reliability", plus the alerts the "Tekion data integration"
 page raises. Alerts open when a threshold is crossed and clear themselves when it no
 longer is. With `ALERT_EMAIL` and `SMTP_HOST` set, each new alert is emailed once.
 
 Where to look:
 - **Metrics:** `GET /api/metrics` with `Authorization: Bearer $METRICS_TOKEN` (Prometheus text). Alert rules: `deploy/monitoring/alerts.yml`.
 - **Logs:** one JSON line per request with `request_id`, route, status and time in ms. Give support the `X-Request-ID` from the failing response.
-- **Tekion sync page** (manager): delay, unmapped list, outbox, alerts, mode, switch.
+- **Tekion data integration page** (manager): delay, unmapped list, outbox, alerts, mode, switch.
 - **All dealers at once** (support): `DATABASE_URL=... .venv/bin/python -m scripts.platform.worker status`.
 - **Raw events:** table `raw_events` (`status`: pending, processing, done, dropped, stale, error; `outcome` says why).
 
@@ -49,7 +49,7 @@ What happens: it goes to the dealer's unmapped list with the reason (missing VIN
 fuel type, unknown event type, missing modified time, and so on). It is never guessed.
 
 Steps:
-1. Read the reason on the Tekion sync page.
+1. Read the reason on the Tekion data integration page.
 2. A data problem at the dealer (for example no VIN): ask the dealer to fix it in Tekion. The next update or reconcile brings the record in.
 3. A new or changed Tekion field: change `apps/api/app/platform/apc.py` only, add a test, deploy. Then re-send the event or reconcile.
 
@@ -80,7 +80,7 @@ Steps:
 ## A bad model release
 
 What happens: every offer, decision and outbox payload records the model versions that
-produced it. The Tekion sync page shows the versions in use.
+produced it. The Tekion data integration page shows the versions in use.
 
 Steps:
 1. Roll back the model files (`apps/api/app/*.json`, the registry) with one revert commit and redeploy.

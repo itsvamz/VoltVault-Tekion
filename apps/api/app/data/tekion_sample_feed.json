@@ -1,0 +1,1260 @@
+{
+ "synthetic": true,
+ "source": "data/sandbox/apc_sandbox.json",
+ "inventory": [
+  {
+   "acv": 4200,
+   "batteryCapacityKwh": 65.0,
+   "batteryChemistry": "NMC",
+   "fuelType": "ELECTRIC",
+   "inServiceDate": "2019-08-07",
+   "make": "Chevrolet",
+   "model": "Bolt EV",
+   "modifiedTime": "2026-10-13T15:10:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 98358
+   },
+   "status": "IN_STOCK",
+   "stockNumber": "S1001",
+   "synthetic": true,
+   "trim": "LT",
+   "vehicleId": "demo-veh-001",
+   "vin": "SBX1EV00000000001",
+   "year": 2019
+  },
+  {
+   "acv": 13400,
+   "batteryCapacityKwh": 62.0,
+   "batteryChemistry": "NMC",
+   "fuelType": "ELECTRIC",
+   "inServiceDate": "2021-04-26",
+   "make": "Nissan",
+   "model": "Leaf",
+   "modifiedTime": "2026-10-19T12:00:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 77809
+   },
+   "status": "IN_STOCK",
+   "stockNumber": "S1002",
+   "synthetic": true,
+   "trim": "SV Plus",
+   "vehicleId": "demo-veh-002",
+   "vin": "SBX1EV00000000002",
+   "year": 2021
+  },
+  {
+   "acv": 16250,
+   "batteryCapacityKwh": 77.4,
+   "batteryChemistry": "NMC",
+   "fuelType": "ELECTRIC",
+   "inServiceDate": "2022-04-22",
+   "make": "Hyundai",
+   "model": "Ioniq 5",
+   "modifiedTime": "2026-11-09T17:46:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 60879
+   },
+   "status": "IN_STOCK",
+   "stockNumber": "S1003",
+   "synthetic": true,
+   "trim": "SEL",
+   "vehicleId": "demo-veh-003",
+   "vin": "SBX1EV00000000003",
+   "year": 2022
+  },
+  {
+   "acv": 4700,
+   "batteryCapacityKwh": 88.0,
+   "batteryChemistry": "NMC",
+   "fuelType": "ELECTRIC",
+   "inServiceDate": "2019-01-01",
+   "make": "Ford",
+   "model": "Mustang Mach-E",
+   "modifiedTime": "2026-10-08T14:52:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 91142
+   },
+   "status": "IN_STOCK",
+   "stockNumber": "S1004",
+   "synthetic": true,
+   "trim": "Premium",
+   "vehicleId": "demo-veh-004",
+   "vin": "SBX1EV00000000004",
+   "year": 2019
+  },
+  {
+   "acv": 15950,
+   "batteryCapacityKwh": 77.4,
+   "batteryChemistry": "NMC",
+   "fuelType": "ELECTRIC",
+   "inServiceDate": "2022-05-02",
+   "make": "Kia",
+   "model": "EV6",
+   "modifiedTime": "2026-10-10T18:19:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 57993
+   },
+   "status": "IN_STOCK",
+   "stockNumber": "S1005",
+   "synthetic": true,
+   "trim": "Wind",
+   "vehicleId": "demo-veh-005",
+   "vin": "SBX1EV00000000005",
+   "year": 2022
+  },
+  {
+   "acv": 10100,
+   "batteryCapacityKwh": 65.0,
+   "batteryChemistry": "NMC",
+   "fuelType": "ELECTRIC",
+   "inServiceDate": "2020-03-28",
+   "make": "Chevrolet",
+   "model": "Bolt EV",
+   "modifiedTime": "2026-10-12T11:02:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 74661
+   },
+   "status": "IN_STOCK",
+   "stockNumber": "S1006",
+   "synthetic": true,
+   "trim": "LT",
+   "vehicleId": "demo-veh-006",
+   "vin": "SBX1EV00000000006",
+   "year": 2020
+  },
+  {
+   "acv": 7850,
+   "batteryCapacityKwh": 62.0,
+   "batteryChemistry": "NMC",
+   "fuelType": "ELECTRIC",
+   "inServiceDate": "2019-11-14",
+   "make": "Nissan",
+   "model": "Leaf",
+   "modifiedTime": "2026-10-10T17:34:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 83765
+   },
+   "status": "IN_STOCK",
+   "stockNumber": "S1007",
+   "synthetic": true,
+   "trim": "SV Plus",
+   "vehicleId": "demo-veh-007",
+   "vin": "SBX1EV00000000007",
+   "year": 2019
+  },
+  {
+   "acv": 7250,
+   "batteryCapacityKwh": 77.4,
+   "batteryChemistry": "NMC",
+   "fuelType": "ELECTRIC",
+   "inServiceDate": "2019-07-25",
+   "make": "Hyundai",
+   "model": "Ioniq 5",
+   "modifiedTime": "2026-10-17T11:28:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 66882
+   },
+   "status": "IN_STOCK",
+   "stockNumber": "S1008",
+   "synthetic": true,
+   "trim": "SEL",
+   "vehicleId": "demo-veh-008",
+   "vin": "SBX1EV00000000008",
+   "year": 2019
+  },
+  {
+   "acv": 24837,
+   "fuelType": "GASOLINE",
+   "make": "Toyota",
+   "model": "Camry",
+   "modifiedTime": "2026-10-11T10:01:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 75591
+   },
+   "status": "IN_STOCK",
+   "stockNumber": "G1001",
+   "synthetic": true,
+   "trim": "LE",
+   "vehicleId": "demo-veh-g01",
+   "vin": "SBX1GS00000000001",
+   "year": 2019
+  }
+ ],
+ "repair_orders": [
+  {
+   "closedDate": "2019-10-17",
+   "customer": {
+    "address": "151 Synthetic Ave, Springfield",
+    "email": "aisha.silva@example.com",
+    "name": "Aisha Silva",
+    "phone": "555-0165"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOC",
+     "testedAt": "2019-10-17",
+     "tool": "Kia KDS",
+     "unit": "%",
+     "value": 84
+    }
+   ],
+   "modifiedTime": "2019-10-18T17:22:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 2561
+   },
+   "openedDate": "2019-10-17",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-001-1",
+   "synthetic": true,
+   "technicianNotes": "Vehicle arrived with battery at 55% charge. Charged overnight.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Chevrolet",
+    "model": "Bolt EV",
+    "vin": "SBX1EV00000000001",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000001"
+  },
+  {
+   "closedDate": "2023-11-26",
+   "customer": {
+    "address": "629 Synthetic Ave, Springfield",
+    "email": "priya.mehta@example.com",
+    "name": "Priya Mehta",
+    "phone": "555-0139"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOH",
+     "testedAt": "2023-11-26",
+     "tool": "GM MDI",
+     "unit": "%",
+     "value": 92.7
+    }
+   ],
+   "modifiedTime": "2023-11-27T11:33:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 58143
+   },
+   "openedDate": "2023-11-26",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-001-2",
+   "synthetic": true,
+   "technicianNotes": "Replaced cabin air filter. Rotated tires.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Chevrolet",
+    "model": "Bolt EV",
+    "vin": "SBX1EV00000000001",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000001"
+  },
+  {
+   "closedDate": "2026-01-07",
+   "customer": {
+    "address": "370 Synthetic Ave, Springfield",
+    "email": "sam.kim@example.com",
+    "name": "Sam Kim",
+    "phone": "555-0112"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOH",
+     "testedAt": "2026-01-07",
+     "tool": "LeafSpy",
+     "unit": "%",
+     "value": 88.9
+    }
+   ],
+   "modifiedTime": "2026-01-08T10:09:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 86767
+   },
+   "openedDate": "2026-01-07",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-001-3",
+   "synthetic": true,
+   "technicianNotes": "HV battery health check 2026-01-07: 88.9% capacity retention per Leaf Spy Pro report.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Chevrolet",
+    "model": "Bolt EV",
+    "vin": "SBX1EV00000000001",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000001"
+  },
+  {
+   "closedDate": "2022-08-01",
+   "customer": {
+    "address": "926 Synthetic Ave, Springfield",
+    "email": "priya.novak@example.com",
+    "name": "Priya Novak",
+    "phone": "555-0127"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOH",
+     "testedAt": "2022-08-01",
+     "tool": "Midtronics",
+     "unit": "%",
+     "value": 96.4
+    }
+   ],
+   "modifiedTime": "2022-08-02T11:56:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 17667
+   },
+   "openedDate": "2022-08-01",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-002-1",
+   "synthetic": true,
+   "technicianNotes": "State-of-health test with Midtronics: 96.4 pct. Customer informed.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Nissan",
+    "model": "Leaf",
+    "vin": "SBX1EV00000000002",
+    "year": 2021
+   },
+   "vin": "SBX1EV00000000002"
+  },
+  {
+   "closedDate": "2023-01-19",
+   "customer": {
+    "address": "222 Synthetic Ave, Springfield",
+    "email": "jordan.mehta@example.com",
+    "name": "Jordan Mehta",
+    "phone": "555-0184"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOC",
+     "testedAt": "2023-01-19",
+     "tool": "Ford FDRS",
+     "unit": "%",
+     "value": 95
+    }
+   ],
+   "modifiedTime": "2023-01-20T14:25:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 24225
+   },
+   "openedDate": "2023-01-19",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-002-2",
+   "synthetic": true,
+   "technicianNotes": "Pack SOH: 94.8% (Ford FDRS, 2023-01-19)",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Nissan",
+    "model": "Leaf",
+    "vin": "SBX1EV00000000002",
+    "year": 2021
+   },
+   "vin": "SBX1EV00000000002"
+  },
+  {
+   "closedDate": "2023-10-27",
+   "customer": {
+    "address": "212 Synthetic Ave, Springfield",
+    "email": "omar.brooks@example.com",
+    "name": "Omar Brooks",
+    "phone": "555-0170"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOH",
+     "testedAt": "2023-10-27",
+     "tool": "Midtronics",
+     "unit": "%",
+     "value": 93.6
+    }
+   ],
+   "modifiedTime": "2023-10-28T11:58:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 35003
+   },
+   "openedDate": "2023-10-27",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-002-3",
+   "synthetic": true,
+   "technicianNotes": "Inspected HV cables and coolant level, no leaks. No battery test requested.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Nissan",
+    "model": "Leaf",
+    "vin": "SBX1EV00000000002",
+    "year": 2021
+   },
+   "vin": "SBX1EV00000000002"
+  },
+  {
+   "closedDate": "2023-03-23",
+   "customer": {
+    "address": "375 Synthetic Ave, Springfield",
+    "email": "diego.larsen@example.com",
+    "name": "Diego Larsen",
+    "phone": "555-0115"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOC",
+     "testedAt": "2023-03-23",
+     "tool": "Hyundai GDS",
+     "unit": "%",
+     "value": 38
+    }
+   ],
+   "modifiedTime": "2023-03-24T15:57:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 12186
+   },
+   "openedDate": "2023-03-23",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-003-1",
+   "synthetic": true,
+   "technicianNotes": "SOC 42% when tested; state of health 97.7% per Hyundai GDS.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Hyundai",
+    "model": "Ioniq 5",
+    "vin": "SBX1EV00000000003",
+    "year": 2022
+   },
+   "vin": "SBX1EV00000000003"
+  },
+  {
+   "closedDate": "2023-06-21",
+   "customer": {
+    "address": "542 Synthetic Ave, Springfield",
+    "email": "jordan.kim@example.com",
+    "name": "Jordan Kim",
+    "phone": "555-0165"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOH",
+     "testedAt": "2023-06-21",
+     "tool": "LeafSpy",
+     "unit": "%",
+     "value": 98.2
+    }
+   ],
+   "modifiedTime": "2023-06-22T15:08:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 15471
+   },
+   "openedDate": "2023-06-21",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-003-2",
+   "synthetic": true,
+   "technicianNotes": "Battery health reads 98.2% on LeafSpy. Cells balanced within spec.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Hyundai",
+    "model": "Ioniq 5",
+    "vin": "SBX1EV00000000003",
+    "year": 2022
+   },
+   "vin": "SBX1EV00000000003"
+  },
+  {
+   "closedDate": "2025-04-10",
+   "customer": {
+    "address": "116 Synthetic Ave, Springfield",
+    "email": "omar.rivera@example.com",
+    "name": "Omar Rivera",
+    "phone": "555-0160"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOH",
+     "testedAt": "2025-04-10",
+     "tool": "LeafSpy",
+     "unit": "%",
+     "value": 95.5
+    }
+   ],
+   "modifiedTime": "2025-04-11T09:20:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 39525
+   },
+   "openedDate": "2025-04-10",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-003-3",
+   "synthetic": true,
+   "technicianNotes": "Vehicle arrived with battery at 34% charge. Charged overnight.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Hyundai",
+    "model": "Ioniq 5",
+    "vin": "SBX1EV00000000003",
+    "year": 2022
+   },
+   "vin": "SBX1EV00000000003"
+  },
+  {
+   "closedDate": "2021-03-10",
+   "customer": {
+    "address": "21 Synthetic Ave, Springfield",
+    "email": "alex.okafor@example.com",
+    "name": "Alex Okafor",
+    "phone": "555-0163"
+   },
+   "diagnosticReports": [],
+   "modifiedTime": "2021-03-11T18:40:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 25275
+   },
+   "openedDate": "2021-03-10",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-004-1",
+   "synthetic": true,
+   "technicianNotes": "HV battery health check: 96.4% capacity retention per MDI 2 report.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Ford",
+    "model": "Mustang Mach-E",
+    "vin": "SBX1EV00000000004",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000004"
+  },
+  {
+   "closedDate": "2022-06-18",
+   "customer": {
+    "address": "435 Synthetic Ave, Springfield",
+    "email": "hannah.rivera@example.com",
+    "name": "Hannah Rivera",
+    "phone": "555-0160"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOC",
+     "testedAt": "2022-06-18",
+     "tool": "Autel",
+     "unit": "%",
+     "value": 47
+    }
+   ],
+   "modifiedTime": "2022-06-19T12:55:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 40021
+   },
+   "openedDate": "2022-06-18",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-004-2",
+   "synthetic": true,
+   "technicianNotes": "Did annual EV inspection. Battery health 94.7%. Replaced wiper blades.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Ford",
+    "model": "Mustang Mach-E",
+    "vin": "SBX1EV00000000004",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000004"
+  },
+  {
+   "closedDate": "2023-09-10",
+   "customer": {
+    "address": "708 Synthetic Ave, Springfield",
+    "email": "alex.kim@example.com",
+    "name": "Alex Kim",
+    "phone": "555-0132"
+   },
+   "diagnosticReports": [],
+   "modifiedTime": "2023-09-11T13:14:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 54260
+   },
+   "openedDate": "2023-09-10",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-004-3",
+   "synthetic": true,
+   "technicianNotes": "Customer concern: reduced range. Performed pack capacity test with Leaf Spy Pro, state of health 91.5 percent. Advised customer.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Ford",
+    "model": "Mustang Mach-E",
+    "vin": "SBX1EV00000000004",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000004"
+  },
+  {
+   "closedDate": "2023-10-29",
+   "customer": {
+    "address": "879 Synthetic Ave, Springfield",
+    "email": "priya.silva@example.com",
+    "name": "Priya Silva",
+    "phone": "555-0119"
+   },
+   "diagnosticReports": [],
+   "modifiedTime": "2023-10-30T09:04:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 19024
+   },
+   "openedDate": "2023-10-29",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-005-1",
+   "synthetic": true,
+   "technicianNotes": "Customer states car only charged to 15% at home. Checked charge port, no fault found.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Kia",
+    "model": "EV6",
+    "vin": "SBX1EV00000000005",
+    "year": 2022
+   },
+   "vin": "SBX1EV00000000005"
+  },
+  {
+   "closedDate": "2026-05-01",
+   "customer": {
+    "address": "787 Synthetic Ave, Springfield",
+    "email": "diego.shah@example.com",
+    "name": "Diego Shah",
+    "phone": "555-0145"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOH",
+     "testedAt": "2026-05-01",
+     "tool": "LeafSpy",
+     "unit": "%",
+     "value": 94.4
+    }
+   ],
+   "modifiedTime": "2026-05-02T18:09:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 51031
+   },
+   "openedDate": "2026-05-01",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-005-2",
+   "synthetic": true,
+   "technicianNotes": "Charge level 94% when received. Updated infotainment software.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Kia",
+    "model": "EV6",
+    "vin": "SBX1EV00000000005",
+    "year": 2022
+   },
+   "vin": "SBX1EV00000000005"
+  },
+  {
+   "closedDate": "2026-08-04",
+   "customer": {
+    "address": "57 Synthetic Ave, Springfield",
+    "email": "hannah.silva@example.com",
+    "name": "Hannah Silva",
+    "phone": "555-0162"
+   },
+   "diagnosticReports": [],
+   "modifiedTime": "2026-08-05T18:16:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 54355
+   },
+   "openedDate": "2026-08-04",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-005-3",
+   "synthetic": true,
+   "technicianNotes": "Battery health reads 93.6% on Hyundai GDS. Cells balanced within spec.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Kia",
+    "model": "EV6",
+    "vin": "SBX1EV00000000005",
+    "year": 2022
+   },
+   "vin": "SBX1EV00000000005"
+  },
+  {
+   "closedDate": "2020-11-22",
+   "customer": {
+    "address": "749 Synthetic Ave, Springfield",
+    "email": "alex.rivera@example.com",
+    "name": "Alex Rivera",
+    "phone": "555-0167"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOC",
+     "testedAt": "2020-11-22",
+     "tool": "Autel",
+     "unit": "%",
+     "value": 85
+    }
+   ],
+   "modifiedTime": "2020-11-23T13:59:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 7315
+   },
+   "openedDate": "2020-11-22",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-006-1",
+   "synthetic": true,
+   "technicianNotes": "Charge level 79% when received. Updated infotainment software.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Chevrolet",
+    "model": "Bolt EV",
+    "vin": "SBX1EV00000000006",
+    "year": 2020
+   },
+   "vin": "SBX1EV00000000006"
+  },
+  {
+   "closedDate": "2023-11-27",
+   "customer": {
+    "address": "777 Synthetic Ave, Springfield",
+    "email": "sam.okafor@example.com",
+    "name": "Sam Okafor",
+    "phone": "555-0155"
+   },
+   "diagnosticReports": [],
+   "modifiedTime": "2023-11-28T08:31:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 41219
+   },
+   "openedDate": "2023-11-27",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-006-2",
+   "synthetic": true,
+   "technicianNotes": "SOC 49% when tested; state of health 92.5% per LeafSpy.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Chevrolet",
+    "model": "Bolt EV",
+    "vin": "SBX1EV00000000006",
+    "year": 2020
+   },
+   "vin": "SBX1EV00000000006"
+  },
+  {
+   "closedDate": "2026-02-04",
+   "customer": {
+    "address": "700 Synthetic Ave, Springfield",
+    "email": "hannah.mehta@example.com",
+    "name": "Hannah Mehta",
+    "phone": "555-0189"
+   },
+   "diagnosticReports": [],
+   "modifiedTime": "2026-02-05T08:45:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 65876
+   },
+   "openedDate": "2026-02-04",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-006-3",
+   "synthetic": true,
+   "technicianNotes": "Battery at 23% charge on arrival. Ford FDRS test 2/4/2026: SOH 88.3%.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Chevrolet",
+    "model": "Bolt EV",
+    "vin": "SBX1EV00000000006",
+    "year": 2020
+   },
+   "vin": "SBX1EV00000000006"
+  },
+  {
+   "closedDate": "2023-01-26",
+   "customer": {
+    "address": "311 Synthetic Ave, Springfield",
+    "email": "maria.kim@example.com",
+    "name": "Maria Kim",
+    "phone": "555-0139"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOC",
+     "testedAt": "2023-01-26",
+     "tool": "GM MDI",
+     "unit": "%",
+     "value": 63
+    }
+   ],
+   "modifiedTime": "2023-01-27T15:32:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 38234
+   },
+   "openedDate": "2023-01-26",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-007-1",
+   "synthetic": true,
+   "technicianNotes": "Brake fluid flush. Adjusted charge port door.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Nissan",
+    "model": "Leaf",
+    "vin": "SBX1EV00000000007",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000007"
+  },
+  {
+   "closedDate": "2023-06-25",
+   "customer": {
+    "address": "616 Synthetic Ave, Springfield",
+    "email": "jordan.novak@example.com",
+    "name": "Jordan Novak",
+    "phone": "555-0128"
+   },
+   "diagnosticReports": [],
+   "modifiedTime": "2023-06-26T10:42:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 43147
+   },
+   "openedDate": "2023-06-25",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-007-2",
+   "synthetic": true,
+   "technicianNotes": "12V battery tested good. Software update applied.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Nissan",
+    "model": "Leaf",
+    "vin": "SBX1EV00000000007",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000007"
+  },
+  {
+   "closedDate": "2026-06-16",
+   "customer": {
+    "address": "203 Synthetic Ave, Springfield",
+    "email": "maria.mehta@example.com",
+    "name": "Maria Mehta",
+    "phone": "555-0151"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOH",
+     "testedAt": "2026-06-16",
+     "tool": "Ford FDRS",
+     "unit": "%",
+     "value": 83.5
+    }
+   ],
+   "modifiedTime": "2026-06-17T14:05:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 78753
+   },
+   "openedDate": "2026-06-16",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-007-3",
+   "synthetic": true,
+   "technicianNotes": "Brake fluid flush. Adjusted charge port door.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Nissan",
+    "model": "Leaf",
+    "vin": "SBX1EV00000000007",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000007"
+  },
+  {
+   "closedDate": "2023-07-26",
+   "customer": {
+    "address": "629 Synthetic Ave, Springfield",
+    "email": "hannah.silva@example.com",
+    "name": "Hannah Silva",
+    "phone": "555-0130"
+   },
+   "diagnosticReports": [],
+   "modifiedTime": "2023-07-27T09:48:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 36587
+   },
+   "openedDate": "2023-07-26",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-008-1",
+   "synthetic": true,
+   "technicianNotes": "Pack SOH: 93.7% (Leaf Spy Pro, 2023-07-26)",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Hyundai",
+    "model": "Ioniq 5",
+    "vin": "SBX1EV00000000008",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000008"
+  },
+  {
+   "closedDate": "2026-06-24",
+   "customer": {
+    "address": "626 Synthetic Ave, Springfield",
+    "email": "wei.rivera@example.com",
+    "name": "Wei Rivera",
+    "phone": "555-0175"
+   },
+   "diagnosticReports": [
+    {
+     "measurementType": "SOH",
+     "testedAt": "2026-06-24",
+     "tool": "GM MDI",
+     "unit": "%",
+     "value": 90.0
+    }
+   ],
+   "modifiedTime": "2026-06-25T17:49:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 63248
+   },
+   "openedDate": "2026-06-24",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-008-2",
+   "synthetic": true,
+   "technicianNotes": "State of charge 16% at drop off. Performed multipoint inspection.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Hyundai",
+    "model": "Ioniq 5",
+    "vin": "SBX1EV00000000008",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000008"
+  },
+  {
+   "closedDate": "2026-09-17",
+   "customer": {
+    "address": "380 Synthetic Ave, Springfield",
+    "email": "diego.rivera@example.com",
+    "name": "Diego Rivera",
+    "phone": "555-0139"
+   },
+   "diagnosticReports": [],
+   "modifiedTime": "2026-09-18T16:29:00Z",
+   "odometer": {
+    "unit": "MI",
+    "value": 65378
+   },
+   "openedDate": "2026-09-17",
+   "operations": [
+    {
+     "description": "EV battery inspection",
+     "opCode": "EVBAT01"
+    }
+   ],
+   "repairOrderId": "demo-RO-008-3",
+   "synthetic": true,
+   "technicianNotes": "Battery at 60% charge on arrival. Kia KDS test: SOH 89.8%.",
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Hyundai",
+    "model": "Ioniq 5",
+    "vin": "SBX1EV00000000008",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000008"
+  }
+ ],
+ "deals": [
+  {
+   "contractDate": "2026-08-14",
+   "customer": {
+    "address": "556 Synthetic Ave, Springfield",
+    "email": "diego.mehta@example.com",
+    "name": "Diego Mehta",
+    "phone": "555-0159"
+   },
+   "dealId": "demo-D-001-in",
+   "dealType": "RETAIL",
+   "modifiedTime": "2026-08-14T11:59:00Z",
+   "salePrice": 42646,
+   "synthetic": true,
+   "tradeIn": {
+    "acv": 3950,
+    "allowance": 4700,
+    "fuelType": "ELECTRIC",
+    "make": "Chevrolet",
+    "model": "Bolt EV",
+    "odometer": {
+     "unit": "MI",
+     "value": 98358
+    },
+    "reconCost": 600,
+    "vin": "SBX1EV00000000001",
+    "year": 2019
+   },
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Chevrolet",
+    "model": "Bolt EV",
+    "vin": "SBX1NW00000000001",
+    "year": 2026
+   },
+   "vin": "SBX1NW00000000001"
+  },
+  {
+   "contractDate": "2026-08-28",
+   "customer": {
+    "address": "309 Synthetic Ave, Springfield",
+    "email": "jordan.kim@example.com",
+    "name": "Jordan Kim",
+    "phone": "555-0138"
+   },
+   "dealId": "demo-D-001-out",
+   "dealType": "RETAIL",
+   "modifiedTime": "2026-08-28T15:09:00Z",
+   "salePrice": 6508,
+   "synthetic": true,
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Chevrolet",
+    "model": "Bolt EV",
+    "vin": "SBX1EV00000000001",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000001"
+  },
+  {
+   "contractDate": "2026-09-19",
+   "customer": {
+    "address": "862 Synthetic Ave, Springfield",
+    "email": "aisha.kim@example.com",
+    "name": "Aisha Kim",
+    "phone": "555-0112"
+   },
+   "dealId": "demo-D-004-in",
+   "dealType": "RETAIL",
+   "modifiedTime": "2026-09-19T17:19:00Z",
+   "salePrice": 40559,
+   "synthetic": true,
+   "tradeIn": {
+    "acv": 4700,
+    "allowance": 5200,
+    "fuelType": "ELECTRIC",
+    "make": "Ford",
+    "model": "Mustang Mach-E",
+    "odometer": {
+     "unit": "MI",
+     "value": 91142
+    },
+    "reconCost": 600,
+    "vin": "SBX1EV00000000004",
+    "year": 2019
+   },
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Ford",
+    "model": "Mustang Mach-E",
+    "vin": "SBX1NW00000000004",
+    "year": 2026
+   },
+   "vin": "SBX1NW00000000004"
+  },
+  {
+   "contractDate": "2026-10-04",
+   "customer": {
+    "address": "44 Synthetic Ave, Springfield",
+    "email": "wei.shah@example.com",
+    "name": "Wei Shah",
+    "phone": "555-0153"
+   },
+   "dealId": "demo-D-004-out",
+   "dealType": "RETAIL",
+   "modifiedTime": "2026-10-04T17:16:00Z",
+   "salePrice": 7625,
+   "synthetic": true,
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Ford",
+    "model": "Mustang Mach-E",
+    "vin": "SBX1EV00000000004",
+    "year": 2019
+   },
+   "vin": "SBX1EV00000000004"
+  },
+  {
+   "contractDate": "2026-08-04",
+   "customer": {
+    "address": "304 Synthetic Ave, Springfield",
+    "email": "sam.brooks@example.com",
+    "name": "Sam Brooks",
+    "phone": "555-0176"
+   },
+   "dealId": "demo-D-007-in",
+   "dealType": "RETAIL",
+   "modifiedTime": "2026-08-04T11:45:00Z",
+   "salePrice": 43994,
+   "synthetic": true,
+   "tradeIn": {
+    "acv": 8100,
+    "allowance": 8350,
+    "fuelType": "ELECTRIC",
+    "make": "Nissan",
+    "model": "Leaf",
+    "odometer": {
+     "unit": "MI",
+     "value": 83765
+    },
+    "reconCost": 900,
+    "vin": "SBX1EV00000000007",
+    "year": 2019
+   },
+   "vehicle": {
+    "fuelType": "ELECTRIC",
+    "make": "Nissan",
+    "model": "Leaf",
+    "vin": "SBX1NW00000000007",
+    "year": 2026
+   },
+   "vin": "SBX1NW00000000007"
+  }
+ ]
+}

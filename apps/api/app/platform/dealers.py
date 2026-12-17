@@ -20,6 +20,8 @@ from .schema import scoped
 MODES = ("sandbox", "shadow", "write_back", "pilot")
 POSTING_MODES = ("sandbox", "write_back", "pilot")
 DEFAULT_TIMEZONE = "America/Chicago"
+# Holds the synthetic records that the "Tekion data integration" page sends (sample_feed.py).
+SANDBOX_DEALER = "tekion-sandbox"
 FIELDS = (
     "dealer_id", "name", "mode", "enabled", "timezone", "cursors", "created_at", "updated_at",
     "disabled_at", "last_event_at", "last_processed_at", "last_reconcile_at", "last_delivery_at",

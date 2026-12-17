@@ -41,6 +41,7 @@ import "@fontsource/ibm-plex-sans/500.css";
 import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./style.css";
+import "./TekionSync.css";
 import { qc, api, date, ErrorBox, Loading } from "./core";
 import * as F from "./facts";
 import {
@@ -180,7 +181,7 @@ function App() {
     { p: "/settings/sources", t: "Sources", Icon: Settings },
     { p: "/technology", t: "Technology", Icon: Cpu },
     ...(session.data.role === "manager"
-      ? [{ p: "/tekion-sync", t: "Tekion sync", Icon: Plug }]
+      ? [{ p: "/tekion-sync", t: "Tekion data integration", Icon: Plug }]
       : []),
   ];
   return (
