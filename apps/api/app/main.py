@@ -1327,6 +1327,7 @@ def chat(body: ChatInput, request: Request, a=Depends(actor), s=Depends(db, scop
         if body.vehicle
         else assistant.fleet_facts(_fleet_plan(a, s))
     )
+    s.commit()  # the model may take seconds to answer: hold no transaction meanwhile
     try:
         text = assistant.reply(
             [m.model_dump() for m in body.messages],
@@ -2105,6 +2106,19 @@ def apc_sandbox_confirm(id: str, a=Depends(actor)):
 
     permit(a, ["manager"])
     sample_feed.confirm(a["role"], id)
+    return sample_feed.view()
+
+
+@app.post("/api/integrations/apc/sandbox/learn")
+def apc_sandbox_learn(a=Depends(actor)):
+    """Refit a small challenger on the synthetic outcomes and compare it. Nothing goes live."""
+    from .platform import learn, sample_feed
+
+    permit(a, ["manager"])
+    if not learn.enabled():
+        fail("off", "This step is not switched on", 404)
+    if learn.train() is None:
+        fail("no_outcomes", "Send a sample Tekion feed first")
     return sample_feed.view()
 
 

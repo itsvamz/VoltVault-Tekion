@@ -134,8 +134,15 @@ def label():
     return ("llm:" + m) if m else "rules"
 
 
+def by_rules(note):
+    """extract() without any AI model."""
+    fields = rules(note)
+    return dict(fields, extractor="rules", **decide(fields))
+
+
 def extract(note, llm=None):
-    """One note -> {fields..., extractor, decision, reason}. `llm` is injectable for tests."""
+    """One note -> {fields..., extractor, decision, reason}. `llm` is injectable for tests.
+    May wait on an AI model, so never call it inside a transaction."""
     extractor = "rules"
     fields = None
     if llm is None and label() != "rules":

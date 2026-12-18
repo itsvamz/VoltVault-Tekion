@@ -85,7 +85,6 @@ import {
   WarrantyPanel,
   ExcludeReading,
 } from "./Governance";
-const VehicleNetwork = React.lazy(() => import("./network/VehicleNetwork"));
 
 export function lifeRange(t: LifeThreshold) {
   if (!t.months_range) return "Not projectable";
@@ -1622,11 +1621,6 @@ export function Detail() {
           </section>
           {v.life && <LifeBlock life={v.life} />}
           {v.forecast && <ForecastCard f={v.forecast} />}
-          {role !== "sales" && (
-            <React.Suspense fallback={null}>
-              <VehicleNetwork id={v.id} role={role} />
-            </React.Suspense>
-          )}
           <CircularityCard plan={v.circularity} />
           <div className="tabs">
             {(role === "sales"
@@ -1821,6 +1815,27 @@ export function Detail() {
                     : "Obtain more evidence"}
                 </strong>
               </div>
+              {h.quality === "limited" && (
+                <div className="quick-scan" data-testid="quick-scan">
+                  <small>Next step: the evidence is thin</small>
+                  {v.evidence_state === "none" ? (
+                    <button
+                      className="button primary"
+                      onClick={startIntake}
+                      disabled={busy}
+                    >
+                      Take a 1-minute scan now
+                    </button>
+                  ) : (
+                    <Link
+                      className="button primary"
+                      to={"/service/" + id + "/capture"}
+                    >
+                      Take a 1-minute scan now
+                    </Link>
+                  )}
+                </div>
+              )}
               <details>
                 <summary>Why this recommendation?</summary>
                 <p>{v.recommendation.reason}</p>

@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { PageBanner } from "../PageBanner";
 import { API_BASE, api, Badge, ErrorBox, friendlyError } from "../core";
 import "./network.css";
 
@@ -44,7 +43,6 @@ type Run = {
     not_ev?: number;
     readings?: number;
     readings_added?: number;
-    shared?: number;
     reordered?: number;
     scorecard?: Scorecard | null;
     problem?: {
@@ -92,8 +90,8 @@ const FAULT: Record<string, string> = {
 const n = (x: number | null | undefined) => (x ?? 0).toLocaleString("en-US");
 const pct = (x: number) => (x * 100).toFixed(1) + "%";
 
-/** Data Drop (manager): load a dealer's whole Tekion service export and see what happened to it. */
-export function DataDrop() {
+/** Load a dealer's whole Tekion service export and see what happened to it (Tekion data integration page). */
+export function HistoryImport() {
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [run, setRun] = useState("");
@@ -125,6 +123,7 @@ export function DataDrop() {
       setRun(id);
       await api("/ingest/run", { run_id: id });
       await qc.invalidateQueries({ queryKey: ["ingest-run", id] });
+      await qc.invalidateQueries({ queryKey: ["ingest-runs"] });
     } catch (e) {
       setError(friendlyError(e));
     }
@@ -154,11 +153,7 @@ export function DataDrop() {
     });
 
   return (
-    <div className="page net-page">
-      <PageBanner label="Battery Network" title="Data Drop">
-        Load a dealer's whole Tekion service history in one go. Every row is
-        checked before it counts.
-      </PageBanner>
+    <div className="net-page" data-testid="history-import">
       <section className="card" aria-labelledby="drop-title">
         <h2 id="drop-title">Load an export</h2>
         <div
@@ -304,7 +299,6 @@ function Report({ r }: { r: Run }) {
           <Stat v={n(r.report.readings_added)} t="new battery readings" />
           <Stat v={n(r.duplicates)} t="duplicates removed" />
           <Stat v={n(r.unit_fixes)} t="km and mile mix-ups fixed" />
-          <Stat v={n(r.report.shared)} t="readings shared with the network" />
         </div>
         <p className="net-note">
           {n(r.report.not_ev)} rows were petrol, diesel or hybrid cars and were

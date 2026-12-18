@@ -113,9 +113,9 @@ After the demo reset and the new EV-2505 reading. Source: this run, `docs/semifi
 | EV-2505 suggested offer | $10,727 – $11,006, from $11,200 |
 | EV-2501 | 69–75% health, offer $8,300, second-life route |
 | Fleet | 38 packs: 31 kept on the road, 3 worth measuring, 1 borderline, 3 second life |
-| Battery capacity kept in use | 2–2.25 MWh |
+| Battery capacity kept in use | 2–2.26 MWh |
 | Manufacturing CO₂e kept in use | 134–262 t (not avoided emissions) |
-| Second-life supply by 2036 | 1.18 MWh (1.00–1.35) |
+| Second-life supply by 2036 | 1.20 MWh (1.02–1.38) |
 
 ## Going live
 

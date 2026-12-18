@@ -3,7 +3,9 @@
     .venv/bin/python -m scripts.fleet_digest > apps/api/tests/data/fleet_digest.json
 
 The committed file was made from `main` at 0bf7a43 (the version live on 17 Dec 2026), before the Battery Network. A test compares the
-branch with it, so no existing figure can move without a failing test."""
+branch with it, so no existing figure can move without a failing test.
+It was recorded again for the demo-data fixes in docs/finals/DEMO_DATA_AUDIT.md: only the six Bolt EUV
+and three "Stale evidence" cars (and the pages that name them) changed, and no quoted figure did."""
 
 import hashlib
 import json
@@ -12,7 +14,7 @@ import sys
 import tempfile
 
 os.environ.update(DATABASE_URL="sqlite:///" + tempfile.mkdtemp() + "/d.db", DEMO_MODE="true", ASSESSMENT_DATE="2026-12-17", DATA_MODE="fixture")
-for name in ("FEATURE_BULK_CONNECTOR", "FEATURE_BATTERY_LEDGER", "FEATURE_COHORT_MODEL"):
+for name in ("FEATURE_BULK_CONNECTOR", "FEATURE_BATTERY_LEDGER", "FEATURE_COHORT_MODEL", "FEATURE_TEKION_LEARN"):
     os.environ.pop(name, None)
 
 from fastapi.testclient import TestClient  # noqa: E402

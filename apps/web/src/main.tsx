@@ -33,8 +33,6 @@ import {
   QrCode,
   Recycle,
   Sparkles,
-  Share2,
-  Upload,
 } from "lucide-react";
 import { HeroPack } from "./HeroBattery";
 import { LandingAI } from "./LandingAI";
@@ -56,25 +54,7 @@ import {
   Leaf,
 } from "./brand";
 
-import { type Features, useFeatures } from "./network/features";
-
 /** A page behind a flag: while it is off, its address goes to the dashboard like any unknown one. */
-function IfOn({
-  any,
-  children,
-}: {
-  any: (keyof Features)[];
-  children: React.ReactNode;
-}) {
-  const features = useFeatures();
-  if (!Object.keys(features).length) return <Loading />;
-  return any.some((k) => features[k]) ? (
-    <>{children}</>
-  ) : (
-    <Navigate to="/work-queue" replace />
-  );
-}
-
 const staff = () => import("./staff");
 const page = <K extends keyof Awaited<ReturnType<typeof staff>>>(k: K) =>
   React.lazy(() =>
@@ -93,14 +73,6 @@ const CircularityPage = React.lazy(() =>
 );
 const TekionSync = React.lazy(() =>
   import("./TekionSync").then((m) => ({ default: m.TekionSync })),
-);
-const DataDrop = React.lazy(() =>
-  import("./network/DataDrop").then((m) => ({ default: m.DataDrop })),
-);
-const BatteryNetwork = React.lazy(() =>
-  import("./network/BatteryNetwork").then((m) => ({
-    default: m.BatteryNetwork,
-  })),
 );
 const TechPlan = React.lazy(() =>
   import("./TechPlan").then((m) => ({ default: m.TechPlan })),
@@ -163,7 +135,6 @@ function App() {
     retry: false,
   });
   const [sessionExpired, setSessionExpired] = useState(false);
-  const features = useFeatures(!!session.data);
   useEffect(() => {
     const expire = () => setSessionExpired(true);
     window.addEventListener("battery-session-expired", expire);
@@ -212,13 +183,6 @@ function App() {
     { p: "/technology", t: "Technology", Icon: Cpu },
     ...(session.data.role === "manager"
       ? [{ p: "/tekion-sync", t: "Tekion data integration", Icon: Plug }]
-      : []),
-    ...(features.bulk_connector && session.data.role === "manager"
-      ? [{ p: "/data-drop", t: "Data Drop", Icon: Upload }]
-      : []),
-    ...((features.battery_ledger || features.cohort_model) &&
-    session.data.role !== "sales"
-      ? [{ p: "/battery-network", t: "Network", Icon: Share2 }]
       : []),
   ];
   return (
@@ -286,19 +250,7 @@ function App() {
               <Route path="/tekion-sync" element={<TekionSync api={api} />} />
               <Route
                 path="/data-drop"
-                element={
-                  <IfOn any={["bulk_connector"]}>
-                    <DataDrop />
-                  </IfOn>
-                }
-              />
-              <Route
-                path="/battery-network"
-                element={
-                  <IfOn any={["battery_ledger", "cohort_model"]}>
-                    <BatteryNetwork />
-                  </IfOn>
-                }
+                element={<Navigate to="/tekion-sync" replace />}
               />
               <Route path="*" element={<Navigate to="/work-queue" replace />} />
             </Routes>

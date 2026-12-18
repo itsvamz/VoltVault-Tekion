@@ -103,3 +103,61 @@
     align-items: start;
   }
 }
+
+/* What the model found: one bar per health band, each with its own count. */
+.net-found {
+  display: grid;
+  gap: var(--s3);
+}
+.net-found > section {
+  margin: 0;
+  min-width: 0;
+}
+.net-found h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+@media (min-width: 1000px) {
+  .net-found {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.net-bars,
+.net-first {
+  list-style: none;
+  margin: var(--s2) 0;
+  padding: 0;
+}
+.net-bars li {
+  display: grid;
+  grid-template-columns: 84px 1fr 56px;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.net-bars strong {
+  text-align: right;
+}
+.net-bar i {
+  display: block;
+  height: 16px;
+  border-radius: 0 4px 4px 0;
+  background: #155e47;
+}
+.net-first li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.net-first small {
+  display: block;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.net-first .num {
+  text-align: right;
+}

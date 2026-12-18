@@ -114,6 +114,19 @@ def test_the_demo_takes_small_files_and_a_fixed_number_a_day(dealer, monkeypatch
     assert storage.max_upload() == storage.MAX_UPLOAD_BYTES and c.post("/api/ingest/start", json={"filename": "a.csv", "size": 10}).status_code == 200
 
 
+def test_the_upload_cap_does_not_stop_our_own_samples(dealer, tmp_path, monkeypatch):
+    """The one-million-row sample is 34 MB, over the demo's cap for uploads."""
+    monkeypatch.setattr(storage, "DEMO_UPLOAD_BYTES", 10)
+    file = tmp_path / "big.csv"
+    file.write_text(csv_text([visit(901, 1)]))
+    b, got = storage.store(), {}
+    for key in (ingest.SAMPLE_PREFIX + "big.csv", f"uploads/{dealer}/big.csv"):
+        b.put(key, file)
+        got[key.split("/")[0]] = ingest.process(dealer, ingest.create(dealer, key, "big.csv"), b)
+    assert got["samples"]["status"] == "done" and got["samples"]["rows_in"] == 1
+    assert got["uploads"]["status"] == "stopped" and got["uploads"]["report"]["problem"]["code"] == "too_big"
+
+
 def test_the_phone_menu_scrolls_before_any_network_page_has_loaded():
     from pathlib import Path
 

@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(prefix="battery-e2e-") as directory:
         PUBLIC_BASE_URL=f"http://127.0.0.1:{WEB}",
         VITE_API_TARGET=f"http://127.0.0.1:{API}",
     )
-    for name in ("FEATURE_BULK_CONNECTOR", "FEATURE_BATTERY_LEDGER", "FEATURE_COHORT_MODEL"):
+    for name in ("FEATURE_BULK_CONNECTOR", "FEATURE_BATTERY_LEDGER", "FEATURE_COHORT_MODEL", "FEATURE_TEKION_LEARN"):
         env[name] = "on" if NETWORK else ""
     if NETWORK:
         samples = Path(directory) / "store/battery-network/samples"

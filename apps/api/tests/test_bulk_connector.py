@@ -219,6 +219,32 @@ def test_upload_run_and_report_through_the_api(tmp_path):
     assert c.post("/api/ingest/start", json={"filename": "x.csv", "size": 5}, headers={"Origin": "https://evil.example"}).status_code == 403
 
 
+def test_what_the_model_found(tmp_path):
+    old = {"modelYear": 2017, "inServiceDate": "2017-01-10"}
+    cars = [car(n, **old) for n in (1, 2, 3)] + [[visit(n, 0, **old)] for n in (4, 5)]
+    r = load(sum(cars, []), tmp_path)
+    f = r["report"]["found"]
+    stored_scores = {s["vin"]: s for s in stored("car_score")}
+    assert f["cars"] == len(stored_scores) == 5 and f["without_reading"] == 2
+    assert sum(b["cars"] for b in f["health"]) == 5
+    assert [b["from"] for b in f["health"]] == [0, 60, 65, 70, 75, 80, 85, 90, 95]
+    # A car with no reading is the one most worth a test, and its VIN is cut short.
+    first = f["test_first"][0]
+    assert first["vin_end"] in (vin(4)[-6:], vin(5)[-6:]) and first["readings"] == 0 and first["confidence_gain"] > 0
+    assert vin(4) not in json.dumps(f) and vin(5) not in json.dumps(f)
+    full = next(v for v in stored_scores if v.endswith(first["vin_end"]))
+    assert first["range"] == [stored_scores[full]["low"], stored_scores[full]["high"]]
+
+
+def test_the_health_bars_hold_the_edges():
+    from apps.api.app.network import findings
+
+    made = [findings.car({"vin": f"V{i:016d}"}, {"health": h, "low": h, "high": h, "readings": 1}, (0.0, 0.0)) for i, h in enumerate((0, 59.9, 60, 64.9, 95, 100))]
+    f = findings.summary(made)
+    assert [b["cars"] for b in f["health"]] == [2, 2, 0, 0, 0, 0, 0, 0, 2] and f["test_first"] == []
+    assert findings.summary([]) is None
+
+
 def test_managers_only_and_off_by_default(monkeypatch):
     start = {"filename": "x.csv", "size": 5}
     assert staff("technician").post("/api/ingest/start", json=start).status_code == 403

@@ -9275,3 +9275,14 @@ a.tp-chip:focus-visible {
     text-align: center;
   }
 }
+
+/* Appraisal desk, thin evidence: the next step is one clear button. */
+.quick-scan {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.quick-scan .button {
+  width: 100%;
+  justify-content: center;
+}

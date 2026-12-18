@@ -45,8 +45,8 @@ Optional if time allows: **EV-2501** (2019 Leaf) shows a worn pack routed to **P
 
 Open **Circularity**.
 
-- **3 packs** are routed to second life now (EV-2501, EV-2502 and EV-2512, all 2019 Leafs). The fleet keeps **2–2.25 MWh** of battery capacity on the road and **134–262 t CO₂e** of manufacturing footprint in use.
-- The second-life supply forecast reaches **about 1.18 MWh (1.00–1.35)** by 2036: "a dealer group can line up storage and recycling partners before the packs arrive."
+- **3 packs** are routed to second life now (EV-2501, EV-2502 and EV-2512, all 2019 Leafs). The fleet keeps **2–2.26 MWh** of battery capacity on the road and **134–262 t CO₂e** of manufacturing footprint in use.
+- The second-life supply forecast reaches **about 1.20 MWh (1.02–1.38)** by 2036: "a dealer group can line up storage and recycling partners before the packs arrive."
 - Close: "The model recommends; people decide. Every number has a How? button and a source."
 
 ## Other stock numbers worth knowing

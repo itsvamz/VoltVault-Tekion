@@ -32,7 +32,7 @@ The demo walk was run with every flag on. EV-2505 still shows 81 to 87% and $10,
 - **Cohorts keep Model H's distance effect.** Added after the first synthetic run showed that cars with no reading did worse without it. The synthetic table is therefore a check, not an untouched test.
 - **The cohort trainer refuses real dealers' readings.** Sharing in the ledger is not consent to train.
 - **Sharing starts off** for the demo dealer, so the switch can be shown.
-- **Other dealers' readings do not change the offer.** They feed only the Network estimate.
+- **Other rooftops' readings do not change the offer.** They feed only the Network estimate.
 - **On phones the bottom menu scrolls** when the two new pages are on.
 - **TECH_PLAN rule 13 was left alone**, because it describes the semifinal.
 
@@ -118,3 +118,45 @@ Vamika put the branch on `main` (`2ef776f`) with their corrections while the eve
 | Smoke, flags off and on | 13 and 13 | 0 | 0 |
 
 The skipped browser test needs a local text-reading tool. `main` counts it, so the landing page says 28. The landing page says 580 backend tests, its count before this merge.
+
+## 18 Dec 2026: demo data and local demo
+
+- Impossible cars fixed in the fleet, the Tekion sandbox and the sample CSV. Table, sources and what was left alone: `DEMO_DATA_AUDIT.md`. No quoted figure changed.
+- `scripts/demo_local.sh` and `LOCAL_DEMO.md`: one way to start, reset and check the stage demo, always on the local database.
+- Found in rehearsal and fixed: the one-million-row sample (34 MB) was stopped by the demo's 25 MB upload cap.
+- Found, and fixed below: with a local AI model set, the worker read each repair order note inside the write lock, so the sample feed took over a minute and sign-in answered 503.
+- Tests: pytest 596 passed, 93 skipped (SQLite); 672 passed, 17 skipped (PostgreSQL); Playwright 27 passed, 1 skipped; smoke 13 of 13 with the flags off and on.
+
+## 18 Dec 2026, later: learn step, quick scan, wording, AI freeze
+
+- **Learn from Tekion data.** Step 7 on the Tekion data integration page, behind `FEATURE_TEKION_LEARN` (off by default, on in the local demo). Synthetic sandbox data only. The sample feed brings 300 made-up past trade-ins, each with a later independent test. "Train on this Tekion data" matches our saved predictions to those tests, refits Model H's line on the 1,645 real Zenodo training cars plus 151 of the made-up cars, adds a wear rate per car model, and scores both models on 93 held-out made-up cars. It never writes the live model or an offer. Code: `platform/learn.py`, data: `scripts/sandbox/learn_data.py`.
+
+| Synthetic, 93 held-out cars | Current model | Challenger |
+| --- | --- | --- |
+| Average error | 2.65 points | 2.27 points |
+| True health inside the 80% range | 69% | 84% |
+| Width of the range | 6.5 points | 7.9 points |
+
+  Decision under TECH_PLAN rule 9: **Keep current model**, because the range is wider. This is the first result we got; the data and method were not changed after seeing it.
+- **Quick scan.** With thin evidence the appraisal desk shows "Take a 1-minute scan now", which opens Add reading.
+- **Wording.** Shared readings are now described as between rooftops in one dealer group (consented). The ledger does not check that two dealers are in the same group, see `BATTERY_NETWORK.md`, Limits.
+- **AI freeze fixed.** Notes are read before the write lock is taken. The chat, the appraisal agent and photo reading hold no transaction while a model answers. The worker also stops at its time limit inside a batch. With the real local model on, the feed stopped at 54 seconds with 27 events waiting, and the slowest sign-in was 0.6 s. Tests: `test_ai_holds_no_lock.py`.
+- **Three 2024 Mach-Es** now start on 15 January 2024. Second-life supply by 2036 is **1.18 MWh** (was 1.16), or 1.20 after the demo reading (was 1.18). Capacity kept in use is 2 to 2.26 MWh (was 2.25). Every figure: `DEMO_DATA_AUDIT.md`.
+- `demo_local.sh reset` also clears the Tekion sandbox data.
+
+Decision: the learn step got its own flag, so merging changes nothing on the live site until someone turns it on.
+
+Needs the team: Vamika to approve the dealer-group wording; any slide that says 1.16 or 1.18 MWh, or 2.25 MWh, needs the new figure.
+
+Tests: pytest 609 passed, 93 skipped (SQLite); 685 passed, 17 skipped (PostgreSQL); Playwright 29 passed, 1 skipped; smoke 13 of 13 with the flags off and on. Build, format, ruff and function size pass. The landing page still says 580 and 28.
+
+## 18 Dec 2026, night: after Vamika's review
+
+- **Dealer sharing is out of the product.** No Network page, menu item or appraisal desk cards, even with the flags on. Both flags stay off by default. Code, tables and backend tests are kept.
+- **One Tekion page.** Data Drop moved into "Tekion data integration", which now reads top to bottom: Live events, History import, What the model found, Learn, Back to Tekion. `/data-drop` leads there.
+- **What the model found** is new: health spread, the five cars most worth a test (the dashboard's own ranking) and how many cars have no reading. It is worked out during the import and kept in the run report, with VINs cut to six characters. Code: `network/findings.py`.
+- **On Vercel** part 2 says "History import runs as a separate service; shown from the local demo", and part 3 is hidden. The learn step shows only with its flag.
+- **Back to Tekion** lists the five sample appraisals with "Needs a check" in place of a price: the sample feed does not say whether the starting value already counts the battery, so the pricing rule holds back.
+- **Learning curve** (549 real held-out cars) moved to the Technology page, health tab.
+
+Tests: pytest 612 passed, 93 skipped (SQLite); 688 passed, 17 skipped (PostgreSQL); Playwright 30 passed, 1 skipped; smoke 13 of 13 with the flags off and on. Build, format, ruff and function size pass. Local demo rehearsed on PostgreSQL, then reset. No quoted figure moved.

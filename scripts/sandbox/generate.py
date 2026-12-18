@@ -40,6 +40,19 @@ EV_MODELS = [
     ("Ford", "Mustang Mach-E", "Premium", 88.0, "NMC", 1.6),
     ("Kia", "EV6", "Wind", 77.4, "NMC", 1.5),
 ]
+# US model years each EV was really sold in, within the years drawn here, and the pack that
+# trim had when it differs from the figure above (docs/finals/DEMO_DATA_AUDIT.md).
+DRAWN_YEARS = [2019, 2020, 2021, 2022]
+REAL_YEARS = {"Ioniq 5": [2022], "Mustang Mach-E": [2021, 2022], "EV6": [2022]}
+PACK_BY_YEAR = {("Bolt EV", 2019): 60.0, ("Mustang Mach-E", 2022): 91.0}
+# GM did not sell a 2026 Bolt, so that buyer drives home in its stablemate.
+NEW_CAR = {"Bolt EV": "Equinox EV"}
+# The other makers' own tools do not test a car: a Ford tool reads Fords, LeafSpy reads Leafs.
+MAKER_TOOL = {"GM MDI": "Chevrolet", "Hyundai GDS": "Hyundai", "LeafSpy": "Nissan", "Ford FDRS": "Ford", "Kia KDS": "Kia"}
+OWN_TOOL = {
+    "Chevrolet": ("GM MDI 2", "GM MDI"), "Hyundai": ("Hyundai GDS", "Hyundai GDS"), "Nissan": ("LeafSpy", "LeafSpy"),
+    "Ford": ("Ford FDRS", "Ford FDRS"), "Kia": ("Kia KDS", "Kia KDS"),
+}
 GAS_MODELS = [("Toyota", "Camry", "LE", "GASOLINE"), ("Honda", "CR-V", "EX", "GASOLINE"), ("Toyota", "RAV4 Hybrid", "XLE", "HYBRID")]
 # (display name in a note, canonical tool name in the label)
 TOOLS = [
@@ -162,73 +175,90 @@ def _customer(rng):
     }
 
 
+def ev_records(index, dealer_id, n, rng, years_offered):
+    """One electric car with its repair orders and deals."""
+    make, model, trim, kwh, chem, fade = EV_MODELS[n % len(EV_MODELS)]
+    vehicles, ros, deals = [], [], []
+    year = rng.choice(years_offered)
+    kwh = PACK_BY_YEAR.get((model, year), kwh)
+    in_service = date(year, rng.randint(1, 12), rng.randint(1, 28))
+    years = (BASE_DATE - in_service).days / 365.25
+    miles = int(years * rng.randint(9000, 14000))
+    vin = _vin(index, "EV", n + 1)
+    acv = int(round((34000 - 3200 * years - miles * 0.05 + rng.gauss(0, 900)) / 50) * 50)
+    modified = BASE_DATE - timedelta(days=rng.randint(3, 40))
+    vehicles.append({
+        "vehicleId": f"{dealer_id}-veh-{n + 1:03d}", "vin": vin, "stockNumber": f"S{index}{n + 1:03d}",
+        "year": year, "make": make, "model": model, "trim": trim, "fuelType": "ELECTRIC",
+        "batteryCapacityKwh": kwh, "batteryChemistry": chem, "odometer": {"value": miles, "unit": "MI"},
+        "inServiceDate": str(in_service), "acv": acv, "status": "IN_STOCK", "modifiedTime": _ts(modified, rng),
+        "synthetic": True,
+    })
+    # Repair orders over the car's life: a tool report on some, a free-text note on all.
+    visits = sorted(rng.sample(range(60, max(61, int(years * 365) - 30)), k=min(3, max(1, int(years)))), reverse=True)
+    for j, days_ago in enumerate(visits):
+        when = BASE_DATE - timedelta(days=days_ago)
+        age = (when - in_service).days / 365.25
+        health = round(100 - fade * age + rng.gauss(0, 0.6), 1)
+        tool = rng.choice(TOOLS)
+        if MAKER_TOOL.get(tool[1], make) != make:
+            tool = OWN_TOOL[make]
+        reports = []
+        if rng.random() < 0.6:
+            reports.append({"tool": tool[1], "measurementType": "SOH", "value": health, "unit": "%", "testedAt": str(when)})
+        if rng.random() < 0.2:
+            reports.append({"tool": tool[1], "measurementType": "SOC", "value": rng.randint(20, 95), "unit": "%", "testedAt": str(when)})
+        kind = rng.choice(["health", "health", "charge", "both", "none"])
+        text, _ = note(rng, kind, health=health, when=when, tool=tool)
+        ro_mod = when + timedelta(days=1)
+        ros.append({
+            "repairOrderId": f"{dealer_id}-RO-{n + 1:03d}-{j + 1}", "vin": vin,
+            "vehicle": {"vin": vin, "fuelType": "ELECTRIC", "year": year, "make": make, "model": model},
+            "openedDate": str(when), "closedDate": str(when),
+            "odometer": {"value": int(miles * (1 - days_ago / max(1, years * 365))), "unit": "MI"},
+            "operations": [{"opCode": "EVBAT01", "description": "EV battery inspection"}],
+            "technicianNotes": text, "diagnosticReports": reports, "customer": _customer(rng),
+            "modifiedTime": _ts(ro_mod, rng), "synthetic": True,
+        })
+    # A third of the EVs came in as trade-ins; most of those have since sold.
+    if n % 3 == 0:
+        trade_day = BASE_DATE - timedelta(days=rng.randint(40, 120))
+        deals.append({
+            "dealId": f"{dealer_id}-D-{n + 1:03d}-in", "dealType": "RETAIL", "contractDate": str(trade_day),
+            "vin": _vin(index, "NW", n + 1), "vehicle": {"vin": _vin(index, "NW", n + 1), "fuelType": "ELECTRIC", "year": 2026, "make": make, "model": NEW_CAR.get(model, model)},
+            "salePrice": 41000 + rng.randint(-2000, 4000),
+            "tradeIn": {"vin": vin, "fuelType": "ELECTRIC", "year": year, "make": make, "model": model,
+                        "odometer": {"value": miles, "unit": "MI"},
+                        "acv": acv + rng.choice([-500, -250, 0, 250]), "allowance": acv + 500, "reconCost": rng.choice([300, 600, 900])},
+            "customer": _customer(rng), "modifiedTime": _ts(trade_day, rng), "synthetic": True,
+        })
+        if rng.random() < 0.75:
+            sold = trade_day + timedelta(days=rng.randint(14, 35))
+            channel = rng.choice(["RETAIL", "RETAIL", "WHOLESALE"])
+            price = acv + (rng.randint(1500, 3500) if channel == "RETAIL" else rng.randint(-800, 600))
+            deals.append({
+                "dealId": f"{dealer_id}-D-{n + 1:03d}-out", "dealType": channel, "contractDate": str(sold),
+                "vin": vin, "vehicle": {"vin": vin, "fuelType": "ELECTRIC", "year": year, "make": make, "model": model},
+                "salePrice": price, "customer": _customer(rng), "modifiedTime": _ts(sold, rng), "synthetic": True,
+            })
+    return vehicles, ros, deals
+
+
 def dealer_data(index, dealer_id, rng):
     vehicles, ros, deals = [], [], []
     for n in range(14):
-        make, model, trim, kwh, chem, fade = EV_MODELS[n % len(EV_MODELS)]
-        year = rng.choice([2019, 2020, 2021, 2022])
-        in_service = date(year, rng.randint(1, 12), rng.randint(1, 28))
-        years = (BASE_DATE - in_service).days / 365.25
-        miles = int(years * rng.randint(9000, 14000))
-        vin = _vin(index, "EV", n + 1)
-        acv = int(round((34000 - 3200 * years - miles * 0.05 + rng.gauss(0, 900)) / 50) * 50)
-        modified = BASE_DATE - timedelta(days=rng.randint(3, 40))
-        vehicles.append({
-            "vehicleId": f"{dealer_id}-veh-{n + 1:03d}", "vin": vin, "stockNumber": f"S{index}{n + 1:03d}",
-            "year": year, "make": make, "model": model, "trim": trim, "fuelType": "ELECTRIC",
-            "batteryCapacityKwh": kwh, "batteryChemistry": chem, "odometer": {"value": miles, "unit": "MI"},
-            "inServiceDate": str(in_service), "acv": acv, "status": "IN_STOCK", "modifiedTime": _ts(modified, rng),
-            "synthetic": True,
-        })
-        # Repair orders over the car's life: a tool report on some, a free-text note on all.
-        visits = sorted(rng.sample(range(60, max(61, int(years * 365) - 30)), k=min(3, max(1, int(years)))), reverse=True)
-        for j, days_ago in enumerate(visits):
-            when = BASE_DATE - timedelta(days=days_ago)
-            age = (when - in_service).days / 365.25
-            health = round(100 - fade * age + rng.gauss(0, 0.6), 1)
-            tool = rng.choice(TOOLS)
-            reports = []
-            if rng.random() < 0.6:
-                reports.append({"tool": tool[1], "measurementType": "SOH", "value": health, "unit": "%", "testedAt": str(when)})
-            if rng.random() < 0.2:
-                reports.append({"tool": tool[1], "measurementType": "SOC", "value": rng.randint(20, 95), "unit": "%", "testedAt": str(when)})
-            kind = rng.choice(["health", "health", "charge", "both", "none"])
-            text, _ = note(rng, kind, health=health, when=when, tool=tool)
-            ro_mod = when + timedelta(days=1)
-            ros.append({
-                "repairOrderId": f"{dealer_id}-RO-{n + 1:03d}-{j + 1}", "vin": vin,
-                "vehicle": {"vin": vin, "fuelType": "ELECTRIC", "year": year, "make": make, "model": model},
-                "openedDate": str(when), "closedDate": str(when),
-                "odometer": {"value": int(miles * (1 - days_ago / max(1, years * 365))), "unit": "MI"},
-                "operations": [{"opCode": "EVBAT01", "description": "EV battery inspection"}],
-                "technicianNotes": text, "diagnosticReports": reports, "customer": _customer(rng),
-                "modifiedTime": _ts(ro_mod, rng), "synthetic": True,
-            })
-        # A third of the EVs came in as trade-ins; most of those have since sold.
-        if n % 3 == 0:
-            trade_day = BASE_DATE - timedelta(days=rng.randint(40, 120))
-            deals.append({
-                "dealId": f"{dealer_id}-D-{n + 1:03d}-in", "dealType": "RETAIL", "contractDate": str(trade_day),
-                "vin": _vin(index, "NW", n + 1), "vehicle": {"vin": _vin(index, "NW", n + 1), "fuelType": "ELECTRIC", "year": 2026, "make": make, "model": model},
-                "salePrice": 41000 + rng.randint(-2000, 4000),
-                "tradeIn": {"vin": vin, "fuelType": "ELECTRIC", "year": year, "make": make, "model": model,
-                            "odometer": {"value": miles, "unit": "MI"},
-                            "acv": acv + rng.choice([-500, -250, 0, 250]), "allowance": acv + 500, "reconCost": rng.choice([300, 600, 900])},
-                "customer": _customer(rng), "modifiedTime": _ts(trade_day, rng), "synthetic": True,
-            })
-            if rng.random() < 0.75:
-                sold = trade_day + timedelta(days=rng.randint(14, 35))
-                channel = rng.choice(["RETAIL", "RETAIL", "WHOLESALE"])
-                price = acv + (rng.randint(1500, 3500) if channel == "RETAIL" else rng.randint(-800, 600))
-                deals.append({
-                    "dealId": f"{dealer_id}-D-{n + 1:03d}-out", "dealType": channel, "contractDate": str(sold),
-                    "vin": vin, "vehicle": {"vin": vin, "fuelType": "ELECTRIC", "year": year, "make": make, "model": model},
-                    "salePrice": price, "customer": _customer(rng), "modifiedTime": _ts(sold, rng), "synthetic": True,
-                })
+        car = ev_records(index, dealer_id, n, rng, DRAWN_YEARS)
+        real = REAL_YEARS.get(car[0][0]["model"], DRAWN_YEARS)
+        if car[0][0]["year"] not in real:
+            # A year that car was never sold in. Draw it again on its own seed, so every
+            # other record stays exactly as it was.
+            car = ev_records(index, dealer_id, n, random.Random(f"{SEED}-{dealer_id}-{n}"), real)
+        for kept, made in zip((vehicles, ros, deals), car):
+            kept += made
     for n in range(6):
         make, model, trim, fuel = GAS_MODELS[n % len(GAS_MODELS)]
         vin = _vin(index, "GS", n + 1)
-        year = rng.choice([2019, 2020, 2021, 2022])
+        year = rng.choice(DRAWN_YEARS)
         vehicles.append({
             "vehicleId": f"{dealer_id}-veh-g{n + 1:02d}", "vin": vin, "stockNumber": f"G{index}{n + 1:03d}", "year": year,
             "make": make, "model": model, "trim": trim, "fuelType": fuel, "odometer": {"value": rng.randint(20000, 80000), "unit": "MI"},

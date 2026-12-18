@@ -201,3 +201,14 @@ def test_the_page_shows_the_dealers_real_name():
     assert c.get(URL + "/status").json()["name"] == "Northline Motors"
     if not was:
         schema.purge("demo")
+
+
+def test_the_page_lists_the_prepared_appraisals():
+    c = staff()
+    found = send(c)["appraisals"]
+    assert len(found) == sample_feed.APPRAISALS and {a["state"] for a in found} == {"held"}
+    assert all(a["stock"] and a["car"] and a["health"][0] < a["health"][1] and a["starting_value"] > 0 for a in found)
+    # The feed does not say whether the starting value counts the battery, so no offer is made up.
+    assert all(a["offer"] is None for a in found)
+    assert "vin" not in json.dumps(found).lower()
+    assert c.post(URL + "/sandbox/clear").json()["appraisals"] == []

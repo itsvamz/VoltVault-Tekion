@@ -44,13 +44,21 @@ def _band_index(vehicle):
     cap = capacity(vehicle)
     if not cap:
         return None
-    kwh = (cap[0] + cap[1]) / 2
+    return band_of((cap[0] + cap[1]) / 2)
+
+
+def band_of(kwh):
     return 0 if kwh < 40 else 1 if kwh < 60 else 2 if kwh < 80 else 3
 
 
 def _group(age):
     groups = model()["groups"]
     return max(i for i, edge in enumerate(groups) if age >= edge)
+
+
+def half_width(age_years):
+    """Half of the 80% range for a car of this age."""
+    return model()["linear"]["half_width"][_group(age_years)]
 
 
 def estimate(age_years, miles, vehicle=None):
@@ -63,7 +71,7 @@ def estimate(age_years, miles, vehicle=None):
     band_value = band if band is not None else 1.6  # training average when pack size is unknown
     km10k = miles * KM_PER_MILE / 10000
     mean = b0 + b_age * age_years + b_km * km10k + b_band * band_value
-    half = m["linear"]["half_width"][_group(age_years)]
+    half = half_width(age_years)
     domain = m["domain"]
     inside = age_years <= domain["age_years"][1] and km10k <= domain["odometer_10k_km"][1]
     return {

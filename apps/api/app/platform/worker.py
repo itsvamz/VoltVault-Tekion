@@ -128,9 +128,23 @@ def _csv_deal(payload, deal_id):
 PRIMARY = {"inventory": "vehicles", "repair_order": "service_visits", "deal": "deals", "csv_inventory": "vehicles", "csv_deal": "deals"}
 
 
-def process(s, dealer, ev):
+def read_note(ev):
+    """What a repair order's note says, or None. Run before the transaction: an AI model may take
+    seconds to answer, and a write lock held that long stops sign-in and every other write."""
+    data = as_json(ev["payload"]).get("data") or {}
+    if apc.EVENT_TYPES.get(ev["type"]) != "repair_order" or not apc.keeps("repair_order", data):
+        return None
+    try:
+        note = apc.MAPPERS["repair_order"](data)["notes"].strip()
+    except apc.Unmappable:
+        return None  # process() records why
+    return ro_extract.extract(note) if note else None
+
+
+def process(s, dealer, ev, read=None):
     """Process one claimed raw event inside the caller's transaction (Session `s`, already
-    scoped to the dealer). Returns the outcome dict stored on the raw event."""
+    scoped to the dealer). `read` is read_note(ev): no AI model is called from here.
+    Returns the outcome dict stored on the raw event."""
     c = s.connection()
     payload = as_json(ev["payload"])
     synthetic = bool(payload.get("synthetic"))
@@ -181,7 +195,7 @@ def process(s, dealer, ev):
         ro = mapped.get("ro")
         result["app"] = projection.vehicle(s, dealer, rows["vehicles"][0], ev["source"], synthetic, ro)
     elif kind == "repair_order":
-        result.update(_repair_order(s, dealer, mapped, meta, synthetic))
+        result.update(_repair_order(s, dealer, mapped, meta, synthetic, read))
     elif kind == "csv_deal":
         result["calibration"] = mapped["calibration"]
     return result
@@ -204,14 +218,14 @@ def set_packs(c, dealer, vin, swap):
             c.execute(text("UPDATE battery_readings SET pack=:p WHERE dealer_id=:d AND id=:i"), {"p": now_on, "d": dealer, "i": id})
 
 
-def _repair_order(s, dealer, mapped, meta, synthetic):
+def _repair_order(s, dealer, mapped, meta, synthetic, read):
     swap = first_swap(s.connection(), dealer, mapped["vin"])
-    out = _project_repair_order(s, dealer, mapped, meta, synthetic, swap)
+    out = _project_repair_order(s, dealer, mapped, meta, synthetic, swap, read)
     set_packs(s.connection(), dealer, mapped["vin"], swap)
     return out
 
 
-def _project_repair_order(s, dealer, mapped, meta, synthetic, swap):
+def _project_repair_order(s, dealer, mapped, meta, synthetic, swap, read):
     c = s.connection()
     visit = mapped["rows"]["service_visits"][0]
     tools = mapped["rows"]["battery_readings"]
@@ -222,7 +236,7 @@ def _project_repair_order(s, dealer, mapped, meta, synthetic, swap):
     note = mapped["notes"].strip()
     if not note:
         return out
-    x = ro_extract.extract(note)
+    x = read or ro_extract.by_rules(note)
     cand = {
         "id": f"{visit['ro_id']}:note",
         "vin": visit["vin"],
@@ -303,6 +317,16 @@ def claim(dealer, worker_id, limit=10):
         return [dict(zip(FIELDS, (as_iso(x) for x in r))) for r in rows]
 
 
+def release(dealer, events):
+    """Hand back claimed events this run has no time for. They were not tried, so it does not count."""
+    with scoped(dealer) as c:
+        for ev in events:
+            c.execute(
+                text("UPDATE raw_events SET status='pending', claimed_by=NULL, attempts=attempts-1 WHERE id=:i AND dealer_id=:d AND status='processing'"),
+                {"i": ev["id"], "d": dealer},
+            )
+
+
 def finish(c, dealer, ev, outcome):
     c.execute(
         text("UPDATE raw_events SET status=:s, processed_at=:t, outcome=:o, claimed_by=NULL WHERE id=:i AND dealer_id=:d"),
@@ -314,9 +338,10 @@ def handle(dealer, ev):
     """Process one claimed event in its own transaction. A crash leaves it pending (or in
     the error list after MAX_ATTEMPTS), never half-applied."""
     try:
+        read = read_note(ev)
         with scoped(dealer) as c:
             with Session(bind=c) as s:
-                outcome = process(s, dealer, ev)
+                outcome = process(s, dealer, ev, read)
                 finish(c, dealer, ev, outcome)
         return outcome
     except Exception as e:  # noqa: BLE001 - one bad event must not stop the batch
@@ -372,7 +397,10 @@ def drain(dealer=None, limit=200, seconds=None, batch=10, worker_id=None):
             events = claim(d, worker_id, min(batch, limit - done))
             if not events:
                 break
-            for ev in events:
+            for n, ev in enumerate(events):
+                if n and deadline is not None and time.monotonic() >= deadline:
+                    release(d, events[n:])
+                    break
                 outcome = handle(d, ev)
                 counts[outcome["status"]] = counts.get(outcome["status"], 0) + 1
                 done += 1

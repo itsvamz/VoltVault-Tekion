@@ -100,7 +100,7 @@ On the synthetic 38-car demo fleet:
 
 - **3 packs** are routed to second life now.
 - **134 to 262 tonnes of CO₂e** of manufacturing footprint stays in use. This is a footprint kept in use, not a claim of avoided emissions.
-- **About 1.16 MWh** of second-life supply is forecast by 2036, so a dealer can line up storage and recycling partners early.
+- **About 1.18 MWh** of second-life supply is forecast by 2036, so a dealer can line up storage and recycling partners early.
 
 ![Circularity planner: next-life routes and second-life supply](docs/images/circularity.jpg)
 

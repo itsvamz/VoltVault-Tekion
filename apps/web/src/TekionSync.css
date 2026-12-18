@@ -212,7 +212,7 @@
   .tdi-steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .tdi-steps li:nth-child(3)::after {
+  .tdi-steps li:nth-child(3n)::after {
     display: none;
   }
 }
@@ -287,4 +287,59 @@
   overflow: hidden;
   text-align: center;
   word-spacing: 4em;
+}
+
+.tdi-learn {
+  margin-top: 20px;
+}
+.tdi-learn h3 {
+  margin: 16px 0 8px;
+}
+.tdi-checks {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.tdi-checks strong {
+  display: inline-block;
+  min-width: 36px;
+}
+
+/* The page is one story: numbered parts, top to bottom. */
+.tdi-story {
+  counter-reset: part;
+}
+.tdi-part {
+  margin: 28px 0 36px;
+}
+.tdi-part > h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 22px;
+}
+.tdi-part > h2::before {
+  counter-increment: part;
+  content: counter(part);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--green-ink);
+  color: #fff;
+  font-size: 15px;
+}
+.tdi-part > h2 + p {
+  margin: 6px 0 14px;
+}
+.tdi-more > summary {
+  cursor: pointer;
+  padding: 6px 0 14px;
+  color: var(--green-ink);
+  font-weight: 600;
 }
